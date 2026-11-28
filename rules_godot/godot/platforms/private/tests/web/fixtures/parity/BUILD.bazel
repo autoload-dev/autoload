@@ -24,6 +24,25 @@ godot_resources(
     tags = ["manual"],
 )
 
+# A custom HTML shell, a file the page reads beside the PCK.
+godot_resources(
+    name = "shell",
+    srcs = ["shell.html"],
+    tags = ["manual"],
+)
+
+# A pack whose page is the custom shell; the shell stays out of its PCK.
+godot_pack(
+    name = "shell_pack",
+    export_options = {"html/custom_html_shell": '"res://shell.html"'},
+    project = ":parity",
+    tags = ["manual"],
+    deps = [
+        ":main",
+        ":shell",
+    ],
+)
+
 # The options of the page, which Godot's export of the same project sets too.
 WEB_EXPORT_OPTIONS = {
     "html/canvas_resize_policy": "1",

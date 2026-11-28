@@ -117,3 +117,22 @@ _ENGINES = [
     for case in _CASES
     for engine in _ENGINES
 ]
+
+configured_outputs(
+    name = "shell_pack",
+    platform = "//godot/platforms:web_wasm32",
+    tags = ["manual"],
+    target = _PARITY + "shell_pack",
+)
+
+# Build-output test: a file the page reads beside the PCK, such as a custom HTML shell, is a
+# member of the pack but stays out of its PCK, as in Godot's export.
+py_test(
+    name = "page_files_stay_out_of_the_pck_test",
+    size = "small",
+    srcs = ["page_files_stay_out_of_the_pck_test.py"],
+    args = ["$(rootpaths :shell_pack)"],
+    data = [":shell_pack"],
+    tags = ["godot_process"],
+    deps = ["//tools/pack:pck_lib"],
+)
