@@ -200,7 +200,10 @@ libraries delivered separately, see [export membership](resources.md#export-memb
 An extension has no library on a platform where the branch of its `library` is `None`,
 whether its libraries are prebuilt or built from source. The library and its sources are not
 analyzed there. `godot_cc_extension` has a library on every platform
-`godot_extension_library` links for, the web included.
+`godot_extension_library` links for, the web included, or on those its `operating_systems`
+names, such as `["android", "ios", "linux", "macos"]` for code that has no web backend. Leave
+a platform out this way rather than with `target_compatible_with`, which makes every
+application that reaches the extension incompatible there, so that `"report"` cannot build it.
 
 ```starlark
 godot_extension(

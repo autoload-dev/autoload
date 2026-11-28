@@ -35,6 +35,13 @@ _script_registry = rule(
     },
 )
 
+_DART_OPERATING_SYSTEMS = [
+    "android",
+    "ios",
+    "linux",
+    "macos",
+]
+
 def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
     _script_registry(
         name = name + "_registry",
@@ -56,11 +63,19 @@ def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
         src = name + "_scripts",
         out = name + "_snapshot/libdart_scripts.so",
     )
+
+    # The Dart VM runs on these; elsewhere, such as on the web, the extension has no
+    # library, which applications report, and the snapshot stays behind with it.
+    operating_systems = kwargs.pop("operating_systems", None) or _DART_OPERATING_SYSTEMS
     godot_cc_extension(
         name = name,
         srcs = [],
         entry_symbol = "dart_language_init",
-        data = [name + "_snapshot"],
+        data = select({
+            Label("@platforms//os:" + operating_system): [name + "_snapshot"]
+            for operating_system in operating_systems
+        } | {"//conditions:default": []}),
+        operating_systems = operating_systems,
         visibility = visibility,
         deps = [Label("//dart")],
         **kwargs
