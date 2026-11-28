@@ -265,8 +265,8 @@ On the web an extension library is a `.wasm` side module that the engine loads b
 page. `godot_extension_library`, and so `godot_cc_extension`, link one with the C/C++
 toolchain of the web: nothing to register, since the engine's hub provides it with the
 engine, as it provides the Android toolchains. It serves the ruleset's web export platforms
-only; a platform of your own with `@platforms//os:emscripten` resolves to your toolchains. Each Godot version gets the Emscripten version
-its official web templates were built with, and the stable release and the next minor's
+only; a platform of your own with `@platforms//os:emscripten` resolves to your toolchains.
+Each Godot version gets the Emscripten version its official web templates were built with, and the stable release and the next minor's
 preview build their extensions in one invocation:
 
 | Godot | Emscripten |
@@ -324,17 +324,24 @@ godot_extension(
 ```
 
 An application whose packs have web extensions takes Godot's template with GDExtension
-support, and its packs export with `variant/extensions_support`, which Bazel owns: an
-authored value fails. Its directory gains the engine as `index.side.wasm` and each extension's
-side module under its own name, which the page's configuration lists. That template loads the
+support, whichever of its packs, the loadable ones included, brings them. A pack exports
+with `variant/extensions_support` from its own extensions, which Bazel owns: an authored
+value fails. The directory gains the engine as `index.side.wasm` and each extension's side
+module, with the side modules it loads, under its own name, which the page's configuration
+lists and a progressive web app's service worker caches on demand. That template loads the
 engine as a side module: 1.5 MB plus 44.1 MB instead of 39.5 MB for 4.7.2, so an application
-with extensions is larger and loads slower. An extension built with another Emscripten version
-than the runtime's fails analysis, as a toolchain registered ahead of the hub's would:
+with extensions is larger and loads slower. A library that a toolchain of another Emscripten
+version linked, one whose identifier is `emscripten-<version>` as the hub's toolchains name
+theirs, fails analysis:
 
 ```
 //game:app: the extension //game:game_extension is built with Emscripten 5.0.2, but the
 runtime of Godot 4.7.2 for web_wasm32 with 4.0.20.
 ```
+
+A library of a toolchain with another identifier, such as emsdk's `emscripten-wasm`, and a
+prebuilt `.wasm` are trusted to match the runtime's Emscripten version and threads ABI; the
+build does not check them.
 
 Extensions that need C++ exceptions do not run on 4.7; from 4.8 they must be built with
 WebAssembly exceptions, which the toolchain does not enable yet.
@@ -431,6 +438,7 @@ beside the executable instead, in `Contents/Frameworks` on macOS, as Godot's exp
 | Linux, macOS | any file: shared libraries beside the library, other files as described above |
 | Android | `lib*.so` files, packaged in `lib/<abi>/`; anything else fails analysis |
 | iOS | nothing: an application delivers no files beside the library, so a file fails analysis. A file goes to a [platform library](#platform-libraries), a framework the library loads to [`platform_deps`](#dynamic-frameworks) |
+| Web | `.wasm` side modules, delivered beside the page and listed for it; anything else fails analysis. A file the code reads goes into the pack's resources |
 
 ```starlark
 godot_extension(
