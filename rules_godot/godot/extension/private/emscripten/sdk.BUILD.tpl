@@ -1,5 +1,5 @@
 load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
-load({TOOLCHAIN_BZL}, "emscripten_toolchain_config")
+load({TOOLCHAIN_BZL}, "emscripten_toolchain_config", "python_files")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -83,7 +83,7 @@ filegroup(
         "emscripten_config",
         ":compiler_files",
         ":start_file_sources",
-        {PYTHON},
+        ":python",
     ],
 )
 
@@ -95,7 +95,7 @@ filegroup(
         "emscripten_config",
         "javascript_check.sh",
         ":linker_files",
-        {PYTHON},
+        ":python",
     ],
 )
 
@@ -105,7 +105,7 @@ filegroup(
         "emar.sh",
         "emscripten_config",
         ":ar_files",
-        {PYTHON},
+        ":python",
     ],
 )
 
@@ -134,12 +134,20 @@ filegroup(
 
 filegroup(name = "empty")
 
+# The Python emcc runs on, resolved for the execution platform this SDK runs on, as the
+# toolchain's configuration resolves it, whatever the build's first execution platform is.
+python_files(
+    name = "python",
+    exec_compatible_with = {EXECUTION_CONSTRAINTS},
+)
+
 [
     [
         emscripten_toolchain_config(
             name = "config_" + kind,
             clang_major = {CLANG_MAJOR},
             sdk_root = {SDK_ROOT},
+            exec_compatible_with = {EXECUTION_CONSTRAINTS},
             threads = kind == "threads",
             version = {VERSION},
         ),

@@ -280,7 +280,10 @@ names the engine and its minor.
 Bazel fetches an Emscripten SDK, 1.5 to 1.6 GB unpacked per version and execution platform,
 only when the analysis of a build for a web export platform reaches C/C++ code, such as an
 extension built from source; Linux and macOS execution platforms, x86_64 and ARM64, have
-one, so remote execution works. Every object of the extension,
+one, so remote execution works. Each SDK runs on the Python of its own execution platform.
+A target pinned to an execution platform with `exec_compatible_with` links in rules_cc's
+link exec group, which picks its execution platform on its own: pin the build with
+`--extra_execution_platforms` instead. Every object of the extension,
 godot-cpp's included, compiles with the engine's ABI: as a side module with WebAssembly
 longjmp, 32-bit bindings, and with threads where the [export platform](platforms.md#threads)
 has them. A threaded side module links its start file from the build, not from Emscripten's

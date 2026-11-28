@@ -1,6 +1,5 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load(":start_files.bzl", "emscripten_start_files")
-load(":toolchain_config.bzl", "python_files")
 
 # The ruleset's packages may depend on this package's implementation libraries; Starlark
 # load visibility still restricts who loads its modules.
@@ -15,12 +14,6 @@ exports_files(
         "sdk.BUILD.tpl",
         "toolchain_config.bzl",
     ],
-    visibility = ["//visibility:public"],
-)
-
-# Python for emcc, resolved for the execution platform of the toolchain's actions.
-python_files(
-    name = "python",
     visibility = ["//visibility:public"],
 )
 

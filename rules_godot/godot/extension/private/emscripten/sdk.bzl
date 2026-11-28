@@ -55,6 +55,7 @@ def sdk_repositories(version):
             "url": sdk_url(emscripten["revision"], execution),
             "sha256": emscripten["sha256"][execution],
             "version": emscripten["version"],
+            "execution": execution,
         }
         for execution in EXECUTION_PLATFORMS
     ]
@@ -71,7 +72,7 @@ def _sdk_impl(ctx):
     ctx.file("javascript_check.sh", "#!/bin/sh\n# Accepts the JavaScript emcc would check with Node.js.\ncat > /dev/null\n", executable = True)
     ctx.template("BUILD.bazel", ctx.attr._build, {
         "{TOOLCHAIN_BZL}": repr(str(ctx.attr._toolchain_bzl)),
-        "{PYTHON}": repr(str(ctx.attr._python)),
+        "{EXECUTION_CONSTRAINTS}": repr(EXECUTION_PLATFORMS[ctx.attr.execution].constraints),
         "{VERSION}": repr(ctx.attr.version),
         "{SDK_ROOT}": repr(root),
         "{CLANG_MAJOR}": repr(clang[0]),
@@ -88,10 +89,14 @@ emscripten_sdk = repository_rule(
         "url": attr.string(doc = "The release archive's URL.", mandatory = True),
         "sha256": attr.string(doc = "The archive's SHA-256.", mandatory = True),
         "version": attr.string(doc = "The Emscripten version.", mandatory = True),
+        "execution": attr.string(
+            doc = "The execution platform the SDK runs on, a key of EXECUTION_PLATFORMS.",
+            mandatory = True,
+            values = EXECUTION_PLATFORMS.keys(),
+        ),
         "_wrapper": attr.label(default = Label(":emcc.sh.tpl")),
         "_config": attr.label(default = Label(":emscripten_config.tpl")),
         "_build": attr.label(default = Label(":sdk.BUILD.tpl")),
         "_toolchain_bzl": attr.label(default = Label(":toolchain_config.bzl")),
-        "_python": attr.label(default = Label(":python")),
     },
 )
