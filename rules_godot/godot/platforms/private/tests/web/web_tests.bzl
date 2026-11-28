@@ -16,6 +16,7 @@ load("//godot:defs.bzl", "godot_pack", "godot_resources")
 load("//godot:providers.bzl", "GodotWebAppInfo")
 load("//godot/extension:defs.bzl", "godot_extension")
 load("//godot/platforms/private:web.bzl", "emscripten_version")
+load("//godot/private/engine:profiles.bzl", "emscripten_release", "engine_profile")
 load("//godot/private/tests:fixture_files.bzl", "fixture_file")
 load(":web_fixtures.bzl", "linked_side_module")
 
@@ -253,6 +254,14 @@ def _data_the_web_cannot_deliver_fails(env, target):
         matching.contains("web applications deliver only side modules beside an extension library"),
     )
 
+# Each Godot minor pins its own Emscripten release beside, not in, its profile, so a
+# profile copied from the previous minor's inherits none.
+def _test_each_minor_pins_its_own_emscripten(env):
+    env.expect.that_str(emscripten_release("4.7.2")["version"]).equals("4.0.20")
+    env.expect.that_str(emscripten_release("4.8.0-beta1")["version"]).equals("6.0.12")
+    for version in ["4.7.2", "4.8.0-beta1"]:
+        env.expect.where(version = version).that_bool("emscripten" in engine_profile(version)).equals(False)
+
 def _test_emscripten_versions_are_named_strictly(env):
     env.expect.that_str(emscripten_version("emscripten-4.0.20")).equals("4.0.20")
     for identifier in ["emscripten-wasm", "emscripten-4.0", "emscripten-4.0.x", "clang-4.0.20", ""]:
@@ -264,7 +273,10 @@ def _analyzes(env, target):
 def web_test_suite(name):
     test_suite(
         name = name,
-        basic_tests = [_test_emscripten_versions_are_named_strictly],
+        basic_tests = [
+            _test_emscripten_versions_are_named_strictly,
+            _test_each_minor_pins_its_own_emscripten,
+        ],
         tests = [
             _test_web_app_provides_its_page,
             _test_variant_and_pwa_are_bazels,
