@@ -281,9 +281,7 @@ Bazel fetches an Emscripten SDK, 1.5 to 1.6 GB unpacked per version and executio
 only when the analysis of a build for a web export platform reaches C/C++ code, such as an
 extension built from source; Linux and macOS execution platforms, x86_64 and ARM64, have
 one, so remote execution works. Each SDK runs on the Python of its own execution platform.
-A target pinned to an execution platform with `exec_compatible_with` links in rules_cc's
-link exec group, which picks its execution platform on its own: pin the build with
-`--extra_execution_platforms` instead. Every object of the extension,
+Every object of the extension,
 godot-cpp's included, compiles with the engine's ABI: as a side module with WebAssembly
 longjmp, 32-bit bindings, and with threads where the [export platform](platforms.md#threads)
 has them. A threaded side module links its start file from the build, not from Emscripten's
@@ -329,7 +327,9 @@ godot_extension(
 An application whose packs have web extensions takes Godot's template with GDExtension
 support, whichever of its packs, the loadable ones included, brings them. A pack exports
 with `variant/extensions_support` from its own extensions, which Bazel owns: an authored
-value fails. The directory gains the engine as `index.side.wasm` and each extension's side
+value fails. A start pack without extensions in an application whose loadable packs bring
+some is exported again with extension support for that application, so the export sees
+`web_extensions`; every other application shares the pack's one export. The directory gains the engine as `index.side.wasm` and each extension's side
 module, with the side modules it loads, under its own name, which the page's configuration
 lists and a progressive web app's service worker caches on demand. That template loads the
 engine as a side module: 1.5 MB plus 44.1 MB instead of 39.5 MB for 4.7.2, so an application

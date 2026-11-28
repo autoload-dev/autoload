@@ -138,3 +138,10 @@ GodotExtensionInfo = provider(
         "minimum_os_versions": "dict of macos and ios to the minimum operating-system version the extension's libraries need there; an application whose minimum is lower fails. Empty where the libraries run on every version the engine supports",
     },
 )
+
+GodotExtensionsExportInfo = provider(
+    doc = """The export of a web pack without extensions with GDExtension support, which an application whose other packs bring extensions ships instead of the pack's own. Produced by godot_pack on the web; consumed by the application pack.""",
+    fields = {
+        "fields": "dict of the GodotPackInfo fields this export sets, as the pack's own export sets them",
+    },
+)

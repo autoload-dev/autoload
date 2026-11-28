@@ -628,8 +628,8 @@ rules_godot calls the operating system `web`; Bazel's constraint is
 `@platforms//os:emscripten`. `@autoload_rules_godot//godot/platforms:is_web` is the predicate
 for `select()`, and a consumer's own export platform declares `operating_system = "web"` with
 `cpus = ["@platforms//cpu:wasm32"]`. A web pack has the feature tags `web`, `wasm32`,
-`nothreads` and `web_noextensions`, `web_extensions` where it has
-[web extensions](gdextension.md#web-extensions). The registered engines supply the web runtime from
+`nothreads` and `web_noextensions`, `web_extensions` where it or, for a start pack, its
+application has [web extensions](gdextension.md#web-extensions). The registered engines supply the web runtime from
 Godot's prebuilt web templates, with and without threads, in the release and debug variants; the templates are fetched only when an application builds for
 the web. The runtime names its Godot version and the Emscripten version its templates were
 built with, and the engine version check covers it.
