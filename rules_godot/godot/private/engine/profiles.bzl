@@ -294,6 +294,44 @@ _GODOT_4_7 = {
             "Other",
         ],
     },
+    # The values of Godot's web exporter (EditorExportPlatformWeb) that the ruleset's web
+    # export reproduces; the parity test compares the result with Godot's export.
+    "web_export": {
+        # The page's name, which names every file; static hosts and itch.io open index.html.
+        "page_name": "index",
+        # The template archives per kind, as prefixes of <prefix><variant>.zip.
+        "templates": {
+            "nothreads": "web_nothreads_",
+            "threads": "web_",
+        },
+        # The template's files only a progressive web app ships.
+        "pwa_template_files": ["godot.service.worker.js", "godot.offline.html"],
+        # The size of the page's touch icon and the filter Image.resize uses by default,
+        # with which the export resizes its icons.
+        "touch_icon_size": 180,
+        "icon_resize_filter": 1,
+        # The progressive web app: its manifest icons, its choices of display and
+        # orientation by index, the name when the project has none and the length the
+        # service worker's cache name keeps of it.
+        "pwa_icon_sizes": [144, 180, 512],
+        "displays": ["fullscreen", "standalone", "minimal-ui", "browser"],
+        "orientations": ["any", "landscape", "portrait"],
+        "default_name": "Godot Game",
+        "cache_name_length": 16,
+        # What the service worker caches, after the page's name, in Godot's order: on install,
+        # with the page's icons where it shows them between, and on demand.
+        "cached_before_icons": [".html", ".js", ".offline.html"],
+        "cached_page_icons": [".icon.png", ".apple-touch-icon.png"],
+        "cached_after_icons": [".audio.worklet.js", ".audio.position.worklet.js"],
+        "on_demand_files": [".wasm", ".pck"],
+    },
+    # Godot's defaults of the web export options that decide an application's cross-origin
+    # isolation, which analysis reads before the shell probe runs. The web packager compares
+    # them with the defaults the probe records and fails when Godot changed one.
+    "web_analysis_defaults": {
+        "progressive_web_app/enabled": False,
+        "progressive_web_app/ensure_cross_origin_isolation_headers": True,
+    },
 }
 
 # ==== Export options ==========================================================
@@ -421,18 +459,16 @@ def _web_owned_options():
     """
     Return the web export's owned options.
 
-    Its variant follows the export platform and the pack's extensions, and the progressive
-    web app is not supported yet.
+    Its variant follows the export platform and the pack's extensions.
     """
     return [
         _owned(
             "variant/thread_support",
             "export_platform",
-            derive = "constant",
+            derive = "web_threads",
             placement = "preset",
             when = "always",
             authored = "reject",
-            value = False,
         ),
         _owned(
             "variant/extensions_support",
@@ -441,16 +477,6 @@ def _web_owned_options():
             placement = "preset",
             when = "always",
             authored = "reject",
-            value = False,
-        ),
-        # A pack may say false, Godot's default; true has no supported workflow yet.
-        _owned(
-            "progressive_web_app/enabled",
-            "web-pwa",
-            derive = "constant",
-            placement = "pack",
-            when = "always",
-            authored = "match",
             value = False,
         ),
     ]
@@ -618,7 +644,6 @@ _GODOT_4_7["option_owners"] = {
     "output-layout": "the godot_app target name and Bazel's output layout",
     "android-compression": "rules_android's packaging of JNI libraries",
     "web-extensions": "the extensions of the application's packs: an application with web extensions takes the template that loads them",
-    "web-pwa": "not supported yet: progressive web apps",
 }
 
 # ==== Export hooks ============================================================

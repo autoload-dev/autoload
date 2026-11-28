@@ -24,6 +24,25 @@ godot_resources(
     tags = ["manual"],
 )
 
+# A custom HTML shell, a file the page reads beside the PCK.
+godot_resources(
+    name = "shell",
+    srcs = ["shell.html"],
+    tags = ["manual"],
+)
+
+# A pack whose page is the custom shell; the shell stays out of its PCK.
+godot_pack(
+    name = "shell_pack",
+    export_options = {"html/custom_html_shell": '"res://shell.html"'},
+    project = ":parity",
+    tags = ["manual"],
+    deps = [
+        ":main",
+        ":shell",
+    ],
+)
+
 # The options of the page, which Godot's export of the same project sets too.
 WEB_EXPORT_OPTIONS = {
     "html/canvas_resize_policy": "1",
@@ -42,6 +61,28 @@ godot_pack(
 godot_app(
     name = "app",
     pack = ":pack",
+    tags = ["manual"],
+)
+
+# A progressive web app, which the tests build for the web with threads.
+PWA_EXPORT_OPTIONS = WEB_EXPORT_OPTIONS | {
+    "progressive_web_app/enabled": "true",
+    "progressive_web_app/display": "2",
+    "progressive_web_app/orientation": "1",
+    "progressive_web_app/background_color": "Color(0.1, 0.2, 0.3, 1)",
+}
+
+godot_pack(
+    name = "pwa_pack",
+    export_options = PWA_EXPORT_OPTIONS,
+    project = ":parity",
+    tags = ["manual"],
+    deps = [":main"],
+)
+
+godot_app(
+    name = "pwa_app",
+    pack = ":pwa_pack",
     tags = ["manual"],
 )
 

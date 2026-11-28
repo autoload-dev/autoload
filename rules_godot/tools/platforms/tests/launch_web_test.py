@@ -7,6 +7,7 @@ import stat
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -49,7 +50,8 @@ time.sleep(60)
 """
 
 _PAGE = """<html><script src="index.js"></script>
-<script>const engine = new Engine(GODOT_CONFIG);</script></html>
+<script>const GODOT_CONFIG = {"args":[],"serviceWorker":"index.service.worker.js"};
+const engine = new Engine(GODOT_CONFIG);</script></html>
 """
 
 
@@ -114,6 +116,53 @@ class PageTest(unittest.TestCase):
         assert page is not None
         self.assertIn('<script src="/__rules_godot/hook.js"></script>', page)
         self.assertIn("new Engine(window.__rulesGodot(GODOT_CONFIG))", page)
+
+    def test_by_default_the_page_registers_no_service_worker(self) -> None:
+        page = launch_web.instrumented_page(_PAGE, [])
+        assert page is not None
+        self.assertIn('"serviceWorker":""', page)
+        self.assertNotIn("index.service.worker.js", page)
+
+    def test_with_service_worker_the_page_keeps_its_worker(self) -> None:
+        page = launch_web.instrumented_page(_PAGE, [], service_worker=True)
+        assert page is not None
+        self.assertIn('"serviceWorker":"index.service.worker.js"', page)
+
+    def test_only_the_runs_first_page_clears_earlier_service_workers(self) -> None:
+        for service_worker in (False, True):
+            site = launch_web.Site(
+                Path("."),
+                launch_web.instrumented_page(_PAGE, [], service_worker),
+                b"",
+                {},
+                launch_web.instrumented_page(_PAGE, [], service_worker, first=False),
+            )
+            server = launch_web.serve(launch_web._handler(site, launch_web.Run()), 0)
+            self.addCleanup(server.shutdown)
+            url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
+            pages = [urllib.request.urlopen(url).read().decode() for _ in range(2)]
+            with self.subTest(service_worker=service_worker):
+                self.assertIn('"clearServiceWorkers": true', pages[0])
+                self.assertIn('"clearServiceWorkers": false', pages[1])
+
+    def test_a_removed_service_worker_is_reported_in_one_line(self) -> None:
+        err = io.StringIO()
+        run = launch_web.Run(io.StringIO(), io.StringIO())
+        with mock.patch.object(sys, "stderr", err):
+            run.add(
+                [
+                    {
+                        "seq": 0,
+                        "kind": "service-worker-removed",
+                        "text": "http://127.0.0.1:8060",
+                    }
+                ]
+            )
+        self.assertEqual(
+            "rules_godot: removed the service worker and caches an earlier run left at "
+            "http://127.0.0.1:8060\n",
+            err.getvalue(),
+        )
 
     def test_a_page_without_godots_markers_is_served_as_it_is(self) -> None:
         self.assertIsNone(launch_web.instrumented_page("<html></html>", []))
@@ -229,6 +278,12 @@ class LaunchTest(unittest.TestCase):
                 self.manifest, options, lambda path: str(self.directory / path)
             )
         self.assertEqual(launch_web.TIMED_OUT, code)
+
+    def test_service_worker_applies_only_to_the_web(self) -> None:
+        options = parse_options(["--service-worker"], "web", launch_web.OPTIONS)
+        self.assertTrue(options.service_worker)
+        with self.assertRaises(LaunchError):
+            parse_options(["--service-worker"], "linux", frozenset())
 
     def test_fresh_and_env_do_not_apply(self) -> None:
         for option in ("--fresh", "--env=A=B", "--detach"):

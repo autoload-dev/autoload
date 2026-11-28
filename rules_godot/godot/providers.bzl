@@ -71,7 +71,13 @@ GodotWebAppInfo = provider(
         "bundle": "File: tree artifact with the files of Godot's web export, named after the page.",
         "archive": "File: deterministic ZIP of the bundle's files, as static hosts and itch.io take it.",
         "entry_point": "string: the page to open, relative to the bundle: index.html.",
-        "cross_origin_isolation": "string: what the host must do for the application to start: none without threads.",
+        "cross_origin_isolation": """
+            string: what the host must do for the application to start. "none" without
+            threads; "headers" with threads, where the host sends
+            Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy:
+            require-corp; "service_worker" for a threaded progressive web app that ensures
+            the headers, whose service worker isolates the page.
+            """,
         "runtime_component": "provenance of the runtime component packaged in the bundle, with the fields of editor_component of GodotPackInfo, or None for an opaque runtime",
     },
 )

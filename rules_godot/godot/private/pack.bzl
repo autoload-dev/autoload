@@ -5,7 +5,7 @@ load("//godot/engine/private:selection.bzl", "ENGINE_ATTRS", "ENGINE_DOC", "engi
 load("//godot/private:actions.bzl", "run_editor_action", "write_manifest")
 load("//godot/private:configuration.bzl", "validate_export_options", "validate_preset_settings", "validate_settings")
 load("//godot/private:execution.bzl", "EDITOR_TOOLCHAIN")
-load("//godot/private:export_options.bzl", "resolve_export_options")
+load("//godot/private:export_options.bzl", "resolve_export_options", "string_option")
 load("//godot/private:import_units.bzl", "GAME_ONLY")
 load("//godot/private:metadata.bzl", "METADATA", "METADATA_ATTRS", "metadata_entry", "metadata_kinds")
 load("//godot/private:pack_conversion.bzl", "PACK_CONVERSION_ATTRS", "pack_conversion")
@@ -507,6 +507,17 @@ def _staged_members(project, view):
     shell_members = with_extensions_for(project.member_resource_paths, project.export_extensions, "editor")
     return shell_members | view.importer_resource_paths, shell_members
 
+# The web export's options that name a file the page reads beside the PCK: Godot's export
+# leaves such a file, which is no resource, out of the PCK.
+_WEB_PAGE_FILE_OPTIONS = ["html/custom_html_shell", "progressive_web_app/offline_page"]
+
+def _page_files(ctx, platform, project):
+    """The members a web pack's page reads, which stay out of its PCK; none elsewhere."""
+    if platform.context.operating_system != "web":
+        return {}
+    paths = [string_option(ctx.attr.export_options, option).removeprefix("res://") for option in _WEB_PAGE_FILE_OPTIONS]
+    return {path: True for path in paths if path in project.member_resource_paths}
+
 def _pack_plan(ctx, project):
     """Decide everything the pack's actions read, with the pack's checks in their order."""
     view = project.view
@@ -519,7 +530,7 @@ def _pack_plan(ctx, project):
     if ctx.attr.entry_points and ctx.attr.packing != "reachable":
         fail("entry_points require packing = \"reachable\"")
     project_files = _pack_project_files(ctx, view, _pack_settings(ctx))
-    excluded = {}
+    excluded = _page_files(ctx, platform, project)
     content = _pack_content(ctx, project, layout, excluded)
 
     # A pack exported in the editor variant is a debug pack, as the editor has the debug

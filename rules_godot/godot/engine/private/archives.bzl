@@ -8,6 +8,7 @@ load("//godot/private:repository_templates.bzl", "fill_template", "starlark_list
 load("//godot/private:supply_chain.bzl", "BUNDLED_PACKAGES", "source_purl", "write_package_metadata")
 load("//godot/private:versions.bzl", "require_supported_godot_version")
 load("//godot/private/config:settings.bzl", "CPU_TABLE")
+load("//godot/private/engine:profiles.bzl", "engine_profile")
 
 visibility(["//godot/..."])
 
@@ -247,10 +248,20 @@ def _macos_cpus_error(cpus):
         return None
     return 'cpus of macOS templates must be ["universal"] or a subset of ["arm64", "x86_64"]'
 
-# The web templates the runtimes package, by variant: the archive member and the directory
-# this repository expands it to. Without threads and without GDExtension support.
-def _web_template(variant):
-    name = "web_nothreads_" + variant
+_VARIANTS = ["release", "debug"]
+
+def _web_templates(version):
+    """
+    The web templates a runtime of each variant describes.
+
+    By kind, the prefix of Godot's template name, from the engine's profile. The web
+    application takes the one its export platform needs.
+    """
+    return engine_profile(version)["web_export"]["templates"]
+
+def _web_template(version, kind, variant):
+    """The archive member of a web template and the directory this repository expands it to."""
+    name = _web_templates(version)[kind] + variant
     return struct(member = "templates/%s.zip" % name, output = name)
 
 # Where godot.js names the Emscripten version the template was built with.
@@ -276,17 +287,19 @@ def _emscripten_version(ctx, directory, _fail):
 def _web_runtimes(ctx, _fail):
     """Return the runtime declarations of an archive's web templates, or None after an error."""
     runtimes = []
-    for variant in ["release", "debug"]:
-        template = _web_template(variant)
-        if not _extract_nested(ctx, template, _fail):
-            return None
-        emscripten = _emscripten_version(ctx, template.output, _fail)
+    for variant in _VARIANTS:
+        templates = {kind: _web_template(ctx.attr.version, kind, variant) for kind in _web_templates(ctx.attr.version)}
+        for template in templates.values():
+            if not _extract_nested(ctx, template, _fail):
+                return None
+        emscripten = _emscripten_version(ctx, templates["nothreads"].output, _fail)
         if emscripten == None:
             return None
         runtimes.append(fill_template(ctx, ctx.attr._web_runtime_template, {
             "{NAME}": repr(template_target("web", "wasm32", variant)),
-            "{BINARY}": repr(template.output + "/godot.wasm"),
-            "{FILES}": repr(template.output + "/**"),
+            "{BINARY}": repr(templates["nothreads"].output + "/godot.wasm"),
+            "{FILES}": ", ".join([repr(template.output + "/**") for template in templates.values()]),
+            "{TEMPLATES}": repr({template.output + "/godot.wasm": kind for kind, template in templates.items()}),
             "{EMSCRIPTEN_VERSION}": repr(emscripten),
             "{BUNDLED_PACKAGES}": repr(BUNDLED_PACKAGES),
             "{VARIANT}": repr(variant),
@@ -309,7 +322,7 @@ def _ios_cpus_error(cpus):
 _PLATFORMS = {
     "linux": struct(
         cpus_error = _linux_cpus_error,
-        members = lambda cpus: [_linux_binary(variant, cpu) for cpu in cpus for variant in ["release", "debug"]],
+        members = lambda cpus, _version: [_linux_binary(variant, cpu) for cpu in cpus for variant in ["release", "debug"]],
         loads = _runtime_loads,
         targets = _binary_runtimes,
         binary = _linux_binary,
@@ -318,7 +331,7 @@ _PLATFORMS = {
     ),
     "macos": struct(
         cpus_error = _macos_cpus_error,
-        members = lambda _cpus: [_MACOS_ZIP.member],
+        members = lambda _cpus, _version: [_MACOS_ZIP.member],
         loads = _runtime_loads,
         targets = _macos_runtimes,
         binary = _macos_binary,
@@ -327,13 +340,13 @@ _PLATFORMS = {
     ),
     "web": struct(
         cpus_error = _web_cpus_error,
-        members = lambda _cpus: [_web_template(variant).member for variant in ["release", "debug"]],
+        members = lambda _cpus, version: [_web_template(version, kind, variant).member for kind in _web_templates(version) for variant in _VARIANTS],
         loads = _runtime_loads,
         targets = _web_runtimes,
     ),
     "ios": struct(
         cpus_error = _ios_cpus_error,
-        members = lambda _cpus: [_IOS_ZIP.member],
+        members = lambda _cpus, _version: [_IOS_ZIP.member],
         loads = _apple_loads,
         targets = _ios,
     ),
@@ -383,7 +396,7 @@ def templates_archive_impl(ctx, *, _fail = fail):
     if error:
         _fail(error)
         return None
-    _extract_members(ctx, [_VERSION_FILE] + platform.members(ctx.attr.cpus))
+    _extract_members(ctx, [_VERSION_FILE] + platform.members(ctx.attr.cpus, ctx.attr.version))
     targets = platform.targets(ctx, _fail)
     if targets == None:
         return None

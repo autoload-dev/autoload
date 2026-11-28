@@ -11,13 +11,16 @@ load("//godot:providers.bzl", "GodotPackInfo", "GodotWebAppInfo")
 load("//godot/private:export_options.bzl", "string_option")
 load("//godot/private:providers.bzl", "GodotComponentInfo", "GodotRuntimeInfo")
 load("//godot/private/config:application.bzl", "missing_extension_libraries_report")
+load("//godot/private/config:settings.bzl", "THREADS_CONSTRAINT")
+load("//godot/private/engine:profiles.bzl", "engine_profile")
 load(":launch.bzl", "LAUNCH_ATTRS", "launcher")
 load(":shell.bzl", "ENGINE_CHECK_ATTRS", "check_engine", "pack_facts")
 
 visibility(["//godot/platforms/private/tests/...", "//godot/private"])
 
-# Godot names every file after the exported page; static hosts and itch.io open index.html.
-_ENTRY_POINT = "index.html"
+def _entry_point(pack):
+    """The page Godot's export names every file after, from the engine's profile."""
+    return engine_profile(pack.version)["web_export"]["page_name"] + ".html"
 
 def _check_inputs(ctx, pack, runtime):
     if ctx.attr.platform_deps or ctx.attr.platform_resources:
@@ -33,54 +36,119 @@ def _check_inputs(ctx, pack, runtime):
     if scripts:
         fail("%s: Godot exports no C# project for the web; the pack contains %s" % (ctx.label, ", ".join(scripts)))
 
-def _custom_shell(ctx, pack):
-    """The pack's own HTML shell that html/custom_html_shell names, or None."""
-    path = string_option(pack.export_options, "html/custom_html_shell")
+def _pack_file(ctx, pack, option):
+    """The file of the pack an export option names, such as its own HTML shell, or None."""
+    path = string_option(pack.export_options, option)
     if not path:
         return None
-    shell = pack.project.member_resource_paths.get(path.removeprefix("res://"))
-    if not shell:
-        fail("%s: html/custom_html_shell names %s, which is no file of the pack" % (ctx.label, path))
-    return shell
+    file = pack.project.member_resource_paths.get(path.removeprefix("res://"))
+    if not file:
+        fail("%s: %s names %s, which is no file of the pack" % (ctx.label, option, path))
+    return file
 
-def _package(ctx, pack, runtime, name):
+# Headers that make a page cross-origin isolated, which threads need.
+_ISOLATION_HEADERS = {
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+def _authored_true(pack, option):
+    """
+    Whether a boolean export option is true, as the pack authors it or by Godot's default.
+
+    Analysis cannot read the probe's facts, so the default comes from the engine's profile,
+    which the packager checks against the probe's.
+    """
+    default = engine_profile(pack.version)["web_analysis_defaults"][option]
+    return pack.export_options.get(option, "true" if default else "false").strip() in ["true", "1"]
+
+def _isolation(pack, threads):
+    """
+    What the host must do for the application to start: none, headers or service_worker.
+
+    A progressive web app that ensures the isolation headers supplies them from its service
+    worker; the export options are Godot literals, and Godot's defaults apply when unset.
+    """
+    if not threads:
+        return "none"
+    pwa = _authored_true(pack, "progressive_web_app/enabled")
+    ensures = _authored_true(pack, "progressive_web_app/ensure_cross_origin_isolation_headers")
+    return "service_worker" if pwa and ensures else "headers"
+
+def _package(ctx, pack, template, name):
     """Write the web export's directory, named name, and its ZIP; return both."""
     site = ctx.actions.declare_directory(ctx.label.name + "/" + name)
     archive = ctx.actions.declare_file(ctx.label.name + "/" + name + ".zip")
-    shell = _custom_shell(ctx, pack)
+    files = {
+        flag: file
+        for flag, file in {
+            "--shell": _pack_file(ctx, pack, "html/custom_html_shell"),
+            # Godot reads the offline page only for a progressive web app.
+            "--offline-page": _pack_file(ctx, pack, "progressive_web_app/offline_page") if _authored_true(pack, "progressive_web_app/enabled") else None,
+        }.items()
+        if file
+    }
     args = ctx.actions.args()
-    args.add("--runtime", runtime.executable.dirname)
+    args.add("--runtime", template.dirname)
     args.add("--pack", pack.pack_file)
     args.add("--facts", pack.facts)
+    profile = engine_profile(pack.version)
+    args.add("--analysis-defaults", json.encode(profile["web_analysis_defaults"]))
+
+    # The values of Godot's web exporter, as data.
+    exporter = ctx.actions.declare_file(ctx.label.name + ".web_export.json")
+    ctx.actions.write(exporter, json.encode(profile["web_export"]))
+    args.add("--profile", exporter)
 
     # The web's images are one directory.
     args.add("--images", pack.icons[0].path)
-    if shell:
-        args.add("--shell", shell)
+    for flag, file in files.items():
+        args.add(flag, file)
     args.add("--output", site.path)
     args.add("--archive", archive)
     ctx.actions.run(
         executable = ctx.executable._packager,
         arguments = [args],
-        inputs = depset(
-            [pack.pack_file, pack.facts] + pack.icons + ([shell] if shell else []),
-            transitive = [runtime.files],
-        ),
+        inputs = [pack.pack_file, pack.facts, exporter] + pack.icons + files.values() + template.files,
         outputs = [site, archive],
         mnemonic = "GodotWebPackage",
         progress_message = "Packaging web application %{label}",
     )
     return site, archive
 
+def _template(ctx, runtime):
+    """
+    The runtime's template that the export platform needs.
+
+    Its godot.wasm, its directory and its files, the only ones of the runtime that the
+    application reads.
+    """
+    kind = "threads" if _threads(ctx) else "nothreads"
+    templates = getattr(runtime, "web_templates", None) or {"nothreads": runtime.executable}
+    if kind not in templates:
+        fail("%s: the web runtime %s has no template with %s" % (ctx.label, runtime.origin, kind))
+    wasm = templates[kind]
+    return struct(
+        wasm = wasm,
+        dirname = wasm.dirname,
+        files = [file for file in runtime.files.to_list() if file.dirname == wasm.dirname],
+    )
+
+def _threads(ctx):
+    return ctx.target_platform_has_constraint(ctx.attr._threads[platform_common.ConstraintValueInfo])
+
 def _web_application_impl(ctx):
     pack = ctx.attr.pack[GodotPackInfo]
     runtime = ctx.attr.runtime[GodotRuntimeInfo]
     _check_inputs(ctx, pack, runtime)
     name = ctx.attr.app_name or ctx.label.name
-    site, archive = _package(ctx, pack, runtime, name)
+    template = _template(ctx, runtime)
+    site, archive = _package(ctx, pack, template, name)
+
+    # The engine version of the template the application ships.
     validation = check_engine(
         ctx,
-        {"--library": depset([runtime.executable])} | pack_facts(pack),
+        {"--library": depset([template.wasm])} | pack_facts(pack),
         engine = ctx.attr.runtime,
         pack = pack,
     )
@@ -88,10 +156,10 @@ def _web_application_impl(ctx):
     runfiles = launcher(ctx, executable, {
         "platform": "web",
         "site": site,
-        "entry_point": _ENTRY_POINT,
+        "entry_point": _entry_point(pack),
         "hook": ctx.file._web_hook,
-        # Without threads the page needs no cross-origin isolation.
-        "headers": {},
+        # The local server isolates the page that threads need, as Godot's own does.
+        "headers": _ISOLATION_HEADERS if _threads(ctx) else {},
     })
     return [
         DefaultInfo(executable = executable, files = depset([site, archive]), runfiles = runfiles),
@@ -106,8 +174,8 @@ def _web_application_impl(ctx):
         GodotWebAppInfo(
             bundle = site,
             archive = archive,
-            entry_point = _ENTRY_POINT,
-            cross_origin_isolation = "none",
+            entry_point = _entry_point(pack),
+            cross_origin_isolation = _isolation(pack, _threads(ctx)),
             runtime_component = ctx.attr.runtime[GodotComponentInfo] if GodotComponentInfo in ctx.attr.runtime else None,
         ),
     ]
@@ -128,6 +196,7 @@ godot_web_application = rule(
         "pack": attr.label(doc = "The application pack.", mandatory = True, providers = [GodotPackInfo]),
         "runtime": attr.label(doc = "The resolved web runtime.", mandatory = True, providers = [GodotRuntimeInfo]),
         "app_name": attr.string(doc = "The name of the directory and its ZIP; the target's name by default."),
+        "_threads": attr.label(default = THREADS_CONSTRAINT),
         "_web_hook": attr.label(
             default = Label("//tools/platforms/launch:launch_web_hook.js"),
             allow_single_file = True,

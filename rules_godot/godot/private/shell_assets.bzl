@@ -232,11 +232,16 @@ def _macos(ctx, profile, assets):
     }
     return struct(spec = spec, outputs = [icons], icons = [icons], splash = [])
 
-# Image.resize's default, which Godot's web export resizes the touch icon with.
-_BILINEAR = 1
+def _web(ctx, profile, assets):
+    """
+    The images of Godot's web export: the page's icons and its boot splash, as loaded.
 
-def _web(ctx, assets):
-    """The images of Godot's web export: the page's icons and its boot splash, as loaded."""
+    The sizes and the resize filter are the engine profile's; the chain of resizes is how
+    Godot's export treats its shared default icon, which the parity test checks.
+    """
+    web = profile["web_export"]
+    touch_size = web["touch_icon_size"]
+    pwa_sizes = web["pwa_icon_sizes"]
     images = ctx.actions.declare_directory(ctx.label.name + ".web")
 
     # Without a project icon the web export takes the editor theme's default.
@@ -249,9 +254,27 @@ def _web(ctx, assets):
                 "name": "apple-touch-icon.png",
                 "output": images.path + "/apple-touch-icon.png",
                 "sources": icon,
-                "size": 180,
-                "interpolation": _BILINEAR,
+                "size": touch_size,
+                "interpolation": web["icon_resize_filter"],
             },
+        ] + [
+            {
+                # The progressive web app's icons, which the packager takes only for one.
+                "name": "pwa_%d.png" % size,
+                "output": "%s/pwa_%d.png" % (images.path, size),
+                "sources": [_option("progressive_web_app/icon_%dx%d" % (size, size))] + icon,
+                "size": size,
+                "interpolation": web["icon_resize_filter"],
+                # Godot resizes the editor theme's icon in place, so each default icon
+                # starts from the one before it: from the touch icon where the page has
+                # one, then from each earlier manifest icon that has no icon of its own.
+                "shared_resizes": [[touch_size, "!html/export_icon"]] + [
+                    [earlier, "progressive_web_app/icon_%dx%d" % (earlier, earlier)]
+                    for earlier in pwa_sizes[:index]
+                ],
+            }
+            for index, size in enumerate(pwa_sizes)
+        ] + [
             {
                 "name": "splash.png",
                 "output": images.path + "/splash.png",
@@ -285,7 +308,7 @@ def pack_shell_assets(ctx, preset_platform, profile, options, assets):
     elif preset_platform == "macOS":
         images, section = _macos(ctx, profile, assets), profile["macos"]
     elif preset_platform == "Web":
-        images, section = _web(ctx, assets), {"version_options": []}
+        images, section = _web(ctx, profile, assets), {"version_options": []}
     else:
         images = struct(spec = {"images": [], "directories": []}, outputs = [], icons = [], splash = [])
         section = {"version_options": []}

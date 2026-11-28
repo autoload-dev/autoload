@@ -32,7 +32,15 @@ from typing import Any
 import launch_common
 
 OPTIONS = frozenset(
-    {"device", "list_devices", "headless", "port", "browser_args", "timeout"}
+    {
+        "device",
+        "list_devices",
+        "headless",
+        "port",
+        "browser_args",
+        "timeout",
+        "service_worker",
+    }
 )
 
 # Godot's port for "Run in browser"; the next free one when it is taken.
@@ -219,12 +227,26 @@ _ENGINE_SCRIPT = '<script src="index.js"></script>'
 _ENGINE = "new Engine(GODOT_CONFIG)"
 _HOOK_PATH = "/__rules_godot/hook.js"
 
+# The service worker in the page's configuration, which both Godot's engine and its page
+# register.
+_SERVICE_WORKER = re.compile(r'"serviceWorker"\s*:\s*"[^"]*"')
 
-def instrumented_page(page: str, args: Sequence[str]) -> str | None:
-    """Return the page with the launcher's hook, or None for a page without Godot's markers."""
+
+def instrumented_page(
+    page: str, args: Sequence[str], service_worker: bool = False, first: bool = True
+) -> str | None:
+    """
+    Return the page with the launcher's hook, or None for a page without Godot's markers.
+
+    Without service_worker, the page registers no service worker: Godot's serves its cache
+    first, so a later run would get this run's page and arguments. The first page of a run
+    removes a service worker an earlier run left at its origin.
+    """
     if _ENGINE_SCRIPT not in page or _ENGINE not in page:
         return None
-    launch = json.dumps({"args": list(args)})
+    if not service_worker:
+        page = _SERVICE_WORKER.sub('"serviceWorker":""', page)
+    launch = json.dumps({"args": list(args), "clearServiceWorkers": first})
     hook = (
         f"{_ENGINE_SCRIPT}\n<script>window.__RULES_GODOT__ = {launch};</script>\n"
         f'<script src="{_HOOK_PATH}"></script>'
@@ -232,6 +254,13 @@ def instrumented_page(page: str, args: Sequence[str]) -> str | None:
     return page.replace(_ENGINE_SCRIPT, hook, 1).replace(
         _ENGINE, "new Engine(window.__rulesGodot(GODOT_CONFIG))", 1
     )
+
+
+# The page's events the launcher reports on its own lines.
+_LOGGED = {
+    "page-error": "page error: {}",
+    "service-worker-removed": "removed the service worker and caches an earlier run left at {}",
+}
 
 
 class Run:
@@ -289,8 +318,8 @@ class Run:
             self.exit = dict(event)
         elif kind == "notice" and text.strip():
             self.notice = text.strip()
-        elif kind == "page-error":
-            launch_common.log("page error: " + text)
+        elif kind in _LOGGED:
+            launch_common.log(_LOGGED[kind].format(text))
 
 
 # ==== Server ==================================================================
@@ -298,12 +327,16 @@ class Run:
 
 @dataclasses.dataclass(frozen=True)
 class Site:
-    """What the server serves: the application's directory, its page with the hook, the hook."""
+    """
+    What the server serves: the application's directory, its page with the hook for the
+    run's first load and for later ones, and the hook.
+    """
 
     directory: Path
     page: str | None
     hook: bytes
     headers: Mapping[str, str]
+    later_page: str | None = None
 
 
 def _numbered(event: object) -> bool:
@@ -330,6 +363,9 @@ def _post_status(path: str, body: bytes) -> tuple[int, list[dict[str, Any]]]:
 
 
 def _handler(site: Site, run: Run) -> Any:
+    # The run's first load gets the page that clears earlier service workers.
+    first = iter([site.page])
+
     class Handler(http.server.SimpleHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             pass
@@ -352,7 +388,8 @@ def _handler(site: Site, run: Run) -> Any:
             if path == _HOOK_PATH:
                 return self._send(site.hook, "text/javascript")
             if site.page is not None and path in ("/", "/index.html"):
-                return self._send(site.page.encode("utf-8"), "text/html; charset=utf-8")
+                served = next(first, site.later_page) or site.page
+                return self._send(served.encode("utf-8"), "text/html; charset=utf-8")
             return super().do_GET()
 
         def do_POST(self) -> None:
@@ -477,10 +514,9 @@ def _site(
     runfile: Callable[[str], str],
 ) -> Site:
     directory = Path(runfile(manifest["site"]))
-    page = instrumented_page(
-        (directory / manifest["entry_point"]).read_text(encoding="utf-8"),
-        list(options.godot_args),
-    )
+    built = (directory / manifest["entry_point"]).read_text(encoding="utf-8")
+    args = list(options.godot_args)
+    page = instrumented_page(built, args, options.service_worker)
     if page is None and options.headless:
         raise launch_common.LaunchError(
             f"the page {manifest['entry_point']} has no {_ENGINE_SCRIPT} and no {_ENGINE} to report "
@@ -492,7 +528,8 @@ def _site(
             "and waits for Ctrl-C"
         )
     hook = Path(runfile(manifest["hook"])).read_bytes()
-    return Site(directory, page, hook, manifest.get("headers", {}))
+    later = instrumented_page(built, args, options.service_worker, first=False)
+    return Site(directory, page, hook, manifest.get("headers", {}), later)
 
 
 def _open(
