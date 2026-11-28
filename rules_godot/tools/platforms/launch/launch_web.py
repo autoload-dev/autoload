@@ -18,7 +18,6 @@ import json
 import os
 import platform
 import re
-import secrets
 import shutil
 import subprocess
 import sys
@@ -221,16 +220,11 @@ _ENGINE = "new Engine(GODOT_CONFIG)"
 _HOOK_PATH = "/__rules_godot/hook.js"
 
 
-def instrumented_page(page: str, args: Sequence[str], token: str = "") -> str | None:
-    """
-    Return the page with the launcher's hook, or None for a page without Godot's markers.
-
-    The token, which the hook sends with every event, tells the launcher's own page apart
-    from other pages of the same browser.
-    """
+def instrumented_page(page: str, args: Sequence[str]) -> str | None:
+    """Return the page with the launcher's hook, or None for a page without Godot's markers."""
     if _ENGINE_SCRIPT not in page or _ENGINE not in page:
         return None
-    launch = json.dumps({"args": list(args), "token": token})
+    launch = json.dumps({"args": list(args)})
     hook = (
         f"{_ENGINE_SCRIPT}\n<script>window.__RULES_GODOT__ = {launch};</script>\n"
         f'<script src="{_HOOK_PATH}"></script>'
@@ -310,7 +304,6 @@ class Site:
     page: str | None
     hook: bytes
     headers: Mapping[str, str]
-    token: str = ""
 
 
 def _numbered(event: object) -> bool:
@@ -328,14 +321,10 @@ def _events(body: bytes) -> list[dict[str, Any]] | None:
     return events if all(map(_numbered, events)) else None
 
 
-def _post_status(
-    site: Site, path: str, token: str | None, body: bytes
-) -> tuple[int, list[dict[str, Any]]]:
+def _post_status(path: str, body: bytes) -> tuple[int, list[dict[str, Any]]]:
     """The status that answers a post to the server, with the events it carries."""
     if path != "/__rules_godot/events":
         return 404, []
-    if token != site.token:
-        return 403, []
     events = _events(body)
     return (400, []) if events is None else (204, events)
 
@@ -368,8 +357,7 @@ def _handler(site: Site, run: Run) -> Any:
 
         def do_POST(self) -> None:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-            token = self.headers.get("X-Rules-Godot-Token")
-            status, events = _post_status(site, self.path, token, body)
+            status, events = _post_status(self.path, body)
             self.send_response(status)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -489,11 +477,9 @@ def _site(
     runfile: Callable[[str], str],
 ) -> Site:
     directory = Path(runfile(manifest["site"]))
-    token = secrets.token_hex(16)
     page = instrumented_page(
         (directory / manifest["entry_point"]).read_text(encoding="utf-8"),
         list(options.godot_args),
-        token,
     )
     if page is None and options.headless:
         raise launch_common.LaunchError(
@@ -506,7 +492,7 @@ def _site(
             "and waits for Ctrl-C"
         )
     hook = Path(runfile(manifest["hook"])).read_bytes()
-    return Site(directory, page, hook, manifest.get("headers", {}), token)
+    return Site(directory, page, hook, manifest.get("headers", {}))
 
 
 def _open(

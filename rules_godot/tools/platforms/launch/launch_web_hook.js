@@ -23,7 +23,6 @@
 		const batch = queue.splice(0, queue.length);
 		fetch('/__rules_godot/events', {
 			method: 'POST',
-			headers: { 'X-Rules-Godot-Token': launch.token || '' },
 			body: JSON.stringify(batch),
 		}).then(function (response) {
 			if (!response.ok) {

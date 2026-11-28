@@ -19,26 +19,23 @@ _HEADLESS = launch_common.Options(headless=True)
 # A stand-in for a Chromium browser: it loads the page it is given, checks the launcher's
 # hook, and posts the engine's events out of order, as concurrent requests may arrive.
 _BROWSER = """#!{python}
-import json, re, sys, urllib.error, urllib.request
+import json, sys, urllib.error, urllib.request
 url = sys.argv[-1]
 page = urllib.request.urlopen(url).read().decode()
 assert "window.__rulesGodot(GODOT_CONFIG)" in page, page
 assert '"args": ["level=3"]' in page, page
-token = re.search(r'"token": "([0-9a-f]+)"', page).group(1)
 origin = url.rsplit("/", 1)[0]
 assert urllib.request.urlopen(origin + "/__rules_godot/hook.js").read()
-def post(events, token=token, body=None):
+def post(events, body=None):
     request = urllib.request.Request(
         origin + "/__rules_godot/events",
         body if body is not None else json.dumps(events).encode(),
-        headers={{"X-Rules-Godot-Token": token}},
     )
     try:
         return urllib.request.urlopen(request).status
     except urllib.error.HTTPError as error:
         return error.code
-# Another page of the browser, and posts that are no events, are turned away.
-assert post([{{"seq": 0, "kind": "exit", "code": 1}}], token="other") == 403
+# Posts that are no events are turned away.
 assert post(None, body=b"not json") == 400
 assert post([{{"kind": "exit", "code": 1}}]) == 400
 post([{{"seq": 2, "kind": "exit", "code": 42}}])
