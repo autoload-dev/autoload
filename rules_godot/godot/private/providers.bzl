@@ -30,7 +30,7 @@ GodotResourcesInfo = provider(
 )
 
 GodotAddonInfo = provider(
-    doc = """An add-on: its runtime part, its editor part with its roles, its extensions, platform libraries and Info.plist fragments, its autoloads and settings, and the add-ons it needs. Produced by godot_addon and, as an add-on of only that extension, by godot_extension and godot_cc_extension; consumed by resources that use it, projects that name it and the operations containing it.""",
+    doc = """An add-on: its runtime part, its editor part with its roles, its extensions, platform libraries and Info.plist fragments, its autoloads and settings, and the add-ons it needs. Produced by godot_addon and, as an add-on of only that extension, by godot_extension; consumed by resources that use it, projects that name it and the operations containing it.""",
     fields = {
         "label": "Label of the add-on",
         "directory": "string: resource path of the directory every file of the add-on lives below, without a trailing slash; empty for an extension-only add-on, whose files are its extension's",
@@ -111,7 +111,7 @@ GodotComponentInfo = provider(
 )
 
 GodotExtensionInfo = provider(
-    doc = """A GDExtension in one configuration: its configured extension library, its descriptor fragment and the resource paths of both, and those of its tool view. Produced by godot_extension/godot_cc_extension; consumed by resources, projects and application rules.""",
+    doc = """A GDExtension in one configuration: its configured extension library, its descriptor fragment and the resource paths of both, and those of its tool view. Produced by godot_extension; consumed by resources, projects and application rules.""",
     fields = {
         "label": "string: the extension's label, as applications name it when it has no library for their platform",
         "files": "depset of the descriptor fragment, the configured extension library and its runtime dependencies",

@@ -1,6 +1,6 @@
 """Dart scripts for a Godot project, compiled ahead of time into the project's extension."""
 
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_dart//dart:defs.bzl", "dart_binary")
 
@@ -35,6 +35,9 @@ _script_registry = rule(
     },
 )
 
+# The macro's attributes that the library takes too.
+_LIBRARY_KWARGS = ["tags", "testonly", "target_compatible_with"]
+
 _DART_OPERATING_SYSTEMS = [
     "android",
     "ios",
@@ -64,20 +67,28 @@ def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
         out = name + "_snapshot/libdart_scripts.so",
     )
 
+    # The Dart language; its entry symbol registers every class, so the link keeps it all.
+    godot_extension_library(
+        name = name + "_library",
+        deps = [Label("//dart")],
+        entry_symbol = "dart_language_init",
+        library_name = name,
+        **{key: kwargs[key] for key in _LIBRARY_KWARGS if kwargs.get(key) != None}
+    )
+
     # The Dart VM runs on these; elsewhere, such as on the web, the extension has no
     # library, which applications report, and the snapshot stays behind with it.
-    operating_systems = kwargs.pop("operating_systems", None) or _DART_OPERATING_SYSTEMS
-    godot_cc_extension(
+    godot_extension(
         name = name,
-        srcs = [],
-        entry_symbol = "dart_language_init",
+        library = select({
+            Label("@platforms//os:" + operating_system): name + "_library"
+            for operating_system in _DART_OPERATING_SYSTEMS
+        } | {"//conditions:default": None}),
         data = select({
             Label("@platforms//os:" + operating_system): [name + "_snapshot"]
-            for operating_system in operating_systems
+            for operating_system in _DART_OPERATING_SYSTEMS
         } | {"//conditions:default": []}),
-        operating_systems = operating_systems,
         visibility = visibility,
-        deps = [Label("//dart")],
         **kwargs
     )
 
@@ -93,10 +104,10 @@ godot_dart_extension = macro(
 
     The extension's library loads the scripts' AOT snapshot, libdart_scripts.so, from
     beside itself. One project has one Dart extension. The other attributes are those of
-    godot_cc_extension.
+    godot_extension.
     """,
     implementation = _dart_extension_impl,
-    inherit_attrs = godot_cc_extension,
+    inherit_attrs = godot_extension,
     attrs = {
         "srcs": attr.label_list(
             doc = "The project's Dart script files.",
@@ -105,6 +116,7 @@ godot_dart_extension = macro(
         ),
         "deps": attr.label_list(doc = "dart_library targets the scripts import, besides package:godot."),
         "entry_symbol": None,
+        "library": None,
         "data": None,
     },
 )

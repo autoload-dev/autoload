@@ -6,6 +6,7 @@ import (
 	"log"
 	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -56,7 +57,7 @@ func (im *importer) add(value string, inProject bool) {
 // resource paths Godot loads them from, an add-on's directory, as `res://<directory>/` (by
 // default `addons/<name>`), and an extension's .gdextension file (by default
 // `addons/<name>/<name>.gdextension`), and extensions by the classes their C++ sources in
-// the package register.
+// the package register: those of the targets its library reaches in the package.
 func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []resolve.ImportSpec {
 	im := &importer{lang: l, c: c, project: getConfig(c).project, pkg: f.Pkg}
 	switch {
@@ -64,8 +65,8 @@ func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []reso
 		im.resources(r)
 	case isKind(c, r, addonKind):
 		im.addon(r)
-	case isKind(c, r, extensionKind), isKind(c, r, ccExtensionKind):
-		im.extension(r)
+	case isKind(c, r, extensionKind):
+		im.extension(r, f)
 	}
 	return im.specs
 }
@@ -114,13 +115,13 @@ func (im *importer) addon(r *rule.Rule) {
 	im.add("res://"+strings.Trim(directory, "/")+"/", true)
 }
 
-func (im *importer) extension(r *rule.Rule) {
+func (im *importer) extension(r *rule.Rule, f *rule.File) {
 	resourcePath := r.AttrString("resource_path")
 	if resourcePath == "" {
 		resourcePath = "addons/" + r.Name() + "/" + r.Name() + ".gdextension"
 	}
 	im.add("res://"+resourcePath, true)
-	srcs := sourceFiles(r)
+	srcs := reachedSources(r, f)
 	resPaths := make([]string, len(srcs))
 	for i, src := range srcs {
 		resPaths[i] = "res://" + src
@@ -130,6 +131,87 @@ func (im *importer) extension(r *rule.Rule) {
 			im.add(class, true)
 		}
 	}
+}
+
+// reachedSources returns the files of the package in the srcs of the targets an extension's
+// library reaches through library and deps within the package, in every branch of a
+// select(): its godot_extension_library and the cc_library of its code.
+func reachedSources(extension *rule.Rule, f *rule.File) []string {
+	rules := map[string]*rule.Rule{}
+	for _, r := range f.Rules {
+		rules[r.Name()] = r
+	}
+	var srcs []string
+	seen := map[string]bool{}
+	pending := []*rule.Rule{extension}
+	for len(pending) > 0 {
+		r := pending[0]
+		pending = pending[1:]
+		srcs = append(srcs, sourceFiles(r)...)
+		for _, attr := range []string{"library", "deps"} {
+			for _, name := range localTargets(r.Attr(attr)) {
+				if next, ok := rules[name]; ok && !seen[name] {
+					seen[name] = true
+					pending = append(pending, next)
+				}
+			}
+		}
+	}
+	slices.Sort(srcs)
+	return slices.Compact(srcs)
+}
+
+// localTargets returns the names of the package's targets that an attribute's value names
+// as ":name", in every branch of a select().
+func localTargets(value any) []string {
+	var names []string
+	for _, text := range stringLiterals(reflect.ValueOf(value)) {
+		if name, ok := strings.CutPrefix(text, ":"); ok {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// stringLiterals returns the values of the string literals in an expression. Gazelle hands
+// attribute values over as buildtools expressions, whose package this module does not
+// depend on, so the walk finds the literals by their type's name.
+func stringLiterals(v reflect.Value) []string {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+		return stringLiterals(v.Elem())
+	case reflect.Slice:
+		var values []string
+		for i := range v.Len() {
+			values = append(values, stringLiterals(v.Index(i))...)
+		}
+		return values
+	case reflect.Struct:
+		return structLiterals(v)
+	}
+	return nil
+}
+
+// structLiterals returns a StringExpr's value, the literals of a dict entry's value, or
+// the string literals of a node's exported fields.
+func structLiterals(v reflect.Value) []string {
+	switch v.Type().Name() {
+	case "StringExpr":
+		return []string{v.FieldByName("Value").String()}
+	case "KeyValueExpr":
+		// A select()'s key is a condition, not a dependency.
+		return stringLiterals(v.FieldByName("Value"))
+	}
+	var values []string
+	for i := range v.NumField() {
+		if v.Type().Field(i).IsExported() {
+			values = append(values, stringLiterals(v.Field(i))...)
+		}
+	}
+	return values
 }
 
 // sourceFiles returns the entries of a target's srcs that name files of its package.

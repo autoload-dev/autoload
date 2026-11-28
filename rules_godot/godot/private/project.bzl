@@ -500,7 +500,7 @@ _godot_project = rule(
             project's content needs. Every operation of the project contains them, and
             they import their parts under the project like used add-ons. Their
             importer_suffixes and import_settings apply to the project's imports.
-            godot_addon, godot_extension and godot_cc_extension targets.
+            godot_addon and godot_extension targets.
             """,
             providers = [GodotAddonInfo],
             cfg = reset_transition,

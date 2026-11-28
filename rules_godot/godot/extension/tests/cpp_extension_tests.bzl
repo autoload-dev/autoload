@@ -1,5 +1,6 @@
 """
-What a godot_cc_extension builds from its attributes.
+What an extension of C++ code builds from its three targets: the code's cc_library, its
+godot_extension_library and the godot_extension.
 
 A select() over //godot:tool in deps builds the tool configuration's library from other
 dependencies; the shared library finds its shared dependencies beside it; headers reach the
@@ -7,17 +8,18 @@ archive, which the shared library links; the shared library exports only the ent
 macOS through the linker's export list and on Android through a version script;
 descriptor attributes and data reach the extension and its tool view; minimum
 operating-system versions reach GodotExtensionInfo. On iOS the extension is a framework
-named after the target, whose binary combines the library of every CPU and gets the
+named after the library, whose binary combines the library of every CPU and gets the
 framework's install name and which carries the dynamic frameworks its library links, or
 with ios_linkage = "static" the archive the application links.
 """
 
 load("@rules_apple//apple:providers.bzl", "AppleFrameworkImportInfo")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:test_suite.bzl", "test_suite")
 load("@rules_testing//lib:truth.bzl", "matching")
 load("@rules_testing//lib:util.bzl", "TestingAspectInfo")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/private:providers.bzl", "GodotExtensionInfo")
 load("//godot/private/config:transitions.bzl", "platform_slice_transition")
 load("//godot/private/tests:fixture_files.bzl", "fixture_file")
@@ -39,18 +41,36 @@ _ANDROID = {
 } | own_toolchains()
 _ANDROID_SDK = {"target_compatible_with": [Label("//godot/platforms/private/tests:requires_android_sdk")]}
 
+# The attributes of the code and of the library; the others are the extension's.
+_CODE_ATTRS = ["deps", "hdrs"]
+_LIBRARY_ATTRS = ["ios_linkage"]
+
 def _extension(name, **kwargs):
-    godot_cc_extension(
-        name = name,
+    """Declare the code, the library named after the extension and the extension."""
+    cc_library(
+        name = name + "_code",
         srcs = ["static_fixture.cc"],
+        tags = ["manual"],
+        **{key: kwargs.pop(key) for key in _CODE_ATTRS if key in kwargs}
+    )
+    godot_extension_library(
+        name = name + "_library",
+        deps = [":" + name + "_code"],
         entry_symbol = "archive_fixture_init",
+        library_name = name,
+        tags = ["manual"],
+        **{key: kwargs.pop(key) for key in _LIBRARY_ATTRS if key in kwargs}
+    )
+    godot_extension(
+        name = name,
+        library = ":" + name + "_library",
         tags = ["manual"],
         **kwargs
     )
 
 def _shared(name):
     """The shared library target of the test's extension."""
-    return "%s_extension.library.shared/lib%s_extension.so" % (name, name)
+    return "%s_extension_library.shared/lib%s_extension.so" % (name, name)
 
 def _links(target):
     """The input paths of a target's one CppLink action."""
@@ -160,8 +180,8 @@ def _test_hdrs_reach_the_code_the_shared_library_links(name):
     analysis_test(
         name = name,
         targets = {
-            "code": name + "_extension.native",
-            "archive": name + "_extension.library.archive",
+            "code": name + "_extension_code",
+            "archive": name + "_extension_library.archive",
             "shared": _shared(name),
         },
         impl = _hdrs_reach_the_code_the_shared_library_links,
@@ -281,18 +301,18 @@ def _ios_framework_carries_the_frameworks_it_links(env, target):
     ).contains_exactly(["FixtureAnalytics", "FixtureCore", target.label.name])
 
 def _test_ios_framework_binary_has_its_install_name(name):
-    _ios_analysis_test(name, _ios_framework_binary_has_its_install_name, ".library.ios_framework_files")
+    _ios_analysis_test(name, _ios_framework_binary_has_its_install_name, "_library.ios_framework_files")
 
 def _ios_framework_binary_has_its_install_name(env, target):
     # The toolchain names the linked library after its file, so the framework's copy
     # gets the framework's install name afterwards.
-    framework = target.label.name.removesuffix(".library.ios_framework_files")
+    framework = target.label.name.removesuffix("_library.ios_framework_files")
     actions = [action for action in target[TestingAspectInfo].actions if action.mnemonic == "GodotFrameworkBinary"]
     env.expect.that_int(len(actions), expr = "number of install name actions").equals(1)
     env.expect.that_collection(actions[0].argv).contains("@rpath/%s.framework/%s" % (framework, framework))
 
 def _test_ios_framework_binary_combines_every_cpu(name):
-    _ios_analysis_test(name, _ios_framework_binary_combines_every_cpu, ".library.ios_framework_files", config_settings = _IOS_SIMULATOR_BOTH_CPUS)
+    _ios_analysis_test(name, _ios_framework_binary_combines_every_cpu, "_library.ios_framework_files", config_settings = _IOS_SIMULATOR_BOTH_CPUS)
 
 def _ios_framework_binary_combines_every_cpu(env, target):
     # rules_apple embeds one binary per framework, whichever CPU's framework it takes.
@@ -353,22 +373,7 @@ def _ios_static_linkage_links_the_archive(env, target):
     env.expect.that_str(library.link_kind).equals("static")
     env.expect.that_str(library.file.extension).equals("a")
 
-def _test_other_operating_systems_have_no_library(name):
-    _extension(name + "_extension", operating_systems = ["linux", "macos"])
-    analysis_test(
-        name = name,
-        target = name + "_extension",
-        impl = _other_operating_systems_have_no_library,
-        attr_values = _SMALL,
-        config_settings = {"//command_line_option:platforms": str(Label("//godot/platforms:web_wasm32"))},
-    )
-
-# Outside operating_systems the extension has no library, which an application reports,
-# and stays compatible.
-def _other_operating_systems_have_no_library(env, target):
-    env.expect.that_bool(target[GodotExtensionInfo].library == None).equals(True)
-
-def cc_extension_test_suite(name):
+def cpp_extension_test_suite(name):
     test_suite(
         name = name,
         tests = [
@@ -385,6 +390,5 @@ def cc_extension_test_suite(name):
             _test_ios_framework_binary_combines_every_cpu,
             _test_ios_framework_is_one_configuration_for_every_cpu,
             _test_ios_static_linkage_links_the_archive,
-            _test_other_operating_systems_have_no_library,
         ],
     )

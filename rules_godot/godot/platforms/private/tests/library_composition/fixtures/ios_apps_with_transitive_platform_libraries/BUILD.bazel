@@ -8,7 +8,7 @@ load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load("@rules_swift//swift:swift_library.bzl", "swift_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_addon", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension", "godot_extension", "godot_extension_library")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 
 # iOS applications whose platform libraries, resources and Info.plist fragments arrive
 # through an add-on and an extension of the pack, an add-on the project names, the
@@ -46,22 +46,33 @@ objc_library(
     tags = ["manual"],
 )
 
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["hello.cc"],
-    entry_symbol = "rules_godot_library_init",
-    resource_path = "native/hello.gdextension",
     tags = ["manual"],
-    # The tool configuration builds for the execution platform of editor actions, such as
-    # a remote Linux one, where the Objective-C SDK cannot build.
     deps = [":hello_support"] + select({
         "//godot:tool": [],
         "//conditions:default": [":hello_sdk"],
     }),
 )
 
-# The same shape declared from the primitives: the application bundles the resource bundle
-# of an SDK that the library's code uses, as it does for godot_cc_extension.
+godot_extension_library(
+    name = "hello_library",
+    entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
+    resource_path = "native/hello.gdextension",
+    tags = ["manual"],
+)
+
+# A second extension whose code uses an SDK with a resource bundle of its own: the
+# application bundles that one too.
 apple_resource_bundle(
     name = "primitive_sdk_resources",
     resources = ["primitive_sdk_notice.txt"],
@@ -367,17 +378,30 @@ objc_library(
     deps = [":controller"],
 )
 
-godot_cc_extension(
-    name = "composition_source_extension",
+cc_library(
+    name = "composition_source_extension_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+    deps = [":hello_support"],
+)
+
+godot_extension_library(
+    name = "composition_source_extension_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "composition_source_extension",
+    tags = ["manual"],
+    deps = [":composition_source_extension_code"],
+)
+
+godot_extension(
+    name = "composition_source_extension",
+    library = ":composition_source_extension_library",
     platform_deps = select({
         "@platforms//os:ios": [":composition_resources"],
         "//conditions:default": [],
     }),
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
-    deps = [":hello_support"],
 )
 
 godot_project(

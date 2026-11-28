@@ -17,10 +17,6 @@ load(":ios_framework.bzl", "ios_framework")
 # The web tests' fixtures stand in for a library another toolchain linked.
 visibility(["//godot/extension", "//godot/extension/private", "//godot/platforms/private/tests/web"])
 
-# The operating systems godot_extension_library links a library for: a shared library, a
-# framework or archive on iOS, or a side module on the web.
-LINKED_OPERATING_SYSTEMS = ["android", "emscripten", "ios", "linux", "macos"]
-
 # ==== Provider and shared attributes ==========================================
 
 GodotExtensionLibraryInfo = provider(
@@ -44,11 +40,11 @@ _RULE_ATTRS = [
     "toolchains",
 ]
 
-def rule_attrs(kwargs):
+def _rule_attrs(kwargs):
     """Return the attributes every rule has among an extension macro's set attributes."""
     return {key: kwargs[key] for key in _RULE_ATTRS if key in kwargs}
 
-def private_target_attrs(kwargs, tags):
+def _private_target_attrs(kwargs, tags):
     """
     Return the attributes of an extension macro's private targets.
 
@@ -230,8 +226,8 @@ def _godot_extension_library_impl(
 
     # Unset attributes stay unset on the declared targets.
     kwargs = {key: value for key, value in kwargs.items() if value != None}
-    generated = private_target_attrs(kwargs, tags)
-    common = rule_attrs(kwargs)
+    generated = _private_target_attrs(kwargs, tags)
+    common = _rule_attrs(kwargs)
     keep = _keep_entry_source(name, entry_symbol, generated)
 
     # The code and the reference to the entry symbol, linked whole. With static linkage on
@@ -288,7 +284,7 @@ godot_extension_library = macro(
 
     The link keeps the object that defines the entry symbol and what it references; code
     that nothing references, such as a static registration, stays only when its
-    cc_library sets alwayslink, as godot_cc_extension's does.
+    cc_library sets alwayslink; see [when the linker drops code](../../gdextension.md#when-the-linker-drops-code).
 
     Creates the named target, which provides the library of the configuration, and the
     private targets `<name>.archive`, the code with a reference to the entry symbol,

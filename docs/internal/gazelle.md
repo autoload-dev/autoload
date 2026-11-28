@@ -77,8 +77,9 @@ checks the declarations at build time
 ([detected references](../../rules_godot/docs/public/resources.md#detected-references)).
 
 A target provides the `res://` paths and UIDs of its files and the global classes their
-`class_name` declares. An extension provides its `resource_path` and the classes its C++
-sources in the package register (`register_class<…>`, `GDREGISTER_CLASS(…)`); an add-on
+`class_name` declares. An extension provides its `resource_path` and the classes that the C++
+sources register (`register_class<…>`, `GDREGISTER_CLASS(…)`) of the targets its `library`
+reaches in the package through `library` and `deps`, in every branch of a `select()`; an add-on
 provides every path below its `directory`. Paths and class names hold within one project:
 a reference resolves to a target of the referencing project, or to one outside every project,
 such as an add-on, never to another project's. A built-in class resolves to nothing.

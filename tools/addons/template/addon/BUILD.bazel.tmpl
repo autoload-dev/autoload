@@ -1,7 +1,17 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
+
+# The platforms the add-on has a backend for.
+_SUPPORTED = select({
+    "@platforms//os:osx": [],
+    "@platforms//os:ios": [],
+    "@platforms//os:linux": [],
+    "@platforms//os:android": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
 
 # {{title}}: the {{class}} class, with one backend per platform in native/backends.
 godot_addon(
@@ -11,29 +21,42 @@ godot_addon(
     deps = [":{{extension}}"],
 )
 
-# The name is unique across all add-ons and applications: on iOS it names the framework.
-godot_cc_extension(
-    name = "{{extension}}",
+# The extension's code. Its entry symbol registers the {{class}} class, and the class calls
+# its backend, so the link keeps all of it without alwayslink. The editor and desktop runs
+# use the unsupported backend, so editor builds never fetch a platform SDK.
+cc_library(
+    name = "{{extension}}_code",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     srcs = ["//{{addon}}/native:registration"],
-    entry_symbol = "{{extension}}_init",
-    platform_deps = select({
-        "@platforms//os:android": ["//{{addon}}/native/backends/android:plugin"],
-        "//conditions:default": [],
-    }),
-    resource_path = "addons/{{extension}}/{{extension}}.gdextension",
-    target_compatible_with = select({
-        "@platforms//os:osx": [],
-        "@platforms//os:ios": [],
-        "@platforms//os:linux": [],
-        "@platforms//os:android": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    # The editor and desktop runs use the unsupported backend, so editor builds never fetch
-    # a platform SDK.
+    target_compatible_with = _SUPPORTED,
     deps = ["//{{addon}}/native"] + select({
         "@autoload_rules_godot//godot:tool": ["//{{addon}}/native/backends/unsupported"],
         "@platforms//os:ios": ["//{{addon}}/native/backends/apple"],
         "@platforms//os:android": ["//{{addon}}/native/backends/android"],
         "//conditions:default": ["//{{addon}}/native/backends/unsupported"],
     }),
+)
+
+# The library name is unique across all add-ons and applications: on iOS it names the
+# framework.
+godot_extension_library(
+    name = "{{extension}}_library",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
+    entry_symbol = "{{extension}}_init",
+    library_name = "{{extension}}",
+    target_compatible_with = _SUPPORTED,
+    deps = [":{{extension}}_code"],
+)
+
+godot_extension(
+    name = "{{extension}}",
+    library = ":{{extension}}_library",
+    platform_deps = select({
+        "@platforms//os:android": ["//{{addon}}/native/backends/android:plugin"],
+        "//conditions:default": [],
+    }),
+    resource_path = "addons/{{extension}}/{{extension}}.gdextension",
+    target_compatible_with = _SUPPORTED,
 )

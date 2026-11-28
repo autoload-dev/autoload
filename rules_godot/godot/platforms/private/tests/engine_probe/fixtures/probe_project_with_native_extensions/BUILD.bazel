@@ -1,6 +1,7 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/platforms/private/tests:ios_link.bzl", "ios_unsigned_link")
 
 # A project with a godot-cpp and a C ABI extension, packaged into Android and iOS
@@ -15,22 +16,48 @@ package(
     default_visibility = ["//godot/platforms/private/tests/engine_probe:__subpackages__"],
 )
 
-godot_cc_extension(
-    name = "extension",
+cc_library(
+    name = "extension_code",
     srcs = ["example.cc"],
-    entry_symbol = "example_library_init",
-    ios_linkage = "static",
-    resource_path = "native/cpp_example.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
 )
 
+godot_extension_library(
+    name = "extension_library",
+    entry_symbol = "example_library_init",
+    ios_linkage = "static",
+    library_name = "extension",
+    tags = ["manual"],
+    deps = [":extension_code"],
+)
+
+godot_extension(
+    name = "extension",
+    library = ":extension_library",
+    resource_path = "native/cpp_example.gdextension",
+    tags = ["manual"],
+)
+
 # The library name libhello.so follows the target name.
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
     ios_linkage = "static",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )

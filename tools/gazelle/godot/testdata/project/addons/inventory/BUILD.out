@@ -1,9 +1,21 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
-godot_cc_extension(
-    name = "inventory",
+cc_library(
+    name = "inventory_code",
     srcs = ["inventory.cc"],
+)
+
+godot_extension_library(
+    name = "inventory_library",
+    entry_symbol = "inventory_init",
+    deps = [":inventory_code"],
+)
+
+godot_extension(
+    name = "inventory",
+    library = ":inventory_library",
 )
 
 godot_addon(

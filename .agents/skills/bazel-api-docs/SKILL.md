@@ -40,7 +40,7 @@ for its checks.
   technical access when changing them.
 - Document repository configuration and the library targets consumers actually
   use. For godot-cpp, keep `godot_cpp_bindings` and the generated
-  `@godot_cpp//:godot_cpp` dependency in `godot_cc_extension` documented; its
+  `@godot_cpp//:godot_cpp` dependency of an extension's `cc_library` documented; its
   binding-generation rule is an implementation detail.
 - Breaking changes are fine (root `AGENTS.md`): when moving an API, update all
   loads, examples, tests and generated BUILD files directly, without retaining

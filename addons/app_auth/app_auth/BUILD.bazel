@@ -1,30 +1,48 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
-godot_cc_extension(
-    name = "app_auth",
+# The extension's code; its entry symbol registers every class, so the link keeps it all.
+# The editor registers the API with the unsupported backend: logins belong to running
+# games, so the tool configuration builds neither AppAuth for Android nor for Apple. Source
+# runs and applications load the library with the platform's backend.
+cc_library(
+    name = "app_auth_code",
     srcs = ["//app_auth/native:registration"],
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
+    deps = ["//app_auth/native"] + select({
+        "@autoload_rules_godot//godot:tool": ["//app_auth/native/backends/unsupported"],
+        "//conditions:default": [":platform_backend"],
+    }),
+)
+
+godot_extension_library(
+    name = "app_auth_library",
     entry_symbol = "app_auth_addon_init",
-    # Elsewhere, such as on the web, the extension has no library, which applications report.
-    operating_systems = [
-        "android",
-        "ios",
-        "linux",
-        "macos",
-    ],
+    library_name = "app_auth",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
+    deps = [":app_auth_code"],
+)
+
+godot_extension(
+    name = "app_auth",
+    library = select({
+        "@platforms//os:android": ":app_auth_library",
+        "@platforms//os:ios": ":app_auth_library",
+        "@platforms//os:linux": ":app_auth_library",
+        "@platforms//os:osx": ":app_auth_library",
+        # Elsewhere, such as on the web, the extension has no library, which applications
+        # report.
+        "//conditions:default": None,
+    }),
     platform_deps = select({
         "@platforms//os:android": ["//app_auth/native/backends/android:plugin"],
         "//conditions:default": [],
     }),
     visibility = ["//visibility:public"],
-    # The editor registers the API with the unsupported backend: logins belong to running
-    # games, so the tool configuration builds neither AppAuth for Android nor for Apple. Source
-    # runs and applications load the library with the platform's backend.
-    deps = ["//app_auth/native"] + select({
-        "@autoload_rules_godot//godot:tool": ["//app_auth/native/backends/unsupported"],
-        "//conditions:default": [":platform_backend"],
-    }),
 )
 
 alias(

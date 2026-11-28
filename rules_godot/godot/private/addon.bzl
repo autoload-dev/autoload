@@ -499,8 +499,8 @@ _godot_addon = rule(
         ),
         "deps": attr.label_list(
             doc = """
-            The add-ons it needs and its extensions: godot_addon, godot_extension and
-            godot_cc_extension targets. Every extension here is the add-on's, wherever
+            The add-ons it needs and its extensions: godot_addon and godot_extension
+            targets. Every extension here is the add-on's, wherever
             its descriptor lies: the add-on's parts and importer load it. Every
             operation containing this add-on contains its extensions and the add-ons it
             needs. The runtime part may use their runtime parts,

@@ -42,8 +42,8 @@ public entrypoints only ([B3](../../../docs/internal/verification-architecture.m
 Keep implementation notes in source comments and docstrings.
 
 Consumers configure `godot_cpp_bindings` in `MODULE.bazel`, then pass its
-generated C++ library as `deps = ["@godot_cpp//:godot_cpp"]` to
-`godot_cc_extension`. These are the public contracts documented in `godot_cpp_bindings`'
+generated C++ library as `deps = ["@godot_cpp//:godot_cpp"]` to the
+`cc_library` of an extension's code. These are the public contracts documented in `godot_cpp_bindings`'
 docstring and the [C++ integration guide](../public/gdextension.md#c-bindings).
 
 Breaking changes are fine ([AGENTS.md](../../../AGENTS.md)), so API moves update every

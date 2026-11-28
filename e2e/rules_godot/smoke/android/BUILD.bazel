@@ -1,6 +1,7 @@
 load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//tools/artifact_tests:android_bundle_test.bzl", "android_bundle_test")
 
 # The Android smoke path: an App Bundle whose APK packages the engine, a godot-cpp
@@ -8,13 +9,26 @@ load("//tools/artifact_tests:android_bundle_test.bzl", "android_bundle_test")
 # `android`, which CI's Linux job runs, and the other targets are manual; the bundle carries
 # its Android configuration.
 
-godot_cc_extension(
-    name = "counter",
+cc_library(
+    name = "counter_code",
     srcs = ["native/counter.cc"],
-    entry_symbol = "native_counter_init",
-    resource_path = "main/native_counter/counter.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "counter_library",
+    entry_symbol = "native_counter_init",
+    library_name = "counter",
+    tags = ["manual"],
+    deps = [":counter_code"],
+)
+
+godot_extension(
+    name = "counter",
+    library = ":counter_library",
+    resource_path = "main/native_counter/counter.gdextension",
+    tags = ["manual"],
 )
 
 godot_resources(

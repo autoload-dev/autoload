@@ -15,7 +15,6 @@ bzl_library(
     name = "defs",
     srcs = ["defs.bzl"],
     deps = [
-        "//godot/extension/private:cc_extension",
         "//godot/extension/private:extension",
         "//godot/extension/private:extension_library",
     ],

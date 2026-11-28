@@ -34,7 +34,7 @@ the check does not load (see the [rule framework](#rule-framework)).
 | [no-stray-entries-in-addon-module-roots](#no-stray-entries-in-addon-module-roots) | An add-on module's root holds only its files, add-ons and the packages others load | Required | The root entries of every add-on module | Error |
 | [no-test-only-dependencies-in-addon-modules](#no-test-only-dependencies-in-addon-modules) | Add-on modules have no regular dependency that only their tests load | Required | The regular `bazel_dep`s of every add-on module | Error |
 | [addon-module-examples-define-edit-and-pack](#addon-module-examples-define-edit-and-pack) | Every add-on module has example projects, each defining `edit` and `pack` | Required | The example projects of every add-on module | Error; computed names are reported as not checked |
-| [unique-extension-names](#unique-extension-names) | No two add-on modules' extensions share a name | Required | Every `godot_cc_extension` call of the add-on modules | Error; computed names are reported as not checked |
+| [unique-extension-names](#unique-extension-names) | No two add-on modules' extension libraries share a name | Required | Every `godot_extension_library` call of the add-on modules | Error; computed names are reported as not checked |
 | [backends-under-native](#backends-under-native) | An add-on's backends live in its `native/backends/` | Required | Every `backends/` directory | Error |
 | [no-claude-md](#no-claude-md) | Agent instructions live in `AGENTS.md` | Required | Every `CLAUDE.md` in the working tree | Error |
 | [linked-skills](#linked-skills) | Skills live in `.agents/skills` and are linked for Claude Code | Required | Every skill in `.agents/skills/` and every entry of `.claude/skills/` | Error |
@@ -428,10 +428,11 @@ reported as not checked.
 
 ## unique-extension-names
 
-**No two add-on modules' extensions share a name.** On iOS the name of a `godot_cc_extension`
-names the extension's framework, and an application's frameworks share one directory. The
-check reads the parsed calls of the add-on modules' BUILD files; a name that is no string
-literal is reported as not checked.
+**No two add-on modules' extension libraries share a name.** On iOS the library name of a
+`godot_extension_library`, its `library_name` or else its target name, names the library's
+framework, and an application's frameworks share one directory. The check reads the parsed
+calls of the add-on modules' BUILD files; a name that is no string literal is reported as not
+checked.
 
 ## backends-under-native
 

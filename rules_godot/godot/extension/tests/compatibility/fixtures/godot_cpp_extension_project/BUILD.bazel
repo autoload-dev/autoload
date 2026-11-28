@@ -1,5 +1,6 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 
 # A pack whose main scene loads a godot-cpp extension built against the 4.7 extension API
 # and an imported texture, then checks the running engine's version.
@@ -8,14 +9,27 @@ package(
     default_visibility = ["//godot/extension/tests/compatibility:__pkg__"],
 )
 
-godot_cc_extension(
-    name = "extension",
+cc_library(
+    name = "extension_code",
     srcs = ["example.cc"],
-    compatibility_minimum = "4.7.2",
-    entry_symbol = "example_library_init",
-    resource_path = "native/cpp_example.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "extension_library",
+    entry_symbol = "example_library_init",
+    library_name = "extension",
+    tags = ["manual"],
+    deps = [":extension_code"],
+)
+
+godot_extension(
+    name = "extension",
+    compatibility_minimum = "4.7.2",
+    library = ":extension_library",
+    resource_path = "native/cpp_example.gdextension",
+    tags = ["manual"],
 )
 
 godot_resources(

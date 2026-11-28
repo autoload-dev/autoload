@@ -1,4 +1,4 @@
-"""Each godot_cc_extension shared library exports only its entry symbol."""
+"""Each godot_extension_library shared library exports only its entry symbol."""
 
 import os
 import struct
@@ -88,7 +88,7 @@ class ExportsTest(unittest.TestCase):
         for probe in PROBES:
             with self.subTest(probe=probe):
                 name = probe.lower()
-                library = root / f"{name}.library.shared" / f"lib{name}.so"
+                library = root / f"{name}_library.shared" / f"lib{name}.so"
                 self.assertEqual({f"{probe}_probe_init"}, exports(library))
 
 

@@ -348,12 +348,9 @@ _ios_code = rule(
     attrs = {"library": _library_attr(aspects = [apple_resource_aspect])},
 )
 
-# The extension rule, for godot_cc_extension, which declares its parts itself.
-extension_rule = _extension
-
 _VIEW_ATTRS = ["library", "data", "resource_path", "entry_symbol", "compatibility_minimum", "reloadable", "testonly"]
 
-def extension_parts(name, kwargs):
+def _extension_parts(name, kwargs):
     """
     Declare the tool view and the iOS code target of an extension.
 
@@ -397,7 +394,7 @@ def _godot_extension_impl(name, visibility, platform_deps, **kwargs):
         name = name,
         visibility = visibility,
         deps = platform_deps,
-        **extension_parts(name, kwargs)
+        **_extension_parts(name, kwargs)
     )
 
 godot_extension = macro(
@@ -411,8 +408,8 @@ godot_extension = macro(
     descriptor fragment with its one library entry; packs merge the fragments of their
     platform slices. The extension links nothing itself: it takes a
     godot_extension_library, or a library as another rule linked it, in any language, or
-    a prebuilt file; godot_cc_extension is the C++ shorthand that declares the code, its
-    library and the extension. Editor
+    a prebuilt file. A None branch of the select() leaves the extension without a library
+    in that configuration, which an application there reports as missing. Editor
     actions and the host editor load the library of the tool configuration, where
     @autoload_rules_godot//godot:tool and :editor match; a select() with a branch for each
     execution platform's operating system needs no tool branch. Platform libraries that

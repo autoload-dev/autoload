@@ -1,6 +1,7 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 
 # A web application with a C ABI extension, which its page loads as a side module.
 package(
@@ -8,10 +9,23 @@ package(
     default_visibility = ["//godot/platforms/private/tests/web:__subpackages__"],
 )
 
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )

@@ -39,8 +39,9 @@ database.close()
 `//sqlite` is an add-on of only its extension. List it in the `deps` of the
 `godot_resources` whose scripts use it, or in a `godot_project`'s `deps` when no content
 of the project uses it. Its descriptor is mounted at
-`res://addons/sqlite/sqlite.gdextension`. The public `godot_cc_extension` rule
-builds a shared library on desktop and Android and a static archive on iOS.
+`res://addons/sqlite/sqlite.gdextension`. Its `godot_extension_library`
+builds a shared library on desktop and Android, a framework on iOS and a side module on the
+web.
 
 `open()` creates a new in-memory database and returns a boolean. It rejects an
 already open connection. `execute(sql, parameters)` returns a boolean;

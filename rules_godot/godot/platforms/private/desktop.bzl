@@ -390,7 +390,7 @@ See [desktop packaging](../../platforms.md) for operating system and toolchain s
 """
 
 _MACOS_DETAILS = """With `--apple_generate_dsym`, the .dSYM of native code rules_cc links, such
-as godot_cc_extension libraries and source-built engines, is the one its linker
+as godot_extension_library libraries and source-built engines, is the one its linker
 writes, with file and line information. Other files, such as prebuilt runtimes
 and prebuilt libraries, get a .dSYM made from the file alone, which names
 functions only.

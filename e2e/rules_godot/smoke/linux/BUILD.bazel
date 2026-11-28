@@ -7,7 +7,8 @@ load(
     "godot_project",
     "godot_resources",
 )
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_test")
 
 # The Linux smoke path: build, inspect and boot a Linux application whose C ABI and
@@ -17,30 +18,69 @@ _LINUX = ["@platforms//os:linux"]
 
 # The extensions build their editor libraries for the host too, where the host constraint
 # would fail them; they are manual instead, and the project carries the constraint.
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["native/hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )
 
-godot_cc_extension(
-    name = "cpp_example",
+cc_library(
+    name = "cpp_example_code",
     srcs = ["native/cpp_example.cc"],
-    entry_symbol = "example_library_init",
-    resource_path = "native/cpp_example.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
 )
 
-godot_cc_extension(
-    name = "counter",
+godot_extension_library(
+    name = "cpp_example_library",
+    entry_symbol = "example_library_init",
+    library_name = "cpp_example",
+    tags = ["manual"],
+    deps = [":cpp_example_code"],
+)
+
+godot_extension(
+    name = "cpp_example",
+    library = ":cpp_example_library",
+    resource_path = "native/cpp_example.gdextension",
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "counter_code",
     srcs = ["native/counter.cc"],
-    entry_symbol = "native_counter_init",
-    resource_path = "addons/native_counter/counter.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "counter_library",
+    entry_symbol = "native_counter_init",
+    library_name = "counter",
+    tags = ["manual"],
+    deps = [":counter_code"],
+)
+
+godot_extension(
+    name = "counter",
+    library = ":counter_library",
+    resource_path = "addons/native_counter/counter.gdextension",
+    tags = ["manual"],
 )
 
 # An add-on of the project's own, as a consumer keeps one beside its content: a GDScript

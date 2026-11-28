@@ -72,7 +72,7 @@ The conventions check enforces it (the add-on module rules of
   [`third_party/`](../docs/internal/glossary.md#modules-and-tests), `tests/`, `bcr/` and
   packages that other packages load by label, such as Firebase's `config/`, which its
   examples load as `@autoload_firebase//config`.
-- Each add-on `<module>/<addon>/` is a `godot_addon` whose `godot_cc_extension` selects one
+- Each add-on `<module>/<addon>/` is a `godot_addon` whose extension's `cc_library` selects one
   backend per platform below `native/`, which holds the platform-independent API:
   `native/backends/android` (C++ over JNI to a Godot Android plugin in Java, carried in
   `platform_deps`), `native/backends/apple` (Objective-C++ against the Apple SDK) and

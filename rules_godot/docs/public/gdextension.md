@@ -1,6 +1,7 @@
 # GDExtensions
 
-Compile a C/C++ extension with `rules_cc`, then list it in the `deps` of the resources
+Compile a C/C++ extension's code with `rules_cc`, link it with `godot_extension_library`,
+declare the extension with `godot_extension`, then list it in the `deps` of the resources
 whose scripts use it. An extension is an [add-on](resources.md#add-ons) of only that
 extension: every operation and application containing those resources contains it.
 Bazel compiles each translation unit independently; game-content edits do not
@@ -8,12 +9,25 @@ recompile the extension.
 
 ```starlark
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
-godot_cc_extension(
-    name = "game_extension",
+cc_library(
+    name = "game_code",
     srcs = ["register_types.cc", "movement.cc"],
+    deps = ["@godot_cpp//:godot_cpp"],
+)
+
+godot_extension_library(
+    name = "game_library",
+    deps = [":game_code"],
     entry_symbol = "game_library_init",
+    library_name = "game_extension",
+)
+
+godot_extension(
+    name = "game_extension",
+    library = ":game_library",
 )
 
 godot_resources(
@@ -56,10 +70,10 @@ that looks them up by name.
 
 ## The parts of an extension
 
-`godot_cc_extension` is a macro over three targets, one for each part of a GDExtension. An
-extension that supports only some platforms, mixes a vendor's prebuilt library on one
+An extension is three targets, one for each part of a GDExtension. Each can vary on its own:
+an extension that supports only some platforms, mixes a vendor's prebuilt library on one
 platform with its own sources on another, or links code written in another language
-declares them itself:
+changes only the target concerned:
 
 | Godot concept | What it is | Target |
 | --- | --- | --- |
@@ -102,9 +116,9 @@ godot_extension(
 
 `godot_extension_library` links what its `deps` provide into the one file the target
 platform loads. It exports only the entry symbol and finds its shared dependencies beside
-it. The link keeps the entry symbol's object and what it references; code that nothing
-references, such as a static registration, needs `alwayslink = True` on its `cc_library`,
-as `godot_cc_extension` sets for its own. The library passes the entry symbol on, so the
+it. The link keeps the entry symbol's object and what it references; see [when the linker
+drops code](#when-the-linker-drops-code) for code that nothing references. The library
+passes the entry symbol on, so the
 extension does not repeat it; an extension whose `entry_symbol` differs from its library's
 fails analysis.
 
@@ -115,8 +129,8 @@ fails analysis.
 | iOS | a dynamic framework, `<library_name>.framework`, or with `ios_linkage = "static"` the archive the application links |
 | Web | a side module, `lib<library_name>.wasm`, with the engine's ABI; see [web extensions](#web-extensions) |
 
-`library_name` is the target's name by default; `godot_cc_extension` names the library
-after the extension, so `game_extension` delivers `libgame_extension.so`. A prebuilt file
+`library_name` is the target's name by default; naming the library after the extension, as
+above, delivers `libgame_extension.so`. A prebuilt file
 carries no entry symbol, so an extension of a prebuilt file names it:
 
 ```starlark
@@ -135,8 +149,47 @@ A library linked by another rule, such as `cc_binary(linkshared = True)`, stays 
 beside `godot_extension_library`, as the [libraries per
 configuration](#libraries-per-configuration) list them; the extension then names its entry
 symbol too. On iOS, applications bundle the Apple resources of the code that a
-`godot_extension_library` links, such as a Swift package's resource bundle, whether
-`godot_cc_extension` declared the extension or the primitives did.
+`godot_extension_library` links, such as a Swift package's resource bundle.
+
+## When the linker drops code
+
+`godot_extension_library` keeps the object that defines the entry symbol and everything it
+references; the linker drops the rest of the code's archives. Code that the platform
+finds through a side effect at load time is referenced by nothing, so it builds without an
+error and is missing at run time:
+
+- Objective-C classes, categories and `+load` methods that the runtime looks up on iOS
+- static objects whose constructors register something, and `__attribute__((constructor))`
+  functions
+
+Prefer explicit registration: let the entry symbol's initialization register every class
+and call every backend, as godot-cpp's `ClassDB::register_class<T>()` does, and the code
+is a plain `cc_library`. All of the repository's add-ons work this way; their Android
+backends reach Java through Godot's plugin singletons. Put only the code that must stay
+without a reference in a small `cc_library` of its own with `alwayslink = True`, beside
+the rest:
+
+```starlark
+cc_library(
+    name = "scanner_code",
+    srcs = ["register_types.cc", "scanner.cc"],
+    deps = [":scanner_delegate", "@godot_cpp//:godot_cpp"],
+)
+
+# The Objective-C runtime finds this class by name, so nothing in the library references it.
+objc_library(
+    name = "scanner_delegate",
+    srcs = ["ScannerDelegate.m"],
+    alwayslink = True,
+)
+```
+
+Java looks up JNI functions (`Java_...`, `JNI_OnLoad`) by their exported names, but the
+library exports only its entry symbol, so `alwayslink` alone does not make them reachable.
+Register them with `RegisterNatives` from code the initialization reaches instead.
+
+A missing `alwayslink` shows only when the code runs, so cover such code with a test that
+runs the application on the platform.
 
 ## C++ bindings
 
@@ -154,7 +207,7 @@ godot_cpp_bindings(
 )
 ```
 
-Then add `deps = ["@godot_cpp//:godot_cpp"]` to your extension. The repository
+Then add `deps = ["@godot_cpp//:godot_cpp"]` to your extension's `cc_library`. The repository
 pins **godot-cpp 10.0.0**, with the Godot 4.7 API, to commit
 `507ed9d840c01a3c5b2a39af8bb4000bfac30bf5` and a SHA-256 digest. Its versioning
 is independent of the engine's versioning. For another godot-cpp, set `version`
@@ -199,10 +252,9 @@ libraries delivered separately, see [export membership](resources.md#export-memb
 
 An extension has no library on a platform where the branch of its `library` is `None`,
 whether its libraries are prebuilt or built from source. The library and its sources are not
-analyzed there. `godot_cc_extension` has a library on every platform
-`godot_extension_library` links for, the web included, or on those its `operating_systems`
-names, such as `["android", "ios", "linux", "macos"]` for code that has no web backend. Leave
-a platform out this way rather than with `target_compatible_with`, which makes every
+analyzed there. `godot_extension_library` links for Android, iOS, Linux, macOS and the web;
+an extension whose code has no backend for one of them leaves it out with a `None` branch,
+rather than with `target_compatible_with`, which makes every
 application that reaches the extension incompatible there, so that `"report"` cannot build it.
 
 ```starlark
@@ -263,7 +315,7 @@ tests and the editor variant load the extensions of the host.
 ## Web extensions
 
 On the web an extension library is a `.wasm` side module that the engine loads beside the
-page. `godot_extension_library`, and so `godot_cc_extension`, link one with the C/C++
+page. `godot_extension_library` links one with the C/C++
 toolchain of the web: nothing to register, since the engine's hub provides it with the
 engine, as it provides the Android toolchains. It serves the ruleset's web export platforms
 only; a platform of your own with `@platforms//os:emscripten` resolves to your toolchains.
@@ -294,15 +346,7 @@ apart from another's. The entry symbol of a library another rule links, such as 
 no Node.js, so it does not check that JavaScript's syntax, and code that does not parse
 fails when the page loads.
 
-```starlark
-godot_cc_extension(
-    name = "game_extension",
-    srcs = ["register_types.cc", "movement.cc"],
-    entry_symbol = "game_library_init",
-)
-```
-
-The descriptor's entries carry `threads` or `nothreads`, as Godot's own web libraries do:
+The extension of the first example builds for the web unchanged. The descriptor's entries carry `threads` or `nothreads`, as Godot's own web libraries do:
 
 ```ini
 [libraries]
@@ -511,13 +555,12 @@ godot_extension(
 
 An extension that wraps a platform SDK usually has nothing to do in the editor: the SDK acts
 in a running game. Select a backend that reports the feature as unsupported for the tool
-configuration, in `godot_cc_extension`'s `deps`:
+configuration, in the `deps` of the extension's `cc_library`:
 
 ```starlark
-godot_cc_extension(
-    name = "store",
+cc_library(
+    name = "store_code",
     srcs = ["store.cc"],
-    entry_symbol = "store_init",
     deps = ["@godot_cpp//:godot_cpp"] + select({
         "@autoload_rules_godot//godot:tool": [":store_unsupported"],
         "//conditions:default": [":store_platform"],
@@ -532,9 +575,9 @@ shows this.
 
 ## iOS frameworks
 
-With an iOS target toolchain, `godot_cc_extension` links the same shared library as on
-other platforms and wraps it in a dynamic framework named after the target,
-`<name>.framework`, with an `Info.plist` whose `MinimumOSVersion` is the deployment target
+With an iOS target toolchain, `godot_extension_library` links the same shared library as on
+other platforms and wraps it in a dynamic framework named after the library,
+`<library_name>.framework`, with an `Info.plist` whose `MinimumOSVersion` is the deployment target
 of the link. Its binary holds the library of every CPU of the application's export
 platform, such as both CPUs of an iOS Simulator platform. The iOS application embeds and
 signs it in its `Frameworks` directory, as it does a vendor's
@@ -550,12 +593,13 @@ vendor SDK that share its core framework, get one copy of it. Only a framework t
 loads without linking it belongs in [`platform_deps`](#dynamic-frameworks).
 
 `ios_bundle_id` sets the framework's `CFBundleIdentifier`; by default it derives from the
-target's label, such as `rules-godot.extension.addons.sentry.sentry`. Two extensions of one
-application need different target names, since the frameworks share one directory.
+target's label and `library_name`, such as `rules-godot.extension.addons.sentry.sentry`. Two
+extension libraries of one application need different library names, since the frameworks
+share one directory.
 
 ## iOS static linking
 
-With `ios_linkage = "static"`, `godot_cc_extension` selects a static archive on iOS
+With `ios_linkage = "static"` on `godot_extension_library`, the library is a static archive on iOS
 instead. Include the extension
 in the project's `deps`, or those of resources it contains. The iOS application
 links its archive and transitive C++ dependencies from the pack's project.
@@ -570,7 +614,7 @@ resource path: Godot recognizes that suffix and resolves the entry in the main
 executable. A `.a` alias bridges rules_cc's `.lo` always-link naming without
 changing its rules_cc linking metadata.
 
-The statically linked `godot_cc_extension` archives of an iOS application share one
+The statically linked extension archives of an iOS application share one
 godot-cpp copy, which godot-cpp supports for classes and object bindings. They must
 therefore link the same godot-cpp: two `godot_cpp_bindings` repositories, such as one of
 the application's module and one of an add-on module, with different `enabled_classes`
@@ -668,8 +712,8 @@ lives in the consumer's package and places the scripts from the release, as a
 
 An extension whose native code needs Android or Apple libraries at runtime,
 such as an AAR or a Swift package, lists them in `platform_deps` on either
-`godot_extension` or `godot_cc_extension`. Use a `select()` on the operating system with an
-empty default for mobile-only libraries. `godot_cc_extension.deps` remains for C++
+`godot_extension`. Use a `select()` on the operating system with an
+empty default for mobile-only libraries. The `deps` of the code's `cc_library` remain for C++
 compilation/link dependencies. Applications shipping a pack that contains the extension link
 and package them, as described for
 [add-on platform libraries](platforms.md#add-on-platform-libraries).
@@ -684,7 +728,7 @@ including a source-less `objc_library` for resources without code. Neither exten
 accepts raw resource files in `platform_deps`. Applications need not repeat
 extension-owned libraries or resources in their own composition fields.
 
-On iOS, a library that `godot_cc_extension` or `godot_extension_library` links statically
+On iOS, a library that `godot_extension_library` links statically
 through its C++ `deps` brings its Apple resources as well: iOS applications bundle them as they bundle those of
 `platform_deps`. A Swift package target's resource bundle with its privacy manifest therefore
 arrives with the package in `deps`; listing the package in `platform_deps` as well would link
@@ -710,10 +754,9 @@ and `ios_minimum_os_version` of `godot_app`. A library that needs a newer system
 calls an API that arrived there, declares it:
 
 ```starlark
-godot_cc_extension(
+godot_extension(
     name = "extension",
-    srcs = ["extension.cpp"],
-    entry_symbol = "my_extension_init",
+    library = ":extension_library",
     minimum_os_versions = {"macos": "13.0", "ios": "16.0"},
 )
 ```

@@ -37,7 +37,7 @@ class NoGodotRunsInAddonModulesTest(RepositoryTest):
     def test_unit_tests_and_the_add_ons_pass(self) -> None:
         self.assertEqual(
             self.findings(
-                call("addons/widget/widget/BUILD.bazel", "godot_cc_extension"),
+                call("addons/widget/widget/BUILD.bazel", "godot_extension_library"),
                 call("addons/widget/tests/BUILD.bazel", "cc_test"),
             ),
             [],
