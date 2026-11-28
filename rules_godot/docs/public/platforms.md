@@ -749,6 +749,22 @@ Two deliberate differences from Godot:
   that is already isolated, by the host's headers or by the worker on a later visit, loads
   without a reload, as Godot's does.
 
+Under `bazel run`, a progressive web app runs without its service worker: the page the
+launcher serves registers none, since Godot's worker serves its cache first and would hand a
+later run this run's page and arguments. The launcher sends the isolation headers itself, so
+threads work without the worker. At the start of a run, the page removes a service worker
+an earlier run left at its origin, `127.0.0.1` on the run's port, with its caches, and the
+launcher says so in one line. `--service-worker` serves the page as built, with Godot's
+worker and its behavior, to check the progressive web app itself; such a run also starts by
+removing an earlier worker, so it starts from the build, not from a stale cache. The built
+application is the same either way.
+
+A deployed progressive web app updates as Godot's does. The worker's version changes when a
+file it caches changes. A browser that loads the page installs the new worker in the
+background, and the new worker takes over once every tab of the application is closed. A
+game can update at once instead: on `JavaScriptBridge.pwa_update_available`, it calls
+`JavaScriptBridge.pwa_update()`, which activates the new worker and reloads the page.
+
 ### Run a web application
 
 `bazel run` serves the application's directory on `127.0.0.1`, opens its page in a browser
@@ -771,6 +787,7 @@ bazel run //path/to:app --platforms=... -- --headless -- -- --level=3
 | `--port=<number>` | The server's port, used exactly or the run fails; without it 8060, or the next free one when that is taken. `0` lets the system choose |
 | `--timeout=<seconds>` | End the run with exit code 124 when the application has not exited by then; no limit by default |
 | `--browser-arg=<argument>` | An argument for the browser the launcher starts; repeatable. In a container where Chromium's sandbox cannot start, pass `--browser-arg=--no-sandbox` |
+| `--service-worker` | Serve a [progressive web app](#progressive-web-apps)'s page as built, with its service worker; without it, the served page registers none |
 | `--fresh`, `--detach`, `--env` | Fail: a browser gives the application no environment, and its storage is the browser's |
 
 For a threaded application the server sends the isolation headers.

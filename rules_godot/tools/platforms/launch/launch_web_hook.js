@@ -39,9 +39,53 @@
 			}, 250);
 		});
 	}
-	function send(kind, data) {
+	function whenSent(callback) {
+		if (!sending && queue.length === 0) {
+			callback();
+		} else {
+			setTimeout(whenSent, 50, callback);
+		}
+	}
+	function report(kind, data) {
 		queue.push(Object.assign({ load: load, seq: sequence++, kind: kind }, data));
 		flush();
+	}
+
+	// A service worker an earlier run left at this origin serves that run's cached page,
+	// with its arguments, and keeps doing so. The run's first page removes it with its
+	// caches, and reloads when the worker served this page; until then the stale page
+	// reports nothing.
+	const clear = launch.clearServiceWorkers === true && 'serviceWorker' in navigator;
+	const stale = clear && navigator.serviceWorker.controller !== null;
+	function send(kind, data) {
+		if (!stale) {
+			report(kind, data);
+		}
+	}
+	if (clear) {
+		navigator.serviceWorker.getRegistrations().then(function (registrations) {
+			if (registrations.length === 0) {
+				return;
+			}
+			return Promise.all(registrations.map(function (registration) {
+				return registration.unregister();
+			})).then(function () {
+				return window.caches ? caches.keys() : [];
+			}).then(function (names) {
+				return Promise.all(names.map(function (name) {
+					return caches.delete(name);
+				}));
+			}).then(function () {
+				report('service-worker-removed', { text: location.origin });
+				if (stale) {
+					whenSent(function () {
+						location.reload();
+					});
+				}
+			});
+		}).catch(function (error) {
+			report('page-error', { text: 'cannot remove an earlier service worker: ' + error });
+		});
 	}
 
 	window.addEventListener('error', function (event) {

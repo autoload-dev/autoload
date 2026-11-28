@@ -53,6 +53,7 @@ class Options:
     port: int | None = None
     browser_args: Sequence[str] = ()
     timeout: float | None = None
+    service_worker: bool = False
     godot_args: Sequence[str] = ()
 
 
@@ -168,6 +169,11 @@ def _add_platform_options(parser: argparse.ArgumentParser) -> None:
         metavar="SECONDS",
         help="end the run with exit code 124 when the application has not exited by then (default: none)",
     )
+    web.add_argument(
+        "--service-worker",
+        action="store_true",
+        help="serve a progressive web app's page as built, with its service worker (default: without)",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -252,6 +258,7 @@ def parse_options(
         port=values.port,
         browser_args=tuple(values.browser_args),
         timeout=values.timeout,
+        service_worker=values.service_worker,
         godot_args=tuple(godot_args),
     )
     _reject_unaccepted_options(options, parser, platform, accepted)
