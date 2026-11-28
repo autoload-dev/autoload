@@ -553,6 +553,14 @@ godot_extension(
     ]
 ]
 
+# A source run decides the findings no application decides, by the build's choice.
+godot_run(
+    name = "platform_probe_run",
+    project = ":project",
+    tags = ["manual"],
+    deps = [":platform_probe_absent_direct"],
+)
+
 # An editor part runs in the editor, which loads the extension on every platform.
 godot_addon(
     name = "platform_probe_editor",

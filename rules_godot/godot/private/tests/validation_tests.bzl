@@ -192,6 +192,19 @@ def _absent_extensions_defer_the_check(env, target):
     env.expect.that_bool("platform_probe_absent_direct" in checks, expr = "a check of the deferring unit").equals(False)
     env.expect.that_str(checks.get("platform_probe_everywhere_direct", "")).equals("fail")
 
+def _test_source_runs_check_deferred_findings(name):
+    analysis_test(
+        name = name,
+        target = _FIXTURE + ":platform_probe_run",
+        impl = _source_runs_check_deferred_findings,
+        extra_target_under_test_aspects = [godot_actions],
+    )
+
+# No application decides a source run's deferred findings, so the run checks them itself.
+def _source_runs_check_deferred_findings(env, target):
+    checks = _checks_by_owner(target)
+    env.expect.that_str(checks.get("platform_probe_run", "")).equals("fail")
+
 def validation_test_suite(name):
     test_suite(
         name = name,
@@ -200,5 +213,6 @@ def validation_test_suite(name):
             _test_validation_reads_its_closure,
             _test_dependents_read_interfaces,
             _test_absent_extensions_defer_the_check,
+            _test_source_runs_check_deferred_findings,
         ],
     )

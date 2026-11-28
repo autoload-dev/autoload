@@ -3,9 +3,9 @@ Fail or report the findings of content validations, as the consumer of them deci
 
 A unit checks its own validation unless the unit uses an extension that its platform has
 no library for: then each consumer decides, an application by its
-missing_extension_libraries, a pack built by itself by the build's. In fail mode the first
-findings with failures end the check with Godot's diagnostics per file; in report mode they
-are printed as warnings and listed in the output.
+missing_extension_libraries; a pack built by itself, a source run and an editor by the
+build's. In fail mode, findings with failures end the check with Godot's diagnostics per
+file; in report mode they are printed as warnings and listed in the output.
 """
 
 import argparse

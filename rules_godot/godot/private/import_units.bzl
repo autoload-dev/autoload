@@ -375,6 +375,7 @@ def check_validations(ctx, name, findings, mode):
     arguments = ctx.actions.args()
     arguments.add_all(["--mode", mode, "--output", out])
     arguments.add_all(findings)
+    arguments.use_param_file("@%s", use_always = False)
     ctx.actions.run(
         executable = ctx.executable._validation_check,
         arguments = [arguments],
@@ -388,6 +389,27 @@ def check_validations(ctx, name, findings, mode):
 def content_validation_mode(ctx):
     """The build's choice for failed content validations: fail by default."""
     return ctx.attr._content_validation[BuildSettingInfo].value
+
+def check_deferred_validations(ctx, name, deferred):
+    """
+    Check deferred content validation findings by the build's choice.
+
+    For a target that uses them where no application decides.
+
+    Args:
+        ctx: Context of a rule with VALIDATION_CHECK_ATTRS.
+        name: Suffix of the check's output after the target's name.
+        deferred: depset of the findings of units whose platform lacks an extension's library.
+
+    Returns:
+        A list with the check's output File, or an empty list without findings.
+    """
+    if not deferred:
+        return []
+    mode = content_validation_mode(ctx)
+    if ctx.attr._missing_extension_libraries[BuildSettingInfo].value == "report":
+        mode = "report"
+    return [check_validations(ctx, name, deferred, mode)]
 
 def _run_validation(ctx, context, unit, plan):
     """

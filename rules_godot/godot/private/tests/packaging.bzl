@@ -35,6 +35,7 @@ def _fixture_pack_impl(ctx):
             variant = ctx.attr.variant,
             icons = [],
             splash = [],
+            deferred_validations = depset(),
         ),
     ]
 

@@ -2,6 +2,7 @@
 
 load("//godot/engine/private:selection.bzl", "ENGINE_ATTRS", "ENGINE_DOC", "engine_transition")
 load("//godot/private:execution.bzl", "RUN_EXEC_GROUPS", "exec_group_editor")
+load("//godot/private:import_units.bzl", "VALIDATION_CHECK_ATTRS", "check_deferred_validations")
 load("//godot/private:metadata.bzl", "METADATA_ATTRS", "metadata_kinds")
 load("//godot/private:paths.bzl", "with_extensions_for")
 load("//godot/private:run.bzl", "import_results", "launcher")
@@ -84,12 +85,15 @@ def _godot_editor_impl(ctx):
         transitive_files = depset(transitive = [tc.files, inputs]),
     )
     runfiles = runfiles.merge(ctx.attr._runner[DefaultInfo].default_runfiles)
-    return [DefaultInfo(executable = executable, runfiles = runfiles)]
+    return [
+        DefaultInfo(executable = executable, runfiles = runfiles),
+        OutputGroupInfo(_validation = depset(check_deferred_validations(ctx, "", project.deferred_validations))),
+    ]
 
 _godot_editor = rule(
     doc = "Open a project in the Godot editor on an editor view; the rule behind godot_editor.",
     implementation = _godot_editor_impl,
-    attrs = {
+    attrs = VALIDATION_CHECK_ATTRS | {
         "view": attr.label(
             doc = "The view of the project to edit.",
             mandatory = True,

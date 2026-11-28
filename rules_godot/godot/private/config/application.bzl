@@ -2,16 +2,14 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//godot:providers.bzl", "GodotPackInfo")
-load("//godot/private:providers.bzl", "GodotExtensionsExportInfo")
 load("//godot/private:import_units.bzl", "VALIDATION_CHECK_ATTRS", "check_validations", "content_validation_mode")
+load("//godot/private:providers.bzl", "GodotExtensionsExportInfo")
 load("//godot/private:resources.bzl", "unique_extensions", "unique_platform_libraries")
 load("//godot/private:versions.bzl", "IOS_MINIMUM_OS", "MACOS_MINIMUM_OS", "dotted_version")
 load(":settings.bzl", "APPLICATION_CONTEXT", "EXPORT_PLATFORM", "MERGE_ANDROID_MANIFEST_PERMISSIONS", "OPERATING_SYSTEM")
 load(":transitions.bzl", "project_transition")
 
 visibility(["//godot/..."])
-
-MISSING_EXTENSION_LIBRARIES = str(Label("//godot:missing_extension_libraries"))
 
 GodotMissingExtensionLibrariesInfo = provider(
     doc = "What an application lacks in its platform slice: the extensions its packs reach that have no library there.",
@@ -219,7 +217,8 @@ def _pack_impl(ctx):
             operating_system = start.operating_system,
             cpus = start.cpus,
             environment = start.environment,
-            deferred_validations = deferred,
+            # This checks them, so nothing is left for a run of the application.
+            deferred_validations = depset(),
             **exported
         ),
         OutputGroupInfo(**({name: getattr(groups, name) for name in dir(groups)} | {"_validation": validation})),
