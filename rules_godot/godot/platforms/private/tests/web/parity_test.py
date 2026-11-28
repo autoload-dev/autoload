@@ -3,7 +3,9 @@ Compare the ruleset's web export of a project with Godot's own export of it.
 
 Godot's editor exports the project's files with the same template and export options. Both
 exports have the same files; every file but the PCK and the page is the same, and the page
-is the same once the PCK's size, which the export of each writes into it, agrees.
+is the same once the PCK's size, which the export of each writes into it, agrees, and, for
+a progressive web app, once Godot's page has the ruleset's one deliberate difference: its
+reload for cross-origin isolation waits for the service worker.
 """
 
 import argparse
@@ -17,6 +19,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+
+from tools.platforms.package_web import isolation_reload
 
 # The line of the service worker that holds its cache version, which Godot takes from the
 # export's time and the ruleset from the files the worker caches.
@@ -112,10 +116,10 @@ class WebExportParityTest(unittest.TestCase):
                 ours_worker = _CACHE_VERSION.sub("", (ours / worker.name).read_text())
                 self.assertEqual(theirs_worker, ours_worker)
             size = f'"index.pck":{(ours / "index.pck").stat().st_size}'
-            self.assertEqual(
-                _PCK_SIZE.sub(size, (theirs / "index.html").read_text()),
-                (ours / "index.html").read_text(),
-            )
+            theirs_page = _PCK_SIZE.sub(size, (theirs / "index.html").read_text())
+            if worker.exists():
+                theirs_page = isolation_reload(theirs_page)
+            self.assertEqual(theirs_page, (ours / "index.html").read_text())
 
 
 def main() -> None:

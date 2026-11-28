@@ -248,6 +248,66 @@ def manifest(facts: Facts, web: Exporter) -> str:
     )
 
 
+def _lines(*lines: str) -> str:
+    return "".join(line + "\n" for line in lines)
+
+
+# Godot's page installs the service worker when the page is not cross-origin isolated and
+# reloads as soon as the worker is registered, before it controls the next load: that load
+# is not isolated either, finds the worker registered and gives up ("Service worker already
+# exists."), so a first visit never starts. These replacements make the reload wait until
+# the worker is active, let a load the worker does not control yet wait for it too, and stop
+# after two reloads in a tab that never becomes isolated. A page that is isolated, by the
+# host's headers or by the worker, loads as before.
+_ISOLATION_RELOAD = (
+    (
+        _lines(
+            "\t\t\t\t\tif (registration != null) {",
+            "\t\t\t\t\t\treturn Promise.reject(new Error('Service worker already exists.'));",
+            "\t\t\t\t\t}",
+            "\t\t\t\t\treturn registration;",
+            "\t\t\t\t}).then(() => engine.installServiceWorker()),",
+        ),
+        _lines(
+            "\t\t\t\t\tif (registration != null && navigator.serviceWorker.controller) {",
+            "\t\t\t\t\t\treturn Promise.reject(new Error('Service worker already exists.'));",
+            "\t\t\t\t\t}",
+            "\t\t\t\t\treturn registration || engine.installServiceWorker();",
+            "\t\t\t\t}).then(() => navigator.serviceWorker.ready),",
+        ),
+    ),
+    (
+        _lines(
+            "\t\t\t\t// Reload if there was no error.",
+            "\t\t\t\twindow.location.reload();",
+        ),
+        _lines(
+            "\t\t\t\t// Reload if there was no error, twice at most in a tab.",
+            "\t\t\t\tconst reloads = Number(sessionStorage.getItem('godot-isolation-reloads') || 0);",
+            "\t\t\t\tif (reloads >= 2) {",
+            "\t\t\t\t\treturn Promise.reject(new Error('The service worker did not make the page cross-origin isolated.'));",
+            "\t\t\t\t}",
+            "\t\t\t\tsessionStorage.setItem('godot-isolation-reloads', String(reloads + 1));",
+            "\t\t\t\twindow.location.reload();",
+        ),
+    ),
+)
+
+
+def isolation_reload(page: str) -> str:
+    """
+    Return Godot's page with the reload that isolates it waiting for the service worker.
+
+    The one deliberate difference from Godot's page; a page without Godot's code, such as a
+    custom shell of other code, stays as it is.
+    """
+    if not all(original in page for original, _ in _ISOLATION_RELOAD):
+        return page
+    for original, replacement in _ISOLATION_RELOAD:
+        page = page.replace(original, replacement, 1)
+    return page
+
+
 def check_analysis_defaults(facts: Facts, defaults: Mapping[str, Any]) -> None:
     """
     Fail where Godot's default of an option differs from the one analysis read.
@@ -358,7 +418,12 @@ def export(args: argparse.Namespace) -> None:
         f"{web.page_name}.wasm": (site / f"{web.page_name}.wasm").stat().st_size,
     }
     shell = _read(args.shell or args.runtime / "godot.html")
-    _write(site / f"{web.page_name}.html", page(shell, facts, file_sizes, web))
+    filled = page(shell, facts, file_sizes, web)
+    if is_pwa(facts) and facts.option(
+        "progressive_web_app/ensure_cross_origin_isolation_headers"
+    ):
+        filled = isolation_reload(filled)
+    _write(site / f"{web.page_name}.html", filled)
     copy_images(args.images, site, facts, web)
     if is_pwa(facts):
         write_pwa(args, facts, site, web)

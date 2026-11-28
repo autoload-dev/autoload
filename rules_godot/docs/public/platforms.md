@@ -735,9 +735,19 @@ godot_pack(
 The directory gains Godot's files: `index.manifest.json`, `index.service.worker.js`,
 `index.offline.html` and the manifest's icons `index.144x144.png`, `index.180x180.png` and
 `index.512x512.png`. The offline page and the icons that the options name are files of the
-pack. One deliberate difference from Godot: Godot versions the service worker's cache with
-the export's time, so two exports of one project differ; rules_godot takes a digest of the
-files the worker caches, which changes exactly when they do.
+pack; the offline page, like a custom HTML shell, stays out of the PCK, as in Godot's export.
+
+Two deliberate differences from Godot:
+
+- Godot versions the service worker's cache with the export's time, so two exports of one
+  project differ; rules_godot takes a digest of the files the worker caches, which changes
+  exactly when they do.
+- On a host without the isolation headers, Godot's page installs the service worker and
+  reloads before the worker controls the page, and the reloaded page gives up, so a
+  threaded application never starts on a visitor's first visit. rules_godot's page waits
+  until the worker is active before that reload, and reloads at most twice in a tab. A page
+  that is already isolated, by the host's headers or by the worker on a later visit, loads
+  without a reload, as Godot's does.
 
 ### Run a web application
 

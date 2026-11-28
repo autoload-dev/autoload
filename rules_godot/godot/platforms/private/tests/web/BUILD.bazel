@@ -113,6 +113,7 @@ _ENGINES = [
         env = {"PARITY_EXPORT_OPTIONS": json.encode(_CASES[case]["options"])},
         main = "parity_test.py",
         tags = ["godot_process"],
+        deps = ["//tools/platforms:package_web_lib"],
     )
     for case in _CASES
     for engine in _ENGINES

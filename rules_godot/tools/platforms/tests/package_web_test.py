@@ -143,6 +143,24 @@ class ProgressiveWebAppTest(unittest.TestCase):
             package_web.check_pwa_icons(facts, _WEB)
         package_web.check_pwa_icons(Facts(_PWA_FACTS), _WEB)
 
+    def test_the_isolation_reload_waits_for_the_service_worker(self) -> None:
+        godot = (
+            "\t\t\t\t\tif (registration != null) {\n"
+            "\t\t\t\t\t\treturn Promise.reject(new Error('Service worker already exists.'));\n"
+            "\t\t\t\t\t}\n"
+            "\t\t\t\t\treturn registration;\n"
+            "\t\t\t\t}).then(() => engine.installServiceWorker()),\n"
+            "\t\t\t]).then(() => {\n"
+            "\t\t\t\t// Reload if there was no error.\n"
+            "\t\t\t\twindow.location.reload();\n"
+        )
+        page = package_web.isolation_reload(godot)
+        self.assertIn("registration != null && navigator.serviceWorker.controller", page)
+        self.assertIn(".then(() => navigator.serviceWorker.ready)", page)
+        self.assertIn("if (reloads >= 2)", page)
+        # A page without Godot's code stays as it is.
+        self.assertEqual("<html></html>", package_web.isolation_reload("<html></html>"))
+
     def test_cache_version_follows_the_cached_files(self) -> None:
         site = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, site, True)
