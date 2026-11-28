@@ -154,35 +154,39 @@ symbol too. On iOS, applications bundle the Apple resources of the code that a
 ## When the linker drops code
 
 `godot_extension_library` keeps the object that defines the entry symbol and everything it
-references; the linker drops the rest of the code's archives. Code that Godot or the
-platform finds by name or through a side effect at load time is referenced by nothing, so it
-builds without an error and is missing at run time:
+references; the linker drops the rest of the code's archives. Code that the platform
+finds through a side effect at load time is referenced by nothing, so it builds without an
+error and is missing at run time:
 
-- JNI functions (`Java_...`, `JNI_OnLoad`) that Java looks up by name on Android
 - Objective-C classes, categories and `+load` methods that the runtime looks up on iOS
 - static objects whose constructors register something, and `__attribute__((constructor))`
   functions
 
 Prefer explicit registration: let the entry symbol's initialization register every class
 and call every backend, as godot-cpp's `ClassDB::register_class<T>()` does, and the code
-is a plain `cc_library`. All of the repository's add-ons work this way. Put only the code
-that must stay without a reference in a small `cc_library` of its own with
-`alwayslink = True`, beside the rest:
+is a plain `cc_library`. All of the repository's add-ons work this way; their Android
+backends reach Java through Godot's plugin singletons. Put only the code that must stay
+without a reference in a small `cc_library` of its own with `alwayslink = True`, beside
+the rest:
 
 ```starlark
 cc_library(
-    name = "store_code",
-    srcs = ["register_types.cc", "store.cc"],
-    deps = [":store_jni", "@godot_cpp//:godot_cpp"],
+    name = "scanner_code",
+    srcs = ["register_types.cc", "scanner.cc"],
+    deps = [":scanner_delegate", "@godot_cpp//:godot_cpp"],
 )
 
-# Java calls these by name, so nothing in the library references them.
-cc_library(
-    name = "store_jni",
-    srcs = ["store_jni.cc"],
+# The Objective-C runtime finds this class by name, so nothing in the library references it.
+objc_library(
+    name = "scanner_delegate",
+    srcs = ["ScannerDelegate.m"],
     alwayslink = True,
 )
 ```
+
+Java looks up JNI functions (`Java_...`, `JNI_OnLoad`) by their exported names, but the
+library exports only its entry symbol, so `alwayslink` alone does not make them reachable.
+Register them with `RegisterNatives` from code the initialization reaches instead.
 
 A missing `alwayslink` shows only when the code runs, so cover such code with a test that
 runs the application on the platform.

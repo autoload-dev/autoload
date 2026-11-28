@@ -195,11 +195,15 @@ func stringLiterals(v reflect.Value) []string {
 	return nil
 }
 
-// structLiterals returns a StringExpr's value, or the string literals of a node's exported
-// fields.
+// structLiterals returns a StringExpr's value, the literals of a dict entry's value, or
+// the string literals of a node's exported fields.
 func structLiterals(v reflect.Value) []string {
-	if v.Type().Name() == "StringExpr" {
+	switch v.Type().Name() {
+	case "StringExpr":
 		return []string{v.FieldByName("Value").String()}
+	case "KeyValueExpr":
+		// A select()'s key is a condition, not a dependency.
+		return stringLiterals(v.FieldByName("Value"))
 	}
 	var values []string
 	for i := range v.NumField() {
