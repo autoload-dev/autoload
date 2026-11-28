@@ -179,3 +179,12 @@ _EXTENSION_CASES = {
     )
     for case in _EXTENSION_CASES
 ]
+
+# A consumer's own Emscripten platform, which the hub's web toolchains do not serve.
+platform(
+    name = "plain_emscripten",
+    constraint_values = [
+        "@platforms//cpu:wasm32",
+        "@platforms//os:emscripten",
+    ],
+)

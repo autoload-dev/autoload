@@ -264,7 +264,8 @@ tests and the editor variant load the extensions of the host.
 On the web an extension library is a `.wasm` side module that the engine loads beside the
 page. `godot_extension_library`, and so `godot_cc_extension`, link one with the C/C++
 toolchain of the web: nothing to register, since the engine's hub provides it with the
-engine, as it provides the Android toolchains. Each Godot version gets the Emscripten version
+engine, as it provides the Android toolchains. It serves the ruleset's web export platforms
+only; a platform of your own with `@platforms//os:emscripten` resolves to your toolchains. Each Godot version gets the Emscripten version
 its official web templates were built with, and the stable release and the next minor's
 preview build their extensions in one invocation:
 

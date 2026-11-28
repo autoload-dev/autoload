@@ -72,14 +72,19 @@ bool_setting(
 # platform. A desktop export platform also carries Apple or consumer constraints that
 # execution platforms lack, so its tests run on any execution platform with the export
 # platform's operating system and CPU instead.
+#
+# The web's: the hub's Emscripten toolchains serve only export platforms of the ruleset,
+# never a consumer's own Emscripten platform.
 [
     config_setting(
         name = operating_system + "_export_platform",
         flag_values = {":operating_system": operating_system},
+        visibility = ["//visibility:public"],
     )
     for operating_system in [
         "linux",
         "macos",
+        "web",
     ]
 ]
 

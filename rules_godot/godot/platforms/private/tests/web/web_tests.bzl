@@ -18,7 +18,7 @@ load("//godot/extension:defs.bzl", "godot_extension")
 load("//godot/platforms/private:web.bzl", "emscripten_version")
 load("//godot/private/engine:profiles.bzl", "emscripten_release", "engine_profile")
 load("//godot/private/tests:fixture_files.bzl", "fixture_file")
-load(":web_fixtures.bzl", "linked_side_module")
+load(":web_fixtures.bzl", "CcToolchainIdInfo", "cc_toolchain_id", "linked_side_module")
 
 visibility("private")
 
@@ -262,6 +262,29 @@ def _test_each_minor_pins_its_own_emscripten(env):
     for version in ["4.7.2", "4.8.0-beta1"]:
         env.expect.where(version = version).that_bool("emscripten" in engine_profile(version)).equals(False)
 
+def _test_only_export_platforms_get_the_web_toolchain(name):
+    cc_toolchain_id(name = name + "_toolchain", tags = ["manual"])
+    tests = []
+    for case, platform, expected in [
+        ("export_platform", "//godot/platforms:web_wasm32", "emscripten-4.0.20"),
+        ("plain_platform", "//godot/platforms/private/tests/web:plain_emscripten", ""),
+    ]:
+        analysis_test(
+            name = name + "_" + case,
+            target = name + "_toolchain",
+            impl = _toolchain_id_is,
+            attrs = {"expected": attr.string()},
+            attr_values = _SMALL | {"expected": expected},
+            config_settings = {"//command_line_option:platforms": str(Label(platform))},
+        )
+        tests.append(name + "_" + case)
+    native.test_suite(name = name, tests = tests)
+
+# The hub's Emscripten toolchains serve the ruleset's web export platforms; a consumer's own
+# Emscripten platform resolves to none of them.
+def _toolchain_id_is(env, target):
+    env.expect.that_str(target[CcToolchainIdInfo].toolchain_id).equals(env.ctx.attr.expected)
+
 def _test_emscripten_versions_are_named_strictly(env):
     env.expect.that_str(emscripten_version("emscripten-4.0.20")).equals("4.0.20")
     for identifier in ["emscripten-wasm", "emscripten-4.0", "emscripten-4.0.x", "clang-4.0.20", ""]:
@@ -288,5 +311,6 @@ def web_test_suite(name):
             _test_emscripten_mismatch_and_name_collision_fail,
             _test_side_modules_the_library_loads_reach_the_page,
             _test_data_the_web_cannot_deliver_fails,
+            _test_only_export_platforms_get_the_web_toolchain,
         ],
     )

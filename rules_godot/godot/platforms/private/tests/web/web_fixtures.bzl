@@ -1,6 +1,7 @@
 """
 The web tests' fixtures: the host's editor of the build's engine, as a test runs it beside
-the files it built, and a side module a named toolchain linked.
+the files it built, a side module a named toolchain linked, and the C/C++ toolchain a
+platform resolves to.
 """
 
 load("//godot/extension/private:extension_library.bzl", "GodotExtensionLibraryInfo")
@@ -39,4 +40,21 @@ linked_side_module = rule(
         "library": attr.label(doc = "The side module's .wasm file.", allow_files = [".wasm"], mandatory = True),
         "toolchain_id": attr.string(doc = "The identifier of the toolchain that linked it.", mandatory = True),
     },
+)
+
+_CC_TOOLCHAIN_TYPE = "@bazel_tools//tools/cpp:toolchain_type"
+
+CcToolchainIdInfo = provider(
+    doc = "The identifier of the C/C++ toolchain a target's platform resolved to.",
+    fields = {"toolchain_id": "string: the identifier, or empty without a toolchain"},
+)
+
+def _cc_toolchain_id_impl(ctx):
+    toolchain = ctx.toolchains[_CC_TOOLCHAIN_TYPE]
+    return [CcToolchainIdInfo(toolchain_id = toolchain.cc.toolchain_id if toolchain else "")]
+
+cc_toolchain_id = rule(
+    doc = "Report the C/C++ toolchain the target platform resolves to, if any.",
+    implementation = _cc_toolchain_id_impl,
+    toolchains = [config_common.toolchain_type(_CC_TOOLCHAIN_TYPE, mandatory = False)],
 )

@@ -17,6 +17,10 @@ visibility("public")
 
 _ENGINE_FLAG = Label("//godot:engine")
 
+# Set by export platforms of the ruleset only: a consumer's own Emscripten platform never
+# resolves to the hub's web toolchains.
+_WEB_EXPORT_PLATFORM = Label("//godot/private/config:web_export_platform")
+
 _DEFAULT_ENGINE = Label("//godot:default_engine")
 
 _VARIANT_SETTINGS = {
@@ -100,7 +104,7 @@ def _emscripten_toolchains_impl(name, visibility, version, engine, default_engin
                     "@platforms//cpu:wasm32",
                     Label("//godot/platforms:" + kind),
                 ],
-                target_settings = [setting],
+                target_settings = [setting, _WEB_EXPORT_PLATFORM],
                 toolchain = "@%s//:cc_toolchain_%s" % (sdk_repository_name(version, execution), kind),
                 toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
                 visibility = visibility,
@@ -118,7 +122,7 @@ def _unpinned_emscripten_toolchains_impl(name, visibility, engine_version, serie
     native.toolchain(
         name = name,
         target_compatible_with = ["@platforms//os:emscripten", "@platforms//cpu:wasm32"],
-        target_settings = [_engine_setting(name, engine, default_engine, tags)],
+        target_settings = [_engine_setting(name, engine, default_engine, tags), _WEB_EXPORT_PLATFORM],
         toolchain = name + "_unpinned",
         toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
         visibility = visibility,
