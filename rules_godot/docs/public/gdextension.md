@@ -281,7 +281,11 @@ longjmp, 32-bit bindings, and with threads where the [export platform](platforms
 has them. A threaded side module links its start file from the build, not from Emscripten's
 cache, which the SDK archives lack. As on other platforms, the side module exports only its
 entry symbol: web objects compile with hidden visibility, so one extension's godot-cpp stays
-apart from another's.
+apart from another's. The entry symbol of a library another rule links, such as a
+`cc_binary(linkshared = True)`, therefore needs default visibility, as godot-cpp's
+`GDE_EXPORT` gives it. Code may call JavaScript through `EM_JS` and `EM_ASM`; the build runs
+no Node.js, so it does not check that JavaScript's syntax, and code that does not parse
+fails when the page loads.
 
 ```starlark
 godot_cc_extension(

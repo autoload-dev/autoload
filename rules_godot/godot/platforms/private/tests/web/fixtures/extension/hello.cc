@@ -19,9 +19,19 @@ struct GDExtensionInitialization {
   void (*deinitialize)(void *, GDExtensionInitializationLevel);
 };
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/em_js.h>
+
+// JavaScript the side module calls, as an extension's own code may.
+EM_JS(int, rules_godot_javascript_answer, (), { return 40 + 2; });
+#endif
+
 static void initialize(void *, GDExtensionInitializationLevel level) {
   if (level == GDEXTENSION_INITIALIZATION_SCENE) {
     std::puts("rules_godot extension initialized");
+#ifdef __EMSCRIPTEN__
+    std::printf("rules_godot extension's JavaScript answered %d\n", rules_godot_javascript_answer());
+#endif
     std::fflush(stdout);
   }
 }

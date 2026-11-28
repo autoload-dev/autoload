@@ -31,6 +31,7 @@ class WebExtensionRunTest(unittest.TestCase):
         self.assertEqual(3, result.returncode, output)
         self.assertIn("GDExtension support", output)
         self.assertIn("rules_godot extension initialized", output)
+        self.assertIn("rules_godot extension's JavaScript answered 42", output)
         self.assertIn("res://native/hello.gdextension", output)
 
 

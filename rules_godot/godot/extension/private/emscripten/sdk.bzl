@@ -68,6 +68,7 @@ def _sdk_impl(ctx):
     for tool, script in [("emcc.sh", "emcc"), ("em++.sh", "em++"), ("emar.sh", "emar")]:
         ctx.template(tool, ctx.attr._wrapper, {"{SDK_ROOT}": root, "{TOOL}": script}, executable = True)
     ctx.template("emscripten_config", ctx.attr._config, {})
+    ctx.file("javascript_check.sh", "#!/bin/sh\n# Accepts the JavaScript emcc would check with Node.js.\ncat > /dev/null\n", executable = True)
     ctx.template("BUILD.bazel", ctx.attr._build, {
         "{TOOLCHAIN_BZL}": repr(str(ctx.attr._toolchain_bzl)),
         "{PYTHON}": repr(str(ctx.attr._python)),

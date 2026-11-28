@@ -53,7 +53,6 @@ filegroup(
         ":emcc_common",
     ] + glob([
         "emscripten/cache/sysroot/lib/**",
-        "emscripten/node_modules/**",
         "emscripten/src/**",
     ]),
 )
@@ -72,18 +71,50 @@ filegroup(
     ),
 )
 
+# What each kind of action reads: the SDK's files for it, the wrappers that run them with
+# the toolchain's Python, and the configuration. Node.js is no input: side modules need no
+# JavaScript output, and javascript_check.sh stands in for the syntax check emcc runs on
+# EM_JS and EM_ASM code.
+filegroup(
+    name = "compile_inputs",
+    srcs = [
+        "em++.sh",
+        "emcc.sh",
+        "emscripten_config",
+        ":compiler_files",
+        ":start_file_sources",
+        {PYTHON},
+    ],
+)
+
+filegroup(
+    name = "link_inputs",
+    srcs = [
+        "em++.sh",
+        "emcc.sh",
+        "emscripten_config",
+        "javascript_check.sh",
+        ":linker_files",
+        {PYTHON},
+    ],
+)
+
+filegroup(
+    name = "archive_inputs",
+    srcs = [
+        "emar.sh",
+        "emscripten_config",
+        ":ar_files",
+        {PYTHON},
+    ],
+)
+
 filegroup(
     name = "toolchain_files",
     srcs = [
-        "em++.sh",
-        "emar.sh",
-        "emcc.sh",
-        "emscripten_config",
-        ":ar_files",
-        ":compiler_files",
-        ":linker_files",
-        ":start_file_sources",
-        {PYTHON},
+        ":archive_inputs",
+        ":compile_inputs",
+        ":link_inputs",
     ],
 )
 
@@ -115,11 +146,11 @@ filegroup(name = "empty")
         cc_toolchain(
             name = "cc_toolchain_" + kind,
             all_files = ":toolchain_files",
-            ar_files = ":toolchain_files",
-            as_files = ":toolchain_files",
-            compiler_files = ":toolchain_files",
+            ar_files = ":archive_inputs",
+            as_files = ":compile_inputs",
+            compiler_files = ":compile_inputs",
             dwp_files = ":empty",
-            linker_files = ":toolchain_files",
+            linker_files = ":link_inputs",
             objcopy_files = ":empty",
             strip_files = ":empty",
             toolchain_config = ":config_" + kind,
