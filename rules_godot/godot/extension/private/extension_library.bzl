@@ -15,6 +15,10 @@ load(":ios_framework.bzl", "ios_framework")
 
 visibility(["//godot/extension", "//godot/extension/private"])
 
+# The operating systems godot_extension_library links a library for: a shared library, or a
+# framework or archive on iOS.
+LINKED_OPERATING_SYSTEMS = ["android", "ios", "linux", "macos"]
+
 # ==== Provider and shared attributes ==========================================
 
 GodotExtensionLibraryInfo = provider(
