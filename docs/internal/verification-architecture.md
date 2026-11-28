@@ -202,7 +202,9 @@ test whose build or run starts a Godot process carries the `godot_process` tag, 
 `godot_test` and the test operations built on it add themselves
 ([godot-process-tests-tagged](conventions.md#godot-process-tests-tagged)); the fast tests,
 `bazel test --config=fast //...` in the root module and the ruleset, which `aspect check` and
-the pre-push hook run, are every other test. The `smoke` tag marks the few integration tests
+the pre-push hook run, are every other test but those tagged `android`, `ios` or
+`emscripten`: the last resolve the web's Emscripten toolchain, whose SDK the pre-push hook
+on a fresh machine would otherwise download. The `smoke` tag marks the few integration tests
 that run with them anyway, as Bazel's encyclopedia defines it: run before committing code
 changes. A smoke test carries no `godot_process` tag. Keep it to an end-to-end path whose
 failure the other fast tests would miss.

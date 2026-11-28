@@ -29,6 +29,9 @@ _WEB = {"//command_line_option:platforms": str(Label("//godot/platforms:web_wasm
 
 _SMALL = {"size": "small"}
 
+# For the tests that resolve the Emscripten toolchain, whose SDK the fast tier never fetches.
+_EMSCRIPTEN = _SMALL | {"tags": ["emscripten"]}
+
 def _test_web_app_provides_its_page(name):
     analysis_test(
         name = name,
@@ -156,7 +159,7 @@ def _test_loadable_pack_extensions_reach_the_page(name):
         target = name + "_app",
         impl = _loadable_pack_extensions_reach_the_page,
         config_settings = _WEB,
-        attr_values = _SMALL,
+        attr_values = _EMSCRIPTEN,
     )
 
 def _loadable_pack_extensions_reach_the_page(env, target):
@@ -274,7 +277,7 @@ def _test_only_export_platforms_get_the_web_toolchain(name):
             target = name + "_toolchain",
             impl = _toolchain_id_is,
             attrs = {"expected": attr.string()},
-            attr_values = _SMALL | {"expected": expected},
+            attr_values = _EMSCRIPTEN | {"expected": expected},
             config_settings = {"//command_line_option:platforms": str(Label(platform))},
         )
         tests.append(name + "_" + case)

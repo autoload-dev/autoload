@@ -149,7 +149,8 @@ def _test_side_module_exports_only_its_entry_symbol(name):
         name = name,
         target = name + "_library.side_module/libfixture.wasm",
         impl = _side_module_exports_only_its_entry_symbol,
-        attr_values = _SMALL,
+        # It resolves the Emscripten toolchain, whose SDK the fast tier never fetches.
+        attr_values = _SMALL | {"tags": ["emscripten"]},
         config_settings = _WEB_THREADS,
     )
 
