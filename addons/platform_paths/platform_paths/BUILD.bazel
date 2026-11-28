@@ -7,6 +7,8 @@ package(default_visibility = ["//visibility:private"])
 cc_library(
     name = "platform_paths_code",
     srcs = ["//platform_paths/native:registration"],
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = ["//platform_paths/native"] + select({
         "@platforms//os:osx": ["//platform_paths/native/backends/apple"],
         "@platforms//os:android": ["//platform_paths/native/backends/android"],
@@ -19,6 +21,8 @@ godot_extension_library(
     name = "platform_paths_library",
     entry_symbol = "platform_paths_addon_init",
     library_name = "platform_paths",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = [":platform_paths_code"],
 )
 

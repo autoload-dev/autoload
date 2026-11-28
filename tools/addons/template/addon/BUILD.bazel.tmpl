@@ -26,6 +26,8 @@ godot_addon(
 # use the unsupported backend, so editor builds never fetch a platform SDK.
 cc_library(
     name = "{{extension}}_code",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     srcs = ["//{{addon}}/native:registration"],
     target_compatible_with = _SUPPORTED,
     deps = ["//{{addon}}/native"] + select({
@@ -40,6 +42,8 @@ cc_library(
 # framework.
 godot_extension_library(
     name = "{{extension}}_library",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     entry_symbol = "{{extension}}_init",
     library_name = "{{extension}}",
     target_compatible_with = _SUPPORTED,

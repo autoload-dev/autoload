@@ -142,11 +142,6 @@ def literal_arguments(source: str) -> Mapping[str, str]:
     )
 
 
-def has_literal_name(source: str) -> bool:
-    """Whether Buildozer's formatted call passes ``name`` as one string literal."""
-    return "name" in literal_arguments(source)
-
-
 class Buildozer:
     def __init__(self, root: Path, executable: Path) -> None:
         self.root = root

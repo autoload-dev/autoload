@@ -20,7 +20,7 @@ from tools.conventions.context import (
     SourceFile,
     Workspace,
     evaluated_source_label,
-    has_literal_name,
+    literal_arguments,
     parse_starlark,
     query_targets,
     string_literals,
@@ -321,14 +321,14 @@ line\"\"\"
             'target(name = """multi\nline""")',
             'target(\n# name = computed\nname = "good", data = {"name": "bad"})',
         ):
-            self.assertTrue(has_literal_name(source), source)
+            self.assertIn("name", literal_arguments(source), source)
         for source in (
             'helper(data = {"name": "bad"})',
             'target(name = "computed" + suffix)',
             "target(name = name)",
             'target(**{"name": "hidden"})',
         ):
-            self.assertFalse(has_literal_name(source), source)
+            self.assertNotIn("name", literal_arguments(source), source)
 
     def test_missing_or_ambiguous_source_evidence_stops_the_audit(self) -> None:
         for calls in (

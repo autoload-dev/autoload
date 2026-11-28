@@ -22,6 +22,8 @@ godot_addon(
 cc_library(
     name = "firebase_firestore_code",
     srcs = ["//firestore/native:registration"],
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = ["//firestore/native"] + select({
         "@autoload_rules_godot//godot:tool": ["//firestore/native/backends/unsupported"],
         "@platforms//os:ios": ["//firestore/native/backends/apple"],
@@ -36,6 +38,8 @@ godot_extension_library(
     name = "firebase_firestore_library",
     entry_symbol = "firebase_firestore_init",
     library_name = "firebase_firestore",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = [":firebase_firestore_code"],
 )
 

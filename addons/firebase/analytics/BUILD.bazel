@@ -22,6 +22,8 @@ godot_addon(
 cc_library(
     name = "firebase_analytics_code",
     srcs = ["//analytics/native:registration"],
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = ["//analytics/native"] + select({
         "@autoload_rules_godot//godot:tool": ["//analytics/native/backends/unsupported"],
         "@platforms//os:ios": ["//analytics/native/backends/apple"],
@@ -36,6 +38,8 @@ godot_extension_library(
     name = "firebase_analytics_library",
     entry_symbol = "firebase_analytics_init",
     library_name = "firebase_analytics",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = [":firebase_analytics_code"],
 )
 

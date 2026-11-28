@@ -10,6 +10,8 @@ package(default_visibility = ["//visibility:private"])
 cc_library(
     name = "app_auth_code",
     srcs = ["//app_auth/native:registration"],
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = ["//app_auth/native"] + select({
         "@autoload_rules_godot//godot:tool": ["//app_auth/native/backends/unsupported"],
         "//conditions:default": [":platform_backend"],
@@ -20,6 +22,8 @@ godot_extension_library(
     name = "app_auth_library",
     entry_symbol = "app_auth_addon_init",
     library_name = "app_auth",
+    # Built through the extension, in its configuration, not by wildcard builds.
+    tags = ["manual"],
     deps = [":app_auth_code"],
 )
 

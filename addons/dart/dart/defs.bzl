@@ -35,6 +35,9 @@ _script_registry = rule(
     },
 )
 
+# The macro's attributes that the library takes too.
+_LIBRARY_KWARGS = ["tags", "testonly", "target_compatible_with"]
+
 _DART_OPERATING_SYSTEMS = [
     "android",
     "ios",
@@ -70,7 +73,7 @@ def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
         deps = [Label("//dart")],
         entry_symbol = "dart_language_init",
         library_name = name,
-        **{key: kwargs[key] for key in ["tags", "testonly", "target_compatible_with"] if kwargs.get(key) != None}
+        **{key: kwargs[key] for key in _LIBRARY_KWARGS if kwargs.get(key) != None}
     )
 
     # The Dart VM runs on these; elsewhere, such as on the web, the extension has no
