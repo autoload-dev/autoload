@@ -87,8 +87,9 @@ def _impl(ctx):
                 env_entries = [env_entry(key = "EMSDK_PYTHON", value = python.interpreter.path)],
             )],
         ),
-        feature(name = "opt", flag_sets = [_flags(_COMPILE, ["-O2", "-DNDEBUG"])]),
-        feature(name = "dbg", flag_sets = [_flags(_COMPILE, ["-O0", "-g"])]),
+        # emcc optimizes and strips again when it links, so the link takes the level too.
+        feature(name = "opt", flag_sets = [_flags(_COMPILE, ["-O2", "-DNDEBUG"]), _flags(_LINK, ["-O2"])]),
+        feature(name = "dbg", flag_sets = [_flags(_COMPILE, ["-O0", "-g"]), _flags(_LINK, ["-O0", "-g"])]),
         feature(name = "fastbuild"),
     ]
     return cc_common.create_cc_toolchain_config_info(

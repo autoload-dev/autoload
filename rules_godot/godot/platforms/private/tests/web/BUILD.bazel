@@ -143,22 +143,26 @@ py_test(
 _EXTENSION = "//godot/platforms/private/tests/web/fixtures/extension:app"
 
 _EXTENSION_CASES = {
-    "nothreads_stable": ("//godot/platforms:web_wasm32", "stable"),
-    "threads_stable": ("//godot/platforms:web_wasm32_threads", "stable"),
-    "nothreads_beta": ("//godot/platforms:web_wasm32", "beta"),
-    "threads_beta": ("//godot/platforms:web_wasm32_threads", "beta"),
+    "nothreads_stable": ("//godot/platforms:web_wasm32", "stable", ""),
+    "threads_stable": ("//godot/platforms:web_wasm32_threads", "stable", ""),
+    "nothreads_beta": ("//godot/platforms:web_wasm32", "beta", ""),
+    "threads_beta": ("//godot/platforms:web_wasm32_threads", "beta", ""),
+    # Side modules compiled and linked optimized.
+    "nothreads_stable_opt": ("//godot/platforms:web_wasm32", "stable", "opt"),
+    "threads_beta_opt": ("//godot/platforms:web_wasm32_threads", "beta", "opt"),
 }
 
 [
     configured_outputs(
         name = "extension_app_" + case,
+        compilation_mode = compilation_mode,
         engine = engine,
         platform = platform,
         runfiles = True,
         tags = ["manual"],
         target = _EXTENSION,
     )
-    for case, (platform, engine) in _EXTENSION_CASES.items()
+    for case, (platform, engine, compilation_mode) in _EXTENSION_CASES.items()
 ]
 
 [
