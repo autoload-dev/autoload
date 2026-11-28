@@ -14,13 +14,17 @@ _CASES = [(0, 0), (3, 0), (42, 2), (5, 2)]
 
 
 def _run(launcher: str, code: int, frames: int) -> tuple[int | None, str, str]:
-    """Run the application; a run that hangs ends with SIGTERM, so the launcher ends its browser."""
+    """
+    Run the application. The launcher's timeout ends a hung run; past it, SIGTERM ends the
+    launcher, which then ends its browser.
+    """
     # Port 0: any free port, so parallel tests do not wait for each other's.
     process = subprocess.Popen(
         [
             launcher,
             "--headless",
             "--port=0",
+            "--timeout=50",
             "--",
             "--",
             f"code={code}",

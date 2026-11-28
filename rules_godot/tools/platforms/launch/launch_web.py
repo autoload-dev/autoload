@@ -17,11 +17,14 @@ import http.server
 import json
 import os
 import platform
+import re
+import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -29,7 +32,9 @@ from typing import Any
 
 import launch_common
 
-OPTIONS = frozenset({"device", "list_devices", "headless", "port", "browser_args"})
+OPTIONS = frozenset(
+    {"device", "list_devices", "headless", "port", "browser_args", "timeout"}
+)
 
 # Godot's port for "Run in browser"; the next free one when it is taken.
 DEFAULT_PORT = 8060
@@ -37,6 +42,19 @@ _PORTS_TRIED = 20
 
 # What the launcher exits with when the page shows Godot's notice instead of the engine.
 PAGE_FAILED = 126
+
+# What the launcher exits with when the application does not exit within --timeout.
+TIMED_OUT = 124
+
+# How long the page may stay quiet after its notice before the launcher gives up waiting for
+# an exit: the page shows the notice just before a non-zero exit too.
+_NOTICE_QUIET_SECONDS = 10
+
+# Terminal control sequences and control characters but tab and newline, which page text
+# must not bring to the terminal.
+_CONTROL = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|[\x00-\x08\x0b-\x1f\x7f]"
+)
 
 # ==== Browsers ================================================================
 
@@ -203,12 +221,18 @@ _ENGINE = "new Engine(GODOT_CONFIG)"
 _HOOK_PATH = "/__rules_godot/hook.js"
 
 
-def instrumented_page(page: str, args: Sequence[str]) -> str | None:
-    """Return the page with the launcher's hook, or None for a page without Godot's markers."""
+def instrumented_page(page: str, args: Sequence[str], token: str = "") -> str | None:
+    """
+    Return the page with the launcher's hook, or None for a page without Godot's markers.
+
+    The token, which the hook sends with every event, tells the launcher's own page apart
+    from other pages of the same browser.
+    """
     if _ENGINE_SCRIPT not in page or _ENGINE not in page:
         return None
+    launch = json.dumps({"args": list(args), "token": token})
     hook = (
-        f"{_ENGINE_SCRIPT}\n<script>window.__RULES_GODOT__ = {json.dumps({'args': list(args)})};</script>\n"
+        f"{_ENGINE_SCRIPT}\n<script>window.__RULES_GODOT__ = {launch};</script>\n"
         f'<script src="{_HOOK_PATH}"></script>'
     )
     return page.replace(_ENGINE_SCRIPT, hook, 1).replace(
@@ -223,7 +247,9 @@ class Run:
         self.condition = threading.Condition()
         self.events: dict[int, dict[str, Any]] = {}
         self.printed = 0
+        self.received = 0
         self.load: object = None
+        self.loads: set[object] = set()
         self.exit: dict[str, Any] | None = None
         self.notice: str | None = None
         # The streams at the time of the run, not of the import.
@@ -233,32 +259,44 @@ class Run:
     def add(self, events: Sequence[Mapping[str, Any]]) -> None:
         with self.condition:
             for event in events:
-                self._follow_load(event.get("load"))
-                self.events[event["seq"]] = dict(event)
+                if self._follow_load(event.get("load")):
+                    self.events[event["seq"]] = dict(event)
             while self.printed in self.events:
                 self._show(self.events[self.printed])
                 self.printed += 1
+            self.received += 1
             self.condition.notify_all()
 
-    def _follow_load(self, load: object) -> None:
-        """Start over for a reloaded page, which numbers its events anew."""
-        if load != self.load:
-            self.load = load
-            self.events.clear()
-            self.printed = 0
+    def _follow_load(self, load: object) -> bool:
+        """
+        Start over for a reloaded page, which numbers its events anew; return whether the
+        event belongs to the current load. A late batch of an earlier load is dropped.
+        """
+        if load == self.load:
+            return True
+        if load in self.loads:
+            return False
+        self.loads.add(load)
+        self.load = load
+        self.events.clear()
+        self.printed = 0
+        self.exit = None
+        self.notice = None
+        return True
 
     def _show(self, event: Mapping[str, Any]) -> None:
         kind = event["kind"]
+        text = _CONTROL.sub("", str(event.get("text", "")))
         if kind in ("stdout", "stderr"):
             stream = self._out if kind == "stdout" else self._err
-            stream.write(str(event["text"]).rstrip("\n") + "\n")
+            stream.write(text.rstrip("\n") + "\n")
             stream.flush()
         elif kind == "exit":
             self.exit = dict(event)
-        elif kind == "notice" and str(event.get("text", "")).strip():
-            self.notice = str(event["text"]).strip()
+        elif kind == "notice" and text.strip():
+            self.notice = text.strip()
         elif kind == "page-error":
-            launch_common.log("page error: " + str(event.get("text", "")))
+            launch_common.log("page error: " + text)
 
 
 # ==== Server ==================================================================
@@ -272,6 +310,34 @@ class Site:
     page: str | None
     hook: bytes
     headers: Mapping[str, str]
+    token: str = ""
+
+
+def _numbered(event: object) -> bool:
+    return isinstance(event, dict) and isinstance(event.get("seq"), int)
+
+
+def _events(body: bytes) -> list[dict[str, Any]] | None:
+    """The events a post carries, or None for one that is no list of numbered events."""
+    try:
+        events = json.loads(body)
+    except ValueError:
+        return None
+    if not isinstance(events, list):
+        return None
+    return events if all(map(_numbered, events)) else None
+
+
+def _post_status(
+    site: Site, path: str, token: str | None, body: bytes
+) -> tuple[int, list[dict[str, Any]]]:
+    """The status that answers a post to the server, with the events it carries."""
+    if path != "/__rules_godot/events":
+        return 404, []
+    if token != site.token:
+        return 403, []
+    events = _events(body)
+    return (400, []) if events is None else (204, events)
 
 
 def _handler(site: Site, run: Run) -> Any:
@@ -301,11 +367,14 @@ def _handler(site: Site, run: Run) -> Any:
             return super().do_GET()
 
         def do_POST(self) -> None:
-            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-            self.send_response(204)
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            token = self.headers.get("X-Rules-Godot-Token")
+            status, events = _post_status(site, self.path, token, body)
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
             self.end_headers()
-            if self.path == "/__rules_godot/events":
-                run.add(json.loads(body))
+            if events:
+                run.add(events)
 
     Handler.extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -316,18 +385,37 @@ def _handler(site: Site, run: Run) -> Any:
     return functools.partial(Handler, directory=str(site.directory))
 
 
-def serve(handler: Any, port: int) -> http.server.ThreadingHTTPServer:
-    """Start serving on 127.0.0.1 at port or, when it is taken, the next free one."""
+def _candidates(port: int | None) -> Sequence[int]:
+    """The ports to try: the one named, or Godot's and those after it."""
+    if port is None:
+        return range(DEFAULT_PORT, DEFAULT_PORT + _PORTS_TRIED)
+    if not 0 <= port <= 65535:
+        raise launch_common.LaunchError(
+            f"--port={port} is no port; name one from 0 to 65535"
+        )
+    return [port]
+
+
+def serve(handler: Any, port: int | None) -> http.server.ThreadingHTTPServer:
+    """
+    Start serving on 127.0.0.1: at port exactly, or without one at Godot's port or the next
+    free one after it. Port 0 lets the system choose.
+    """
     http.server.ThreadingHTTPServer.request_queue_size = 128
-    for candidate in range(port, port + _PORTS_TRIED):
+    for candidate in _candidates(port):
         try:
             server = http.server.ThreadingHTTPServer(("127.0.0.1", candidate), handler)
         except OSError:
             continue
         threading.Thread(target=server.serve_forever, daemon=True).start()
         return server
+    if port is not None:
+        raise launch_common.LaunchError(
+            f"port {port} on 127.0.0.1 is taken; name another with --port"
+        )
     raise launch_common.LaunchError(
-        f"no free port among {port} to {port + _PORTS_TRIED - 1}"
+        f"no free port among {DEFAULT_PORT} to {DEFAULT_PORT + _PORTS_TRIED - 1}; "
+        "name one with --port"
     )
 
 
@@ -342,21 +430,50 @@ def _browser_failure(browser: subprocess.Popen, log: Path) -> launch_common.Laun
     )
 
 
-def _wait(run: Run, browser: subprocess.Popen | None, browser_log: Path) -> int:
+def _quiet(run: Run) -> bool:
+    """
+    Whether the page sent nothing for a while after its notice.
+
+    The page also shows its notice just before a non-zero exit, so the exit may still be on
+    its way while events arrive; only a page that stays quiet has stopped.
+    """
+    received = run.received
+    run.condition.wait_for(
+        lambda: run.exit is not None or run.received != received, _NOTICE_QUIET_SECONDS
+    )
+    return run.exit is None and run.received == received
+
+
+def _stopped(
+    run: Run, browser: subprocess.Popen | None, browser_log: Path, deadline: float | None
+) -> int | None:
+    """The launcher's own exit code when the run ended without the application's, else None."""
+    if deadline is not None and time.monotonic() >= deadline:
+        launch_common.log("the application did not exit within --timeout")
+        return TIMED_OUT
+    if browser is not None and browser.poll() is not None:
+        raise _browser_failure(browser, browser_log)
+    if run.notice is not None and _quiet(run):
+        launch_common.log(f"the page stopped with: {run.notice}")
+        return PAGE_FAILED
+    return None
+
+
+def _wait(
+    run: Run,
+    browser: subprocess.Popen | None,
+    browser_log: Path,
+    timeout: float | None = None,
+) -> int:
     """Wait for the application's exit code, or the page's notice, and return the code."""
+    deadline = None if timeout is None else time.monotonic() + timeout
     with run.condition:
-        while run.exit is None and run.notice is None:
-            if browser is not None and browser.poll() is not None:
-                raise _browser_failure(browser, browser_log)
+        while run.exit is None:
+            stopped = _stopped(run, browser, browser_log, deadline)
+            if stopped is not None:
+                return stopped
             run.condition.wait(0.1)
-        # The page also shows a notice when the engine exits with an error code, just
-        # before it reports the exit.
-        run.condition.wait_for(lambda: run.exit is not None, 2)
-        exit_event = run.exit
-        if exit_event is None:
-            launch_common.log(f"the page stopped with: {run.notice}")
-            return PAGE_FAILED
-        return int(exit_event["code"])
+        return int(run.exit["code"])
 
 
 def _list(found: Sequence[Browser]) -> int:
@@ -372,9 +489,11 @@ def _site(
     runfile: Callable[[str], str],
 ) -> Site:
     directory = Path(runfile(manifest["site"]))
+    token = secrets.token_hex(16)
     page = instrumented_page(
         (directory / manifest["entry_point"]).read_text(encoding="utf-8"),
         list(options.godot_args),
+        token,
     )
     if page is None and options.headless:
         raise launch_common.LaunchError(
@@ -387,7 +506,7 @@ def _site(
             "and waits for Ctrl-C"
         )
     hook = Path(runfile(manifest["hook"])).read_bytes()
-    return Site(directory, page, hook, manifest.get("headers", {}))
+    return Site(directory, page, hook, manifest.get("headers", {}), token)
 
 
 def _open(
@@ -426,9 +545,7 @@ def launch(
     browser = choose_browser(options.device, options.headless, found)
     site = _site(manifest, options, runfile)
     run = Run()
-    server = serve(
-        _handler(site, run), DEFAULT_PORT if options.port is None else options.port
-    )
+    server = serve(_handler(site, run), options.port)
     url = f"http://127.0.0.1:{server.server_address[1]}/{manifest['entry_point']}"
     launch_common.log(f"serving {site.directory} at {url}")
     # Chromium keeps a socket in its profile, whose path must stay short: a test's TMPDIR
@@ -440,8 +557,10 @@ def launch(
     try:
         process = _open(browser, url, profile, options)
         if site.page is None:
-            threading.Event().wait()
-        return _wait(run, process, Path(profile) / "browser.log")
+            # Nothing reports the exit; only --timeout or Ctrl-C ends the run.
+            threading.Event().wait(options.timeout)
+            return TIMED_OUT
+        return _wait(run, process, Path(profile) / "browser.log", options.timeout)
     finally:
         if process is not None:
             launch_common.end(process, group=True)

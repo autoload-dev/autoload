@@ -16,14 +16,22 @@ class WebSmokeTest(unittest.TestCase):
         launcher = files.Rlocation(LAUNCHER) if files else None
         if launcher is None:
             self.fail("the test runs with `bazel test`, which supplies the launcher")
-        # Port 0: any free port, so parallel tests do not wait for each other's.
-        result = subprocess.run(
-            [launcher, "--headless", "--port=0"],
-            capture_output=True,
+        # Port 0: any free port, so parallel tests do not wait for each other's. The
+        # launcher's own timeout ends a hung run below Bazel's, so it ends its browser.
+        process = subprocess.Popen(
+            [launcher, "--headless", "--port=0", "--timeout=120"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=240,
-            check=False,
             env=dict(os.environ),
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=150)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            stdout, stderr = process.communicate()
+        result = subprocess.CompletedProcess(
+            process.args, process.returncode, stdout, stderr
         )
         self.assertEqual(7, result.returncode, result.stdout + result.stderr)
         self.assertIn("web smoke started on Web", result.stdout)

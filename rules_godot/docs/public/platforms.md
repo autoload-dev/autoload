@@ -690,7 +690,8 @@ bazel run //path/to:app --platforms=... -- --headless -- -- --level=3
 | `--device=<name or path>` | The browser: the system's default without it, and with `--headless` the first Chromium browser found on this host |
 | `--list-devices` | List the browsers the launcher can start, then exit |
 | `--headless` | A Chromium browser of this host without a window, with software rendering; the application runs as in a visible browser, audio included |
-| `--port=<number>` | The server's port; 8060 by default, the next free one when it is taken |
+| `--port=<number>` | The server's port, used exactly or the run fails; without it 8060, or the next free one when that is taken. `0` lets the system choose |
+| `--timeout=<seconds>` | End the run with exit code 124 when the application has not exited by then; no limit by default |
 | `--browser-arg=<argument>` | An argument for the browser the launcher starts; repeatable. In a container where Chromium's sandbox cannot start, pass `--browser-arg=--no-sandbox` |
 | `--fresh`, `--detach`, `--env` | Fail: a browser gives the application no environment, and its storage is the browser's |
 
@@ -700,6 +701,15 @@ one the launcher fails and says what it looked for; `--device=<path>` names anot
 browser the launcher starts gets a fresh profile under `/tmp`, which it deletes afterwards.
 The browser keeps its sandbox, except inside a Bazel test, where Chromium's sandbox cannot
 start.
+
+The inserted script wraps the page's `new Engine(GODOT_CONFIG)`: under `bazel run` it sets
+the engine's `onPrint`, `onPrintError` and `onExit`, replacing those of a custom HTML shell,
+and adds Godot's arguments. A shell without Godot's engine script (`<script
+src="index.js"></script>`) and its `new Engine(GODOT_CONFIG)` has nothing to report through:
+`--headless` then fails, and a run in a visible browser serves the page without a log or
+an exit code, until `--timeout` or Ctrl-C. When the page shows Godot's notice, such as for
+missing browser features, the launcher exits with 126 once the page has sent nothing for
+ten seconds; a page that exits with an error shows the notice too, and its exit code wins.
 
 An application that quits within its first frames, while Godot's audio driver is still
 starting, reports its exit and its code under `bazel run`, in a visible and a headless

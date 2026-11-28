@@ -19,18 +19,36 @@ _HEADLESS = launch_common.Options(headless=True)
 # A stand-in for a Chromium browser: it loads the page it is given, checks the launcher's
 # hook, and posts the engine's events out of order, as concurrent requests may arrive.
 _BROWSER = """#!{python}
-import json, sys, urllib.request
+import json, re, sys, urllib.error, urllib.request
 url = sys.argv[-1]
 page = urllib.request.urlopen(url).read().decode()
 assert "window.__rulesGodot(GODOT_CONFIG)" in page, page
 assert '"args": ["level=3"]' in page, page
+token = re.search(r'"token": "([0-9a-f]+)"', page).group(1)
 origin = url.rsplit("/", 1)[0]
 assert urllib.request.urlopen(origin + "/__rules_godot/hook.js").read()
-def post(events):
-    request = urllib.request.Request(origin + "/__rules_godot/events", json.dumps(events).encode())
-    urllib.request.urlopen(request).read()
+def post(events, token=token, body=None):
+    request = urllib.request.Request(
+        origin + "/__rules_godot/events",
+        body if body is not None else json.dumps(events).encode(),
+        headers={{"X-Rules-Godot-Token": token}},
+    )
+    try:
+        return urllib.request.urlopen(request).status
+    except urllib.error.HTTPError as error:
+        return error.code
+# Another page of the browser, and posts that are no events, are turned away.
+assert post([{{"seq": 0, "kind": "exit", "code": 1}}], token="other") == 403
+assert post(None, body=b"not json") == 400
+assert post([{{"kind": "exit", "code": 1}}]) == 400
 post([{{"seq": 2, "kind": "exit", "code": 42}}])
-post([{{"seq": 0, "kind": "stdout", "text": "first"}}, {{"seq": 1, "kind": "stderr", "text": "second"}}])
+post([{{"seq": 0, "kind": "stdout", "text": "first\x1b[31m"}}, {{"seq": 1, "kind": "stderr", "text": "second"}}])
+"""
+
+# A stand-in for a page that never exits.
+_SILENT_BROWSER = """#!{python}
+import time
+time.sleep(60)
 """
 
 _PAGE = """<html><script src="index.js"></script>
@@ -117,6 +135,54 @@ class PageTest(unittest.TestCase):
         assert run.exit is not None
         self.assertEqual(3, run.exit["code"])
 
+    def test_a_new_load_starts_over_and_an_earlier_ones_late_batch_is_dropped(
+        self,
+    ) -> None:
+        out = io.StringIO()
+        run = launch_web.Run(out, io.StringIO())
+        run.add([{"load": 1, "seq": 0, "kind": "notice", "text": "failed"}])
+        run.add([{"load": 2, "seq": 0, "kind": "stdout", "text": "reloaded"}])
+        self.assertIsNone(run.notice)
+        run.add([{"load": 1, "seq": 1, "kind": "exit", "code": 9}])
+        self.assertIsNone(run.exit)
+        run.add([{"load": 2, "seq": 1, "kind": "exit", "code": 0}])
+        self.assertEqual("reloaded\n", out.getvalue())
+        assert run.exit is not None
+        self.assertEqual(0, run.exit["code"])
+
+    def test_page_text_loses_terminal_control_sequences(self) -> None:
+        out = io.StringIO()
+        run = launch_web.Run(out, io.StringIO())
+        run.add(
+            [
+                {
+                    "seq": 0,
+                    "kind": "stdout",
+                    "text": "\x1b[2Jred\x1b]0;title\x07\x08 text\tend",
+                }
+            ]
+        )
+        self.assertEqual("red text\tend\n", out.getvalue())
+
+
+class ServeTest(unittest.TestCase):
+    def test_a_named_port_is_used_exactly(self) -> None:
+        handler = launch_web._handler(
+            launch_web.Site(Path("."), None, b"", {}), launch_web.Run()
+        )
+        server = launch_web.serve(handler, 0)
+        self.addCleanup(server.shutdown)
+        taken = server.server_address[1]
+        with self.assertRaisesRegex(LaunchError, f"port {taken} on 127.0.0.1 is taken"):
+            launch_web.serve(handler, taken)
+
+    def test_a_port_out_of_range_fails_without_a_traceback(self) -> None:
+        handler = launch_web._handler(
+            launch_web.Site(Path("."), None, b"", {}), launch_web.Run()
+        )
+        with self.assertRaisesRegex(LaunchError, "--port=70000 is no port"):
+            launch_web.serve(handler, 70000)
+
 
 class LaunchTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -153,6 +219,19 @@ class LaunchTest(unittest.TestCase):
             )
         self.assertEqual(42, code)
         self.assertEqual("first\n", out.getvalue())
+
+    def test_timeout_ends_a_run_that_does_not_exit(self) -> None:
+        self.browser.write_text(_SILENT_BROWSER.format(python=sys.executable))
+        options = parse_options(
+            ["--headless", f"--device={self.browser}", "--port=0", "--timeout=1"],
+            "web",
+            launch_web.OPTIONS,
+        )
+        with mock.patch.object(launch_web, "browsers", return_value=[]):
+            code = launch_web.launch(
+                self.manifest, options, lambda path: str(self.directory / path)
+            )
+        self.assertEqual(launch_web.TIMED_OUT, code)
 
     def test_fresh_and_env_do_not_apply(self) -> None:
         for option in ("--fresh", "--env=A=B", "--detach"):

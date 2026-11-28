@@ -11,6 +11,8 @@
 
 	// One request in flight at a time, carrying every event queued meanwhile: a burst of
 	// prints with a request each loses lines.
+	// A batch that does not arrive goes back to the front of the queue and is sent again:
+	// the launcher prints events only in order, so one lost batch would hold back the exit.
 	const queue = [];
 	let sending = false;
 	function flush() {
@@ -19,12 +21,24 @@
 		}
 		sending = true;
 		const batch = queue.splice(0, queue.length);
-		fetch('/__rules_godot/events', { method: 'POST', body: JSON.stringify(batch) })
-			.catch(function () { /* The launcher is gone. */ })
-			.finally(function () {
+		fetch('/__rules_godot/events', {
+			method: 'POST',
+			headers: { 'X-Rules-Godot-Token': launch.token || '' },
+			body: JSON.stringify(batch),
+		}).then(function (response) {
+			if (!response.ok) {
+				throw new Error('the launcher refused the events: ' + response.status);
+			}
+			sending = false;
+			flush();
+		}).catch(function () {
+			// The launcher is busy or gone: try again shortly.
+			queue.unshift.apply(queue, batch);
+			setTimeout(function () {
 				sending = false;
 				flush();
-			});
+			}, 250);
+		});
 	}
 	function send(kind, data) {
 		queue.push(Object.assign({ load: load, seq: sequence++, kind: kind }, data));
