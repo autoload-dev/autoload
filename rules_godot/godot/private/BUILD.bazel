@@ -40,7 +40,11 @@ string_flag(
         "fail",
         "report",
     ],
-    visibility = ["//godot/private/tests:__subpackages__"],
+    # The application rules check the findings their packs defer.
+    visibility = [
+        "//godot/private/config:__pkg__",
+        "//godot/private/tests:__subpackages__",
+    ],
 )
 
 # The value of :project outside every operation: no context, no imports.

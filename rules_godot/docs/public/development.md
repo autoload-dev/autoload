@@ -108,11 +108,19 @@ script error fails that build:
 
 ```console
 $ bazel build //path/to:pack
-ERROR: /work/path/to/BUILD.bazel:7:16: Validating //path/to:player failed: (Exit 1): content_validation failed: ...
+ERROR: /work/path/to/BUILD.bazel:7:16: Checking the content validations of //path/to:player failed: (Exit 1): check failed: ...
 //path/to:player: Godot reports errors in its scripts or scenes:
   res://player/player.gd:12: Parse Error: Identifier "speeed" not declared in the current scope.
   res://player/player.gd: Failed to load script "res://player/player.gd" with error "Parse error". (modules/gdscript/gdscript_resource_format.cpp:46)
 ```
+
+The validation writes what Godot reports, and a check beside it fails or reports. A unit
+that uses an extension without a library on the operation's platform cannot tell the
+failures the missing library causes from others, so its findings go to its consumers
+instead: an application checks them by its `missing_extension_libraries`, reporting them
+as warnings with `"report"`, and a pack built on its own by the build's
+`--@autoload_rules_godot//godot:missing_extension_libraries`. Either way the imports and
+validations are the same, so applications of both modes share them.
 
 The export, the imports and the initialization over the same files still succeed, so
 `bazel build --run_validations=false //path/to:pack` builds the pack while the script is

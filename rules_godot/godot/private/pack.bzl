@@ -7,7 +7,7 @@ load("//godot/private:actions.bzl", "run_editor_action", "write_manifest")
 load("//godot/private:configuration.bzl", "validate_export_options", "validate_preset_settings", "validate_settings")
 load("//godot/private:execution.bzl", "EDITOR_TOOLCHAIN")
 load("//godot/private:export_options.bzl", "resolve_export_options", "string_option")
-load("//godot/private:import_units.bzl", "GAME_ONLY")
+load("//godot/private:import_units.bzl", "GAME_ONLY", "VALIDATION_CHECK_ATTRS", "check_deferred_validations")
 load("//godot/private:metadata.bzl", "METADATA", "METADATA_ATTRS", "metadata_entry", "metadata_kinds")
 load("//godot/private:pack_conversion.bzl", "PACK_CONVERSION_ATTRS", "pack_conversion")
 load("//godot/private:pack_project.bzl", "GodotPackNativeInfo", "godot_pack_native", "pack_project")
@@ -585,8 +585,13 @@ def _pack_impl(ctx):
     checks = plan.checks + [_check_metadata(ctx, project, plan.excluded, kind) for kind in metadata_kinds(ctx, ["require"])]
     if ctx.attr.export_options:
         checks.append(_check_options(ctx, shell.facts))
+
+    # The units whose platform lacks an extension's library: a pack built by itself checks
+    # them by the build's choice; an application that ships it checks them by its own.
+    deferred = view.deferred_validations
+    own_check = check_deferred_validations(ctx, ".pack", deferred)
     return [
-        DefaultInfo(files = depset([outputs.pck])),
+        DefaultInfo(files = depset([outputs.pck] + own_check)),
         _ExportInfo(
             context_files = view.project.context_files,
             fields = dict(
@@ -600,6 +605,7 @@ def _pack_impl(ctx):
                 version = plan.platform.version,
                 variant = plan.variant,
                 editor_component = ctx.toolchains[EDITOR_TOOLCHAIN].godot.provenance,
+                deferred_validations = deferred,
             ),
         ),
         OutputGroupInfo(
@@ -718,7 +724,7 @@ _pack_export = rule(
             executable = True,
             cfg = "exec",
         ),
-    } | METADATA_ATTRS | PACK_CONVERSION_ATTRS | RELEASE_ATTRS | VARIANT_ATTRS | context_attrs(),
+    } | METADATA_ATTRS | PACK_CONVERSION_ATTRS | RELEASE_ATTRS | VARIANT_ATTRS | VALIDATION_CHECK_ATTRS | context_attrs(),
     toolchains = [EDITOR_TOOLCHAIN],
 )
 

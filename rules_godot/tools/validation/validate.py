@@ -6,9 +6,10 @@ add-ons it uses, writes the closure's global script classes from their class fra
 into it and, into the context's import configuration, the autoloads of the closure's
 runtime configuration whose files the closure holds: the authored project.godot's and
 the declared ones. It loads the unit's scripts and then its scenes in one Godot process.
-The errors and warnings Godot reports while each file loads decide: any error fails the
-unit, and a reference whose UID is stale fails only where
-//godot/metadata:resource_uids requires UIDs. It is a separate tool from the other
+The errors and warnings Godot reports while each file loads are its findings: any error is
+a failure, and a reference whose UID is stale is one only where
+//godot/metadata:resource_uids requires UIDs. The action writes them and fails no build;
+check.py, run by each consumer of the findings, fails or reports them. It is a separate tool from the other
 actions', so a change to it reruns only validations.
 
 The validation checks code and runs none of it. Godot runs in editor mode, which disables
@@ -31,7 +32,6 @@ import json
 import re
 import shutil
 import string
-import sys
 from collections.abc import Container, Iterable, Iterator, Sequence
 from pathlib import Path
 
@@ -621,16 +621,12 @@ def validate(manifest: dict, output: Path, execroot: Path) -> None:
         result = verdict(findings, manifest["resource_uids"])
         heading = "Godot reports errors in its scripts or scenes"
     hint = extensions_hint(manifest) if result["failures"] else ""
+    # The findings decide nothing here: a check of the consumer fails or reports them.
+    findings = {"owner": manifest["owner"], "heading": heading, **result}
     output.write_text(
-        json.dumps({**result, **({"hint": hint} if hint else {})}, indent=1) + "\n",
+        json.dumps({**findings, **({"hint": hint} if hint else {})}, indent=1) + "\n",
         encoding="utf-8",
     )
-    if result["failures"] and manifest["mode"] == "fail":
-        sys.exit(
-            f"{manifest['owner']}: {heading}:\n"
-            + "".join(f"  {failure}\n" for failure in result["failures"]).rstrip()
-            + (f"\n{hint}" if hint else "")
-        )
 
 
 def main() -> None:

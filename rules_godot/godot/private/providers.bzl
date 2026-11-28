@@ -24,7 +24,8 @@ GodotResourcesInfo = provider(
         "class_fragments": "depset[File] of the class fragments of these resources' scripts and their dependencies', which validations merge into Godot's global script class cache; empty without a context",
         "interfaces": "depset[File] of the interfaces of these resources and their dependencies under the context, which their dependents' validations stage in place of the files interfaced_resource_paths names and of the import results; empty without a context",
         "interfaced_resource_paths": "depset[string] of the resource paths of the members that interfaces replace for dependents' validations: scripts, imported assets and their .import files; empty without a context",
-        "validations": "depset[File] of the validation outputs of these resources and their dependencies under the context, each in its target's _validation output group; empty without a context",
+        "validations": "depset[File] of the findings of these resources' and their dependencies' content validations under the context and the checks of those that check their own, each in its target's _validation output group; empty without a context",
+        "deferred_validations": "depset[File] of the content validation findings of these resources and their dependencies whose units use an extension without a library on the platform, which each consumer checks by its own mode; empty without a context",
     },
 )
 

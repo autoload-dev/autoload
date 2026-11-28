@@ -9,6 +9,7 @@ load("//godot:providers.bzl", "GodotPackInfo")
 load("//godot/engine/private:selection.bzl", "ENGINE_ATTRS", "engine_transition", "require_pack_engine")
 load("//godot/platforms/private:launch.bzl", "LAUNCH_ATTRS", application_launcher = "launcher")
 load("//godot/private:execution.bzl", "EDITOR_TOOLCHAIN", "RUN_EXEC_GROUPS", "TEST_EXEC_GROUPS", "exec_group_editor")
+load("//godot/private:import_units.bzl", "VALIDATION_CHECK_ATTRS", "check_deferred_validations")
 load("//godot/private:metadata.bzl", "METADATA_ATTRS", "metadata_entry", "metadata_kinds")
 load("//godot/private:paths.bzl", "declared_path", "runfile_key", "validate_resource_path", "with_extensions_for")
 load("//godot/private:view.bzl", "GodotViewInfo", "declare_view", "require_entries")
@@ -245,7 +246,11 @@ def _executable_impl(ctx, test, tc = None, foreign = None):
         transitive = [inputs],
     )
     executable, manifest = launcher(ctx, data)
-    return executable, manifest, _runfiles(ctx, tc, manifest, inputs)
+
+    # The findings no application decides: a source run's, or a pack's built by itself.
+    deferred = project.deferred_validations if ctx.attr.view else pack.deferred_validations
+    validation = OutputGroupInfo(_validation = depset(check_deferred_validations(ctx, "", deferred)))
+    return executable, manifest, _runfiles(ctx, tc, manifest, inputs), validation
 
 # What engine_errors means for a run and for a test.
 _ENGINE_ERRORS_DOCS = {
@@ -266,7 +271,7 @@ _ENGINE_ERRORS_DOCS = {
 
 def _attrs(operation):
     """The attributes of a run rule; the godot_run and godot_test macros inherit their docs."""
-    return {
+    return VALIDATION_CHECK_ATTRS | {
         # A source run runs the project with the editor, in the editor variant; a pack run
         # keeps the variant of its pack.
         "view": attr.label(providers = [GodotViewInfo], cfg = editor_variant_transition),
@@ -331,25 +336,25 @@ def _runner(group = None):
     )}
 
 def _run_impl(ctx):
-    executable, _, runfiles = _executable_impl(ctx, test = False)
-    return [DefaultInfo(executable = executable, runfiles = runfiles)]
+    executable, _, runfiles, validation = _executable_impl(ctx, test = False)
+    return [DefaultInfo(executable = executable, runfiles = runfiles), validation]
 
 def _test_impl(ctx):
-    executable, _, runfiles = _executable_impl(ctx, test = True)
-    return [DefaultInfo(executable = executable, runfiles = runfiles)]
+    executable, _, runfiles, validation = _executable_impl(ctx, test = True)
+    return [DefaultInfo(executable = executable, runfiles = runfiles), validation]
 
 def _source_application_impl(ctx):
     # The runner stages and runs the project with its manifest; the application
     # launcher starts it with the options every application backend shares.
     # The application runs on its target platform, which its execution platform matches.
-    _, manifest, runfiles = _executable_impl(ctx, test = False, tc = ctx.toolchains[EDITOR_TOOLCHAIN].godot, foreign = False)
+    _, manifest, runfiles, validation = _executable_impl(ctx, test = False, tc = ctx.toolchains[EDITOR_TOOLCHAIN].godot, foreign = False)
     executable = ctx.actions.declare_file(ctx.label.name + ".run")
     runfiles = runfiles.merge(application_launcher(
         ctx,
         executable,
         {"platform": "editor", "runner": ctx.executable._runner, "manifest": manifest},
     ))
-    return [DefaultInfo(executable = executable, runfiles = runfiles)]
+    return [DefaultInfo(executable = executable, runfiles = runfiles), validation]
 
 godot_source_application = rule(
     doc = """
