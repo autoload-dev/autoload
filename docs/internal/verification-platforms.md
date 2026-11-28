@@ -37,6 +37,11 @@ runs `--config=source-engine-main`, which leaves out the tests also tagged
 The tests tagged `android` and `ios` are the scenarios' mobile smoke tests and the mobile
 release builds.
 
+The web tests that start an application run it in the host's Chromium browser, which is no
+declared input: Bazel caches their results against the application, not the browser, so a
+browser update reruns none of them. A run that must cover a new browser passes
+`--nocache_test_results`.
+
 The matrix separates **host**, **operating system of the application**, **CPU/ABI**,
 **engine origin and version**, **build mode/optimization/symbols**, **execution venue** and
 **device class**.
