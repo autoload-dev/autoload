@@ -21,7 +21,7 @@ import hashlib
 import json
 import shutil
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +50,7 @@ class Exporter:
     cached_page_icons: tuple[str, ...]
     cached_after_icons: tuple[str, ...]
     on_demand_files: tuple[str, ...]
+    extension_files: tuple[str, ...]
 
     @classmethod
     def load(cls, data: Mapping[str, Any]) -> Exporter:
@@ -66,6 +67,7 @@ class Exporter:
             cached_page_icons=tuple(data["cached_page_icons"]),
             cached_after_icons=tuple(data["cached_after_icons"]),
             on_demand_files=tuple(data["on_demand_files"]),
+            extension_files=tuple(data["extension_files"]),
         )
 
 
@@ -108,7 +110,10 @@ def is_pwa(facts: Facts) -> bool:
 
 
 def page_config(
-    facts: Facts, file_sizes: Mapping[str, int], web: Exporter
+    facts: Facts,
+    file_sizes: Mapping[str, int],
+    web: Exporter,
+    libraries: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Return the Engine configuration _fix_html writes into the page."""
     worker = (
@@ -118,7 +123,8 @@ def page_config(
         "canvasResizePolicy": facts.option("html/canvas_resize_policy"),
         "experimentalVK": facts.option("html/experimental_virtual_keyboard"),
         "focusCanvas": facts.option("html/focus_canvas_on_start"),
-        "gdextensionLibs": [],
+        # The extensions' side modules, which load from beside the page.
+        "gdextensionLibs": list(libraries),
         "executable": web.page_name,
         # An export without debug flags passes the engine no arguments.
         "args": [],
@@ -157,7 +163,13 @@ def _splash_classes(facts: Facts) -> str:
     )
 
 
-def page(shell: str, facts: Facts, file_sizes: Mapping[str, int], web: Exporter) -> str:
+def page(
+    shell: str,
+    facts: Facts,
+    file_sizes: Mapping[str, int],
+    web: Exporter,
+    libraries: Sequence[str] = (),
+) -> str:
     """
     Return the HTML shell with its placeholders filled, as _fix_html fills them.
 
@@ -169,7 +181,7 @@ def page(shell: str, facts: Facts, file_sizes: Mapping[str, int], web: Exporter)
         "$GODOT_URL": web.page_name + ".js",
         "$GODOT_PROJECT_NAME": str(facts.setting("application/config/name") or ""),
         "$GODOT_HEAD_INCLUDE": _head_include(facts, web),
-        "$GODOT_CONFIG": godot_json(page_config(facts, file_sizes, web)),
+        "$GODOT_CONFIG": godot_json(page_config(facts, file_sizes, web, libraries)),
         "$GODOT_SPLASH_COLOR": "#"
         + color_html(facts.setting("application/boot_splash/bg_color")),
         "$GODOT_SPLASH_CLASSES": _splash_classes(facts),
@@ -186,13 +198,21 @@ def _project_name(facts: Facts, web: Exporter) -> str:
     return str(facts.setting("application/config/name") or "") or web.default_name
 
 
-def _cached_files(facts: Facts, web: Exporter) -> tuple[list[str], list[str]]:
-    """The files the service worker caches on install, and those it caches on demand."""
+def _cached_files(
+    facts: Facts, web: Exporter, libraries: Sequence[str] = ()
+) -> tuple[list[str], list[str]]:
+    """
+    The files the service worker caches on install, and those it caches on demand.
+
+    An application that delivers extensions caches the engine's side module and theirs on
+    demand, whichever pack brought them.
+    """
     icons = web.cached_page_icons if facts.option("html/export_icon") else ()
     installed = [*web.cached_before_icons, *icons, *web.cached_after_icons]
+    on_demand = [*web.on_demand_files, *(web.extension_files if libraries else ())]
     return [web.page_name + suffix for suffix in installed], [
-        web.page_name + suffix for suffix in web.on_demand_files
-    ]
+        web.page_name + suffix for suffix in on_demand
+    ] + list(libraries)
 
 
 def _cache_version(site: Path, files: list[str]) -> str:
@@ -203,9 +223,11 @@ def _cache_version(site: Path, files: list[str]) -> str:
     return digest.hexdigest()[:20]
 
 
-def service_worker(template: str, facts: Facts, site: Path, web: Exporter) -> str:
+def service_worker(
+    template: str, facts: Facts, site: Path, web: Exporter, libraries: Sequence[str] = ()
+) -> str:
     """Return Godot's service worker with its placeholders filled, as _build_pwa does."""
-    installed, on_demand = _cached_files(facts, web)
+    installed, on_demand = _cached_files(facts, web, libraries)
     replacements = {
         "___GODOT_VERSION___": _cache_version(site, installed + on_demand),
         "___GODOT_NAME___": _project_name(facts, web)[: web.cache_name_length],
@@ -335,7 +357,13 @@ def check_pwa_icons(facts: Facts, web: Exporter) -> None:
             )
 
 
-def write_pwa(args: argparse.Namespace, facts: Facts, site: Path, web: Exporter) -> None:
+def write_pwa(
+    args: argparse.Namespace,
+    facts: Facts,
+    site: Path,
+    web: Exporter,
+    libraries: Sequence[str] = (),
+) -> None:
     """Write the progressive web app's files beside the page."""
     check_pwa_icons(facts, web)
     for size in web.pwa_icon_sizes:
@@ -347,7 +375,7 @@ def write_pwa(args: argparse.Namespace, facts: Facts, site: Path, web: Exporter)
     template = _read(args.runtime / "godot.service.worker.js")
     _write(
         site / f"{web.page_name}.service.worker.js",
-        service_worker(template, facts, site, web),
+        service_worker(template, facts, site, web, libraries),
     )
     (site / f"{web.page_name}.manifest.json").write_bytes(
         manifest(facts, web).encode("utf-8")
@@ -412,13 +440,18 @@ def export(args: argparse.Namespace) -> None:
     site: Path = args.output
     site.mkdir(parents=True, exist_ok=True)
     copy_template(args.runtime, site, is_pwa(facts), web)
+    # Godot's export copies each extension's library beside the page, under its own name.
+    libraries = []
+    for library in args.extension:
+        shutil.copyfile(library, site / library.name)
+        libraries.append(library.name)
     shutil.copyfile(args.pack, site / f"{web.page_name}.pck")
     file_sizes = {
         f"{web.page_name}.pck": (site / f"{web.page_name}.pck").stat().st_size,
         f"{web.page_name}.wasm": (site / f"{web.page_name}.wasm").stat().st_size,
     }
     shell = _read(args.shell or args.runtime / "godot.html")
-    filled = page(shell, facts, file_sizes, web)
+    filled = page(shell, facts, file_sizes, web, libraries)
     if is_pwa(facts) and facts.option(
         "progressive_web_app/ensure_cross_origin_isolation_headers"
     ):
@@ -426,7 +459,7 @@ def export(args: argparse.Namespace) -> None:
     _write(site / f"{web.page_name}.html", filled)
     copy_images(args.images, site, facts, web)
     if is_pwa(facts):
-        write_pwa(args, facts, site, web)
+        write_pwa(args, facts, site, web, libraries)
     _renderer_note(facts)
     _hosting_note(facts)
     write_zip(
@@ -458,6 +491,13 @@ def main() -> None:
     )
     parser.add_argument("--shell", type=Path, help="the pack's own HTML shell")
     parser.add_argument("--offline-page", type=Path, help="the pack's own offline page")
+    parser.add_argument(
+        "--extension",
+        type=Path,
+        action="append",
+        default=[],
+        help="an extension's side module",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True)
     export(parser.parse_args())
