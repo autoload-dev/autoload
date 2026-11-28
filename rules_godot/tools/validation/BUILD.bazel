@@ -50,3 +50,10 @@ py_binary(
     visibility = ["//godot/private:__pkg__"],
     deps = [":validate_lib"],
 )
+
+# What a consumer of content validations decides: fail or report their findings.
+py_binary(
+    name = "check",
+    srcs = ["check.py"],
+    visibility = ["//godot/private:__subpackages__"],
+)

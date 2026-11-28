@@ -9,6 +9,7 @@ load("//godot:providers.bzl", "GodotDesktopAppInfo")
 load("//godot/extension:defs.bzl", "godot_extension")
 load("//godot/private:providers.bzl", "GodotRuntimeInfo")
 load("//godot/private/config:settings.bzl", "CPUS", "ENVIRONMENT", "EXPORT_PLATFORM", "OPERATING_SYSTEM", "PLATFORM_SLICES")
+load("//godot/private/tests:action_inputs.bzl", "GodotActionsInfo", "godot_actions")
 load("//godot/private/tests:toolchains.bzl", "own_toolchains")
 
 visibility("private")
@@ -228,6 +229,39 @@ def _test_flag_overrides_missing_extension_libraries(name):
     )
     native.test_suite(name = name, tests = [name + "_report", name + "_error"])
 
+def _test_both_modes_share_their_packs(name):
+    for mode in ["error", "report"]:
+        godot_app(
+            name = "%s_%s_app" % (name, mode),
+            missing_extension_libraries = mode,
+            pack = ":app_pack",
+            tags = ["manual"],
+        )
+    analysis_test(
+        name = name,
+        targets = {mode: "%s_%s_app" % (name, mode) for mode in ["error", "report"]},
+        impl = _both_modes_share_their_packs,
+        config_settings = _FLOOR_ENGINES,
+        attr_values = _MACOS_HOST,
+        extra_target_under_test_aspects = [godot_actions],
+    )
+
+def _packaged_pcks(target):
+    """The PCKs the application's actions export: one path per pack configuration."""
+    return sorted({
+        file.path: True
+        for entry in target[GodotActionsInfo].every.to_list()
+        for file in entry.action.outputs.to_list()
+        if file.extension == "pck"
+    }.keys())
+
+# missing_extension_libraries decides only at the application: both modes package the PCK
+# of one pack configuration, so they share its imports and validations.
+def _both_modes_share_their_packs(env, targets):
+    error = _packaged_pcks(targets.error)
+    env.expect.that_bool(len(error) > 0, expr = "the PCKs of the error mode").equals(True)
+    env.expect.that_collection(_packaged_pcks(targets.report)).contains_exactly(error)
+
 def _test_extension_rejects_unknown_minimum_os_key(name):
     godot_extension(
         name = name + "_extension",
@@ -351,5 +385,6 @@ def app_test_suite(name):
             _test_missing_extension_library_fails,
             _test_missing_extension_library_reported,
             _test_flag_overrides_missing_extension_libraries,
+            _test_both_modes_share_their_packs,
         ],
     )

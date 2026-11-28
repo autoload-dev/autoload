@@ -629,9 +629,9 @@ godot_app = macro(
             for its platform, a select() branch of None in the extension's library: "error",
             the default, fails analysis and names the extensions; "report" builds without
             them, prints the list as a warning and writes it to
-            <name>.missing_extension_libraries.txt in the output group of that name, and the
-            content validation of its packs reports instead of failing where such an
-            extension is absent. --@autoload_rules_godot//godot:missing_extension_libraries,
+            <name>.missing_extension_libraries.txt in the output group of that name, and it
+            reports the content validation findings of its packs' units that use such an
+            extension instead of failing on them; the packs build alike in both modes. --@autoload_rules_godot//godot:missing_extension_libraries,
             when given, overrides it for one invocation. See
             [missing extension libraries](../../gdextension.md#missing-extension-libraries).
             """,

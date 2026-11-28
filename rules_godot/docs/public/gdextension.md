@@ -233,9 +233,10 @@ pass --@autoload_rules_godot//godot:missing_extension_libraries=report to build 
 With `"report"` the application builds without those libraries, prints the same list as a
 warning and writes it to `<name>.missing_extension_libraries.txt` in the output group of
 that name. Scripts that use a class of a missing extension fail at run time, and the
-[content validation](development.md#content-validation) of the application's packs reports
-instead of failing where such an extension is absent; it cannot tell those failures from
-others. The flag of the same name overrides the attribute for one invocation:
+application reports the findings of the [content validation](development.md#content-validation)
+of its packs' units that use such an extension, as warnings, instead of failing on them; it
+cannot tell those failures from others. The packs build alike in both modes. The flag of the
+same name overrides the attribute for one invocation:
 
 ```starlark
 godot_app(

@@ -74,30 +74,40 @@ def _validation_reads_its_closure(env, target):
         bool([each for each in input_paths(outside[0]) if each.endswith("fixtures/closure/thing.gd")]),
     ).equals(False)
 
-def _test_no_producing_action_reads_a_validation(name):
+def _test_only_checks_read_a_validation(name):
     analysis_test(
         name = name,
         target = _FIXTURE + ":pack",
-        impl = _no_producing_action_reads_a_validation,
+        impl = _only_checks_read_a_validation,
         extra_target_under_test_aspects = [godot_actions],
     )
 
-def _no_producing_action_reads_a_validation(env, target):
+def _only_checks_read_a_validation(env, target):
     validations = {
         output: True
         for action in actions_of(target, "GodotValidate")
         for output in action.outputs.to_list()
     }
     env.expect.where(field = "validations").that_int(len(validations)).is_greater_than(1)
+
+    # Only the checks of the findings read them.
     for entry in target[GodotActionsInfo].every.to_list():
+        if entry.action.mnemonic == "GodotValidationCheck":
+            continue
         env.expect.where(action = entry.action.mnemonic, owner = entry.owner).that_collection(
             [file.short_path for file in entry.action.inputs.to_list() if file in validations],
         ).contains_exactly([])
 
-    # The pack's _validation output group holds them, so building it runs them.
+    # The pack's _validation output group holds the checks, so building it runs them.
+    checks = [
+        output
+        for action in actions_of(target, "GodotValidationCheck")
+        for output in action.outputs.to_list()
+    ]
+    env.expect.where(field = "checks").that_int(len(checks)).is_greater_than(1)
     env.expect.where(field = "_validation").that_collection(
         target[OutputGroupInfo]._validation.to_list(),
-    ).contains_at_least(validations.keys())
+    ).contains_at_least(checks)
 
 def _test_dependents_read_interfaces(name):
     analysis_test(
@@ -158,43 +168,37 @@ def _dependents_read_interfaces(env, target):
         "interface_base.import",
     ])
 
-def _absent_direct_modes(target):
-    """The modes of the validation manifests of the unit that uses an absent extension."""
-    return [
-        json.decode(entry.action.content)["mode"]
+def _checks_by_owner(target):
+    """The modes of the content validation checks of the probe's units, by owner."""
+    return {
+        entry.owner.rpartition(":")[2]: entry.action.argv[entry.action.argv.index("--mode") + 1]
         for entry in target[GodotActionsInfo].every.to_list()
-        if entry.action.mnemonic == "FileWrite" and
-           entry.owner.endswith(":platform_probe_absent_direct") and
-           entry.action.outputs.to_list()[0].basename.endswith(".validate.json")
-    ]
+        if entry.action.mnemonic == "GodotValidationCheck"
+    }
 
-def _test_missing_extension_libraries_report_relaxes_validation(name):
-    for case, value, mode in [("report", "report", "report"), ("default", "", "fail")]:
-        analysis_test(
-            name = name + "_" + case,
-            target = _FIXTURE + ":platform_probe_validations",
-            impl = _validation_mode_is,
-            attrs = {"mode": attr.string()},
-            attr_values = {"mode": mode},
-            config_settings = {str(Label("//godot:missing_extension_libraries")): value},
-            extra_target_under_test_aspects = [godot_actions],
-        )
-    native.test_suite(name = name, tests = [name + "_report", name + "_default"])
+def _test_absent_extensions_defer_the_check(name):
+    analysis_test(
+        name = name,
+        target = _FIXTURE + ":platform_probe_validations",
+        impl = _absent_extensions_defer_the_check,
+        extra_target_under_test_aspects = [godot_actions],
+    )
 
-# An application that builds without missing libraries relaxes the validation of the units
-# where such an extension is absent; every other build keeps failing on them.
-def _validation_mode_is(env, target):
-    modes = _absent_direct_modes(target)
-    env.expect.that_collection(modes, expr = "validation modes").has_size(1)
-    env.expect.that_collection(modes).contains_exactly([env.ctx.attr.mode])
+# A unit that uses an extension without a library on its platform leaves its findings to
+# its consumers, which decide by their own mode; every other unit checks its own and fails
+# by default, whatever an application of it chooses for missing libraries.
+def _absent_extensions_defer_the_check(env, target):
+    checks = _checks_by_owner(target)
+    env.expect.that_bool("platform_probe_absent_direct" in checks, expr = "a check of the deferring unit").equals(False)
+    env.expect.that_str(checks.get("platform_probe_everywhere_direct", "")).equals("fail")
 
 def validation_test_suite(name):
     test_suite(
         name = name,
         tests = [
-            _test_no_producing_action_reads_a_validation,
+            _test_only_checks_read_a_validation,
             _test_validation_reads_its_closure,
             _test_dependents_read_interfaces,
-            _test_missing_extension_libraries_report_relaxes_validation,
+            _test_absent_extensions_defer_the_check,
         ],
     )

@@ -358,19 +358,49 @@ def _declared_autoloads(autoloads, context):
     declared.update(context.autoload_overrides)
     return declared
 
-def _validation_mode(ctx, absent):
+def check_validations(ctx, name, findings, mode):
     """
-    Return what a failed validation does.
+    Declare the check that fails or reports content validation findings, as mode says.
 
-    It reports where an application builds without the absent extensions' libraries,
-    since it cannot tell the failures they cause from others.
+    Args:
+        ctx: Context of a rule with VALIDATION_CHECK_ATTRS.
+        name: Suffix of the check's output after the target's name.
+        findings: depset or list of the validations' findings Files.
+        mode: "fail" ends the build with Godot's diagnostics; "report" prints them.
+
+    Returns:
+        The check's output File, which lists the findings it reported.
     """
-    if absent and ctx.attr._missing_extension_libraries[BuildSettingInfo].value == "report":
-        return "report"
+    out = ctx.actions.declare_file(ctx.label.name + name + ".validation_check.txt")
+    arguments = ctx.actions.args()
+    arguments.add_all(["--mode", mode, "--output", out])
+    arguments.add_all(findings)
+    ctx.actions.run(
+        executable = ctx.executable._validation_check,
+        arguments = [arguments],
+        inputs = findings,
+        outputs = [out],
+        mnemonic = "GodotValidationCheck",
+        progress_message = "Checking the content validations of %{label}",
+    )
+    return out
+
+def content_validation_mode(ctx):
+    """The build's choice for failed content validations: fail by default."""
     return ctx.attr._content_validation[BuildSettingInfo].value
 
 def _run_validation(ctx, context, unit, plan):
-    """Run the validation the plan describes; return its output File."""
+    """
+    Run the validation the plan describes and check its findings.
+
+    A unit that uses an extension without a library on its platform cannot tell the
+    failures the missing library causes from others, so its findings are deferred to the
+    consumers of the unit, which decide by their own mode.
+
+    Returns:
+        A struct of checks, the check Files of the target's _validation output group, and
+        deferred, the findings that consumers decide.
+    """
     tc = ctx.toolchains[EDITOR_TOOLCHAIN].godot
     out = ctx.actions.declare_file(ctx.label.name + unit.suffix + ".validation.json")
     manifest = editor_manifest(ctx, unit.suffix + ".validate", {
@@ -383,7 +413,6 @@ def _run_validation(ctx, context, unit, plan):
         "authored_autoloads": mapped_path(context.authored_autoloads),
         "autoloads": plan.autoloads,
         "resource_uids": metadata_modes(ctx)["resource_uids"],
-        "mode": _validation_mode(ctx, plan.extensions.absent),
     } | ({
         # Only then, so that platforms whose extensions agree validate alike.
         "absent_extensions": sorted([extension.descriptor_path for extension in plan.extensions.absent]),
@@ -411,7 +440,12 @@ def _run_validation(ctx, context, unit, plan):
         toolchain = EDITOR_TOOLCHAIN,
         execution_requirements = PATH_MAPPING,
     )
-    return out
+
+    # The findings join the target's _validation output group too, which builds them where
+    # only consumers check them.
+    if plan.extensions.absent:
+        return struct(checks = [out], deferred = [out])
+    return struct(checks = [out, check_validations(ctx, unit.suffix, [out], content_validation_mode(ctx))], deferred = [])
 
 def validate_unit(ctx, context, unit, closure):
     """
@@ -429,11 +463,14 @@ def validate_unit(ctx, context, unit, closure):
     platform's dependencies does, while one that guards the use with ClassDB passes. No
     project code runs: the editor runs only tool scripts and the staged scripts lose
     their tool annotations, and the autoloads are registered and typed but never
-    instantiated (FR-033, D19, D20). No producing action reads the output.
+    instantiated (FR-033, D19, D20). No producing action reads the findings: the unit's
+    own check fails or reports them by the build's content validation mode, or, where the
+    unit uses an extension without a library on this platform, each consumer of the unit
+    does by its own (check_validations).
 
     Args:
         ctx: Analysis context of a rule with a _validation tool, the editor toolchain,
-            METADATA_ATTRS, _content_validation and _missing_extension_libraries.
+            METADATA_ATTRS and VALIDATION_CHECK_ATTRS.
         context: GodotProjectInfo of the context, a real project.
         unit: struct of the unit's suffix, its own resource paths to Files (files) and the
             resource paths Godot ignores (ignored), whose scripts and scenes it never loads.
@@ -448,7 +485,9 @@ def validate_unit(ctx, context, unit, closure):
             editor part does, which loads every extension's tool library.
 
     Returns:
-        A list of the validation's output, empty for a unit without scripts or scenes.
+        A struct of checks, the Files of the unit's own check for its _validation output
+        group, and deferred, the findings its consumers check; both empty for a unit
+        without scripts or scenes.
     """
 
     # Scripts first, then scenes; Godot loads none it ignores.
@@ -457,15 +496,32 @@ def validate_unit(ctx, context, unit, closure):
         key = lambda path: (not path.endswith(".gd"), path),
     )
     if not checked:
-        return []
+        return struct(checks = [], deferred = [])
     files = _closure_files(unit.files, closure.uses)
-    return [_run_validation(ctx, context, unit, struct(
+    return _run_validation(ctx, context, unit, struct(
         checked = checked,
         extensions = _staged_extensions(files, closure.extensions, closure.runs_in_editor),
         autoloads = _declared_autoloads(closure.autoloads, context),
         fragments = depset(closure.fragments, transitive = [use.class_fragments for use in closure.uses]),
         imports = depset([closure.own_import], transitive = [use.interfaces for use in closure.uses]),
-    ))]
+    ))
+
+# The tool and flags a check of content validation findings needs.
+VALIDATION_CHECK_ATTRS = {
+    "_validation_check": attr.label(
+        default = Label("//tools/validation:check"),
+        executable = True,
+        cfg = "exec",
+    ),
+    "_content_validation": attr.label(
+        default = Label("//godot/private:content_validation"),
+        providers = [BuildSettingInfo],
+    ),
+    "_missing_extension_libraries": attr.label(
+        default = Label("//godot:missing_extension_libraries"),
+        providers = [BuildSettingInfo],
+    ),
+}
 
 # The tools and flags per-unit validations, class fragments and interfaces need.
 VALIDATION_ATTRS = {
@@ -484,12 +540,4 @@ VALIDATION_ATTRS = {
         executable = True,
         cfg = "exec",
     ),
-    "_content_validation": attr.label(
-        default = Label("//godot/private:content_validation"),
-        providers = [BuildSettingInfo],
-    ),
-    "_missing_extension_libraries": attr.label(
-        default = Label("//godot:missing_extension_libraries"),
-        providers = [BuildSettingInfo],
-    ),
-} | METADATA_ATTRS
+} | VALIDATION_CHECK_ATTRS | METADATA_ATTRS

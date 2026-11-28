@@ -370,7 +370,7 @@ def _unit_results(ctx, composition, selection, staging):
     context = ctx.attr._project[GodotProjectInfo]
     imports = depset(transitive = [dependency.imports for dependency in selection.dependencies])
     if not composition.own or not is_context(context):
-        return struct(imports = imports, fragments = [], interface = None, interfaced = [], validations = [])
+        return struct(imports = imports, fragments = [], interface = None, interfaced = [], validations = struct(checks = [], deferred = []))
     unit = struct(suffix = "", owner = str(ctx.label), files = composition.own, ignored = composition.ignored_resource_paths)
     own_import = import_unit(ctx, context, unit, struct(
         resource_path_manifests = staging.resource_path_manifests,
@@ -413,7 +413,7 @@ def _resources_impl(ctx):
     import_inputs, import_owners = composition_import_inputs(composition)
     results = _unit_results(ctx, composition, selection, staging)
     validations = results.validations
-    return [DefaultInfo(files = depset(composition.member_resource_paths.values())), OutputGroupInfo(_validation = depset(validations)), GodotResourcesInfo(
+    return [DefaultInfo(files = depset(composition.member_resource_paths.values())), OutputGroupInfo(_validation = depset(validations.checks)), GodotResourcesInfo(
         imports = results.imports,
         units = units,
         unit_heads = heads,
@@ -435,7 +435,8 @@ def _resources_impl(ctx):
             results.interfaced,
             transitive = [dependency.interfaced_resource_paths for dependency in dependencies],
         ),
-        validations = depset(validations, transitive = [dependency.validations for dependency in dependencies]),
+        validations = depset(validations.checks, transitive = [dependency.validations for dependency in dependencies]),
+        deferred_validations = depset(validations.deferred, transitive = [dependency.deferred_validations for dependency in dependencies]),
     )]
 
 godot_resources = rule(

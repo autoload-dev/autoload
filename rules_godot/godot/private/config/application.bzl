@@ -3,6 +3,7 @@
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//godot:providers.bzl", "GodotPackInfo")
 load("//godot/private:providers.bzl", "GodotExtensionsExportInfo")
+load("//godot/private:import_units.bzl", "VALIDATION_CHECK_ATTRS", "check_validations", "content_validation_mode")
 load("//godot/private:resources.bzl", "unique_extensions", "unique_platform_libraries")
 load("//godot/private:versions.bzl", "IOS_MINIMUM_OS", "MACOS_MINIMUM_OS", "dotted_version")
 load(":settings.bzl", "APPLICATION_CONTEXT", "EXPORT_PLATFORM", "MERGE_ANDROID_MANIFEST_PERMISSIONS", "OPERATING_SYSTEM")
@@ -99,15 +100,12 @@ def application_context(settings, attr):
     return {
         APPLICATION_CONTEXT: json.encode({k: values[k] for k in sorted(values)}),
         MERGE_ANDROID_MANIFEST_PERMISSIONS: False,
-        # The packs of an application that builds without missing libraries validate their
-        # content as it does; others keep the build's value, and so its configuration.
-        MISSING_EXTENSION_LIBRARIES: "report" if _missing_mode(settings[MISSING_EXTENSION_LIBRARIES], attr) == "report" else settings[MISSING_EXTENSION_LIBRARIES],
     }
 
 _application_transition = transition(
     implementation = application_context,
-    inputs = [APPLICATION_CONTEXT, OPERATING_SYSTEM, MISSING_EXTENSION_LIBRARIES],
-    outputs = [APPLICATION_CONTEXT, MERGE_ANDROID_MANIFEST_PERMISSIONS, MISSING_EXTENSION_LIBRARIES],
+    inputs = [APPLICATION_CONTEXT, OPERATING_SYSTEM],
+    outputs = [APPLICATION_CONTEXT, MERGE_ANDROID_MANIFEST_PERMISSIONS],
 )
 
 def _platform_name(ctx, pack):
@@ -173,8 +171,21 @@ def _start_export(pack, start, delivered):
     delivers extensions that the start pack alone lacks.
     """
     if delivered.runtime_extensions and GodotExtensionsExportInfo in pack:
-        return pack[GodotExtensionsExportInfo].fields
+        fields = pack[GodotExtensionsExportInfo].fields
+        return {field: fields[field] for field in _EXPORT_FIELDS}
     return {field: getattr(start, field) for field in _EXPORT_FIELDS}
+
+def _validation_mode(ctx):
+    """
+    What the application does with the findings of units whose platform lacks a library.
+
+    An application that builds without missing libraries reports them, since it cannot
+    tell the failures they cause from others; any other fails by the build's content
+    validation mode, though its analysis fails first for the missing libraries.
+    """
+    if _missing_mode(ctx.attr._missing_extension_libraries[BuildSettingInfo].value, ctx.attr) == "report":
+        return "report"
+    return content_validation_mode(ctx)
 
 def _pack_impl(ctx):
     pack = ctx.attr.deps[0]
@@ -193,7 +204,14 @@ def _pack_impl(ctx):
         infoplists = depset(transitive = [each.project.infoplists for each in packs]),
     )
     exported = _start_export(pack, start, delivered)
+    deferred = depset(transitive = [each.deferred_validations for each in packs])
+    groups = pack[OutputGroupInfo]
+    validation = depset(
+        [check_validations(ctx, "", deferred, _validation_mode(ctx))] if deferred else [],
+        transitive = [groups._validation] if hasattr(groups, "_validation") else [],
+    )
     return [
+        # The PCK without the pack's own check of deferred findings, which this decides.
         DefaultInfo(files = exported["pack_files"]),
         # The start pack, with the native code of every pack as its project.
         GodotPackInfo(
@@ -201,9 +219,10 @@ def _pack_impl(ctx):
             operating_system = start.operating_system,
             cpus = start.cpus,
             environment = start.environment,
+            deferred_validations = deferred,
             **exported
         ),
-        pack[OutputGroupInfo],
+        OutputGroupInfo(**({name: getattr(groups, name) for name in dir(groups)} | {"_validation": validation})),
         GodotMissingExtensionLibrariesInfo(report = report),
     ]
 
@@ -245,7 +264,6 @@ application_pack = rule(
         "android_min_sdk_version": attr.int(),
         "android_target_sdk_version": attr.int(),
         "missing_extension_libraries": attr.string(default = "error", values = ["error", "report"]),
-        "_missing_extension_libraries": attr.label(default = MISSING_EXTENSION_LIBRARIES),
         "_export_platform": attr.label(default = EXPORT_PLATFORM),
-    },
+    } | VALIDATION_CHECK_ATTRS,
 )

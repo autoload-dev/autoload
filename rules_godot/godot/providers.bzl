@@ -34,6 +34,7 @@ GodotPackInfo = provider(
         "version": "string: canonical version of the editor that exported the pack; diagnostic only, never compared with the runtime",
         "editor_component": "provenance of the editor component that exported the pack: label (component), kind, version, origin, digest and customizations",
         "variant": "string: release or debug, the template variant of the export and of the runtime it needs; debug in the editor variant",
+        "deferred_validations": "depset[File] of the content validation findings of the pack's units that use an extension without a library on its platform, which an application shipping the pack checks by its missing_extension_libraries",
         "icons": "list[File] of the application icons Godot renders for the pack's operating system, which only applications using them build: for Android a resource directory with the launcher icons, for iOS an asset catalog with the AppIcon set, for macOS a directory with icon.icns; empty for other operating systems",
         "splash": "list[File] of the splash images Godot renders for the pack's operating system: for Android a resource directory with the splash screen's drawables, for iOS an asset catalog with the launch screen's SplashImage, Godot's boot splash unless the project sets one; empty for other operating systems",
     },

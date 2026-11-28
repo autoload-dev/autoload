@@ -41,7 +41,7 @@ _addon_platform_libraries = rule(
 
 # ==== extension_addon =========================================================
 
-def _part(owner, files, imports = depset(), resource_path_manifests = depset(), relationships = [], deps = [], class_fragments = depset(), interfaces = depset(), interfaced = depset(), validations = depset(), ignored = None):
+def _part(owner, files, imports = depset(), resource_path_manifests = depset(), relationships = [], deps = [], class_fragments = depset(), interfaces = depset(), interfaced = depset(), validations = depset(), deferred_validations = depset(), ignored = None):
     """The GodotResourcesInfo of one part: its files as one import unit, and those of them Godot ignores."""
     if ignored == None:
         ignored = {path: files[path] for path in godot_ignored(files)}
@@ -61,6 +61,7 @@ def _part(owner, files, imports = depset(), resource_path_manifests = depset(), 
         interfaces = interfaces,
         interfaced_resource_paths = interfaced,
         validations = validations,
+        deferred_validations = deferred_validations,
     )
 
 def extension_addon(label, extension):
@@ -236,7 +237,7 @@ def _own_results(ctx, context, part, staging):
         none of them without a context or files.
     """
     if not part.files or not is_context(context):
-        return struct(result = None, fragments = [], interface = None, interfaced = [], validations = [])
+        return struct(result = None, fragments = [], interface = None, interfaced = [], validations = struct(checks = [], deferred = []))
     unit = struct(suffix = part.suffix, owner = str(ctx.label), files = part.files, ignored = staging.ignored)
     result = import_unit(ctx, context, unit, struct(
         resource_path_manifests = staging.resource_path_manifests,
@@ -315,7 +316,8 @@ def _import_part(ctx, context, part):
             transitive = _passed_on(part, "interfaces"),
         ),
         interfaced = depset(own.interfaced, transitive = _passed_on(part, "interfaced_resource_paths")),
-        validations = depset(own.validations),
+        validations = depset(own.validations.checks),
+        deferred_validations = depset(own.validations.deferred),
         ignored = ignored,
     )
 
@@ -587,6 +589,7 @@ def _editor_part_impl(ctx):
         interfaces = part.interfaces,
         interfaced_resource_paths = part.interfaced_resource_paths,
         validations = part.validations,
+        deferred_validations = part.deferred_validations,
     )]
 
 # The editor part of an add-on as resources of test-only operations, such as suites that
