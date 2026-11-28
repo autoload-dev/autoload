@@ -63,6 +63,7 @@ _PROFILE = {
     "cached_page_icons": [".icon.png", ".apple-touch-icon.png"],
     "cached_after_icons": [".audio.worklet.js", ".audio.position.worklet.js"],
     "on_demand_files": [".wasm", ".pck"],
+    "extension_files": [".side.wasm"],
 }
 
 _WEB = package_web.Exporter.load(_PROFILE)
@@ -161,6 +162,23 @@ class ProgressiveWebAppTest(unittest.TestCase):
         self.assertIn("if (reloads >= 2)", page)
         # A page without Godot's code stays as it is.
         self.assertEqual("<html></html>", package_web.isolation_reload("<html></html>"))
+
+    def test_an_application_with_extensions_caches_their_side_modules_on_demand(
+        self,
+    ) -> None:
+        installed, on_demand = package_web._cached_files(
+            Facts(_PWA_FACTS), _WEB, ["libsqlite.wasm"]
+        )
+        self.assertNotIn("libsqlite.wasm", installed)
+        self.assertEqual(
+            ["index.wasm", "index.pck", "index.side.wasm", "libsqlite.wasm"], on_demand
+        )
+        _, without = package_web._cached_files(Facts(_PWA_FACTS), _WEB)
+        self.assertEqual(["index.wasm", "index.pck"], without)
+
+    def test_the_page_lists_the_extensions_side_modules(self) -> None:
+        config = package_web.page_config(Facts(_FACTS), {}, _WEB, ["libsqlite.wasm"])
+        self.assertEqual(["libsqlite.wasm"], config["gdextensionLibs"])
 
     def test_cache_version_follows_the_cached_files(self) -> None:
         site = Path(tempfile.mkdtemp())
