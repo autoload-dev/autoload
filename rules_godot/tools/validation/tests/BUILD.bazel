@@ -15,3 +15,10 @@ py_test(
     srcs = ["validate_test.py"],
     deps = ["//tools/validation:validate_lib"],
 )
+
+py_test(
+    name = "check_test",
+    size = "small",
+    srcs = ["check_test.py"],
+    deps = ["//tools/validation:check_lib"],
+)
