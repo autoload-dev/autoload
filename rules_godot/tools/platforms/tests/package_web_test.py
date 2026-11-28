@@ -30,6 +30,7 @@ _FACTS = {
         "threads/godot_pool_size": 4,
         "threads/emscripten_pool_size": 8,
         "variant/thread_support": False,
+        "variant/extensions_support": False,
     },
     "settings": {
         "application/config/name": "Game",
@@ -62,6 +63,7 @@ _PROFILE = {
     "cached_page_icons": [".icon.png", ".apple-touch-icon.png"],
     "cached_after_icons": [".audio.worklet.js", ".audio.position.worklet.js"],
     "on_demand_files": [".wasm", ".pck"],
+    "extension_files": [".side.wasm"],
 }
 
 _WEB = package_web.Exporter.load(_PROFILE)
@@ -89,7 +91,10 @@ class AnalysisDefaultsTest(unittest.TestCase):
 class PageTest(unittest.TestCase):
     def test_placeholders_follow_the_export_as_godot_fills_them(self) -> None:
         page = package_web.page(
-            _SHELL, Facts(_FACTS), {"index.pck": 3, "index.wasm": 5}, _WEB
+            _SHELL,
+            Facts(_FACTS),
+            package_web.Delivery(Path("."), file_sizes={"index.pck": 3, "index.wasm": 5}),
+            _WEB,
         )
         self.assertIn("<title>Game</title>", page)
         self.assertIn(
@@ -109,7 +114,12 @@ class PageTest(unittest.TestCase):
         )
 
     def test_every_line_ends_with_a_newline_as_godots_replacement_writes_it(self) -> None:
-        self.assertEqual("a\nb\n\n", package_web.page("a\nb\n", Facts(_FACTS), {}, _WEB))
+        self.assertEqual(
+            "a\nb\n\n",
+            package_web.page(
+                "a\nb\n", Facts(_FACTS), package_web.Delivery(Path(".")), _WEB
+            ),
+        )
 
 
 _PWA_FACTS = _FACTS | {
@@ -161,6 +171,25 @@ class ProgressiveWebAppTest(unittest.TestCase):
         # A page without Godot's code stays as it is.
         self.assertEqual("<html></html>", package_web.isolation_reload("<html></html>"))
 
+    def test_an_application_with_extensions_caches_their_side_modules_on_demand(
+        self,
+    ) -> None:
+        installed, on_demand = package_web._cached_files(
+            Facts(_PWA_FACTS), _WEB, ["libsqlite.wasm"]
+        )
+        self.assertNotIn("libsqlite.wasm", installed)
+        self.assertEqual(
+            ["index.wasm", "index.pck", "index.side.wasm", "libsqlite.wasm"], on_demand
+        )
+        _, without = package_web._cached_files(Facts(_PWA_FACTS), _WEB)
+        self.assertEqual(["index.wasm", "index.pck"], without)
+
+    def test_the_page_lists_the_extensions_side_modules(self) -> None:
+        config = package_web.page_config(
+            Facts(_FACTS), package_web.Delivery(Path("."), ("libsqlite.wasm",)), _WEB
+        )
+        self.assertEqual(["libsqlite.wasm"], config["gdextensionLibs"])
+
     def test_cache_version_follows_the_cached_files(self) -> None:
         site = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, site, True)
@@ -168,13 +197,21 @@ class ProgressiveWebAppTest(unittest.TestCase):
         for name in installed + on_demand:
             (site / name).write_text(name)
         template = "const CACHE_VERSION = '___GODOT_VERSION___';"
-        first = package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+        first = package_web.service_worker(
+            template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+        )
         self.assertEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+            first,
+            package_web.service_worker(
+                template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+            ),
         )
         (site / "index.pck").write_text("another pack")
         self.assertNotEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+            first,
+            package_web.service_worker(
+                template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+            ),
         )
 
 
@@ -209,6 +246,8 @@ class ExportTest(unittest.TestCase):
                 analysis_defaults="{}",
                 images=images,
                 shell=None,
+                offline_page=None,
+                extension=[],
                 output=root / "site",
                 archive=root / "site.zip",
             )

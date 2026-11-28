@@ -1,5 +1,6 @@
 """PCK exports of a project's view, with the native code of each platform slice."""
 
+load("@bazel_skylib//lib:structs.bzl", "structs")
 load("//godot:providers.bzl", "GodotPackInfo")
 load("//godot/engine/private:selection.bzl", "ENGINE_ATTRS", "ENGINE_DOC", "engine_transition")
 load("//godot/private:actions.bzl", "run_editor_action", "write_manifest")
@@ -12,7 +13,7 @@ load("//godot/private:pack_conversion.bzl", "PACK_CONVERSION_ATTRS", "pack_conve
 load("//godot/private:pack_project.bzl", "GodotPackNativeInfo", "godot_pack_native", "pack_project")
 load("//godot/private:paths.bzl", "declared_path", "exec_paths", "with_extensions_for")
 load("//godot/private:project.bzl", "configuration_file", "configuration_kinds", "left_out_entries", "named_addons_label")
-load("//godot/private:providers.bzl", "GodotProjectInfo")
+load("//godot/private:providers.bzl", "GodotExtensionsExportInfo", "GodotProjectInfo")
 load("//godot/private:release.bzl", "RELEASE_ATTRS", "app_version")
 load("//godot/private:shell_assets.bzl", "pack_shell_assets")
 load("//godot/private:variant.bzl", "VARIANT_ATTRS", "variant")
@@ -226,7 +227,7 @@ def _synthesized_cpus(context, profile):
         return []
     return [cpu for cpu in context.cpus if cpu not in profile["ios"]["cpus"]]
 
-def _export_platform(ctx):
+def _export_platform(ctx, project):
     """
     The pack's platform slice, editor version, engine profile and resolved export options.
 
@@ -234,7 +235,12 @@ def _export_platform(ctx):
         A struct of the configured context, version, profile, resolved export options,
         the CPUs the export synthesizes and the features the platform slice derives.
     """
-    context = configured_context(ctx)
+
+    # The export's GDExtension support follows the extensions the platform slice loads, or
+    # those of the other packs an application ships.
+    context = struct(**(structs.to_dict(configured_context(ctx)) | {
+        "extensions": bool(project.runtime_extensions) or ctx.attr.extensions_support,
+    }))
     version = ctx.toolchains[EDITOR_TOOLCHAIN].godot.version
     profile = engine_profile(version)
     resolved = resolve_export_options(ctx.attr.export_options, context, profile, version)
@@ -522,7 +528,7 @@ def _pack_plan(ctx, project):
     """Decide everything the pack's actions read, with the pack's checks in their order."""
     view = project.view
     checks = _start_checks(ctx, view)
-    platform = _export_platform(ctx)
+    platform = _export_platform(ctx, project)
     editor_resource_paths = _editor_files(project)
     pack_members, shell_members = _staged_members(project, view)
     layout = _runtime_layout(project)
@@ -601,7 +607,8 @@ def _pack_impl(ctx):
             report = depset([outputs.report]),
             # What Godot reports about the export, for comparing exporter inventories.
             export_facts = depset([shell.facts]),
-            _validation = depset(checks),
+            # The pack's own export runs the same checks.
+            _validation = depset([] if ctx.attr.extensions_support else checks),
         ),
     ]
 
@@ -622,6 +629,9 @@ _pack_export = rule(
         ),
         "output_name": attr.string(mandatory = True),
         "pack_label": attr.string(mandatory = True),
+        "extensions_support": attr.bool(
+            doc = "Export with GDExtension support on the web, whether or not the pack loads extensions.",
+        ),
         "_common_content": attr.label(
             default = Label("//tools/pack:common_content"),
             executable = True,
@@ -712,17 +722,24 @@ _pack_export = rule(
     toolchains = [EDITOR_TOOLCHAIN],
 )
 
+def _extensions_export(ctx, runtime_extensions):
+    """The export with GDExtension support of a web pack that loads no extensions."""
+    if not ctx.attr.extensions_export or runtime_extensions:
+        return []
+    return [GodotExtensionsExportInfo(fields = ctx.attr.extensions_export[0][_ExportInfo].fields)]
+
 def _configured_pack_impl(ctx):
     exported = ctx.attr.export[0]
     export = exported[_ExportInfo]
     native = ctx.attr.deps[0][GodotPackNativeInfo]
     context = configured_context(ctx)
+    runtime_extensions = filter_runtime_extensions(native.export_extensions)
     return [
         DefaultInfo(files = exported[DefaultInfo].files),
         GodotPackInfo(
             project = struct(
                 member_resource_paths = native.member_resource_paths | export.context_files,
-                runtime_extensions = filter_runtime_extensions(native.export_extensions),
+                runtime_extensions = runtime_extensions,
                 export_extensions = native.export_extensions,
                 platform_libraries = native.platform_libraries,
                 infoplists = native.infoplists,
@@ -733,13 +750,17 @@ def _configured_pack_impl(ctx):
             **export.fields
         ),
         exported[OutputGroupInfo],
-    ] + ([ctx.attr.view[GodotViewInfo]] if ctx.attr.view else [])
+    ] + ([ctx.attr.view[GodotViewInfo]] if ctx.attr.view else []) + _extensions_export(ctx, runtime_extensions)
 
 _configured_pack = rule(
     implementation = _configured_pack_impl,
     attrs = {
         "deps": attr.label_list(mandatory = True, cfg = project_transition, providers = [GodotPackNativeInfo]),
         "export": attr.label(mandatory = True, cfg = content_transition),
+        "extensions_export": attr.label(
+            doc = "On the web, the export with GDExtension support, for an application whose other packs bring extensions.",
+            cfg = content_transition,
+        ),
         "view": attr.label(
             doc = "The pack's view in the editor variant, where a godot_app runs it from sources instead of exporting it.",
             providers = [GodotViewInfo],
@@ -782,11 +803,28 @@ def _pack_macro_impl(name, visibility, project, deps, engine, **kwargs):
         **export_kwargs
     )
 
+    # Analysis only: an application builds it in place of the export when its other packs
+    # bring web extensions and this pack has none.
+    _pack_export(
+        name = name + ".extensions_export",
+        view = view,
+        native = ":" + name + ".native",
+        output_name = name + ".extensions/" + name,
+        pack_label = pack_label,
+        extensions_support = True,
+        tags = tags + ["manual"],
+        **export_kwargs
+    )
+
     # Bazel reports no deprecation within a package; consumers depend on the public target.
     _configured_pack(
         name = name,
         deps = [":" + name + ".native"],
         export = ":" + name + ".export",
+        extensions_export = select({
+            Label("@platforms//os:emscripten"): ":" + name + ".extensions_export",
+            "//conditions:default": None,
+        }),
         # A godot_app of the editor variant runs the view from sources; elsewhere the
         # pack's configuration would add a second configured view beside the export's.
         view = select({
@@ -841,6 +879,7 @@ godot_pack = macro(
         "view": None,
         "native": None,
         "output_name": None,
+        "extensions_support": None,
         "pack_label": None,
         "expect_failure": None,
         "transitive_configs": None,

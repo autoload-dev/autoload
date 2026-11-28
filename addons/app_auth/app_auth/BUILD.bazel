@@ -6,16 +6,16 @@ godot_cc_extension(
     name = "app_auth",
     srcs = ["//app_auth/native:registration"],
     entry_symbol = "app_auth_addon_init",
+    # Elsewhere, such as on the web, the extension has no library, which applications report.
+    operating_systems = [
+        "android",
+        "ios",
+        "linux",
+        "macos",
+    ],
     platform_deps = select({
         "@platforms//os:android": ["//app_auth/native/backends/android:plugin"],
         "//conditions:default": [],
-    }),
-    target_compatible_with = select({
-        "@platforms//os:osx": [],
-        "@platforms//os:ios": [],
-        "@platforms//os:linux": [],
-        "@platforms//os:android": [],
-        "//conditions:default": ["@platforms//:incompatible"],
     }),
     visibility = ["//visibility:public"],
     # The editor registers the API with the unsupported backend: logins belong to running

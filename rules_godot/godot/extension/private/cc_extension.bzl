@@ -27,9 +27,13 @@ def _cc_extension_impl(
         ios_linkage,
         ios_bundle_id,
         linkstatic,
+        operating_systems,
         **kwargs):
     # Unset attributes stay unset on the declared targets.
     kwargs = {key: value for key, value in kwargs.items() if value != None}
+    unknown = [system for system in operating_systems if system not in LINKED_OPERATING_SYSTEMS]
+    if unknown:
+        fail("%s: godot_cc_extension links no library for %s; operating_systems takes %s" % (name, ", ".join(unknown), ", ".join(LINKED_OPERATING_SYSTEMS)))
     tags = tags or []
     generated = private_target_attrs(kwargs, tags)
     code = name + ".native"
@@ -64,11 +68,11 @@ def _cc_extension_impl(
         visibility = visibility,
         target_compatible_with = kwargs.get("target_compatible_with"),
         **extension_parts(name, dict(
-            # No library where godot_extension_library links none, so applications there
-            # report the extension as missing.
+            # No library on another operating system, so applications there report the
+            # extension as missing.
             library = select({
                 Label("@platforms//os:" + operating_system): ":" + library
-                for operating_system in LINKED_OPERATING_SYSTEMS
+                for operating_system in operating_systems
             } | {"//conditions:default": None}),
             data = data,
             resource_path = resource_path,
@@ -138,6 +142,17 @@ godot_cc_extension = macro(
             default = True,
         ),
         "srcs": attr.label_list(doc = "C/C++ source labels.", allow_files = True, mandatory = True),
+        "operating_systems": attr.string_list(
+            doc = """
+            The operating systems the extension links a library for, by their @platforms//os
+            names: every one godot_extension_library links for by default (android,
+            emscripten, ios, linux, macos). Elsewhere the extension has no library, so an
+            application there reports it as missing, as the missing_extension_libraries
+            mode of godot_app decides, instead of being incompatible.
+            """,
+            default = LINKED_OPERATING_SYSTEMS,
+            configurable = False,
+        ),
         "entry_symbol": attr.string(
             doc = "Exported Godot entry function.",
             mandatory = True,

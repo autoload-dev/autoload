@@ -97,7 +97,7 @@ the source-engine cases; the checks are `aspect` tasks of their own. Locally, `a
 runs a host's job, `aspect work <name>...` single pieces, and `aspect work` lists them. Where
 a piece is one Bazel command, the documentation shows that command instead. The
 [tiers](../../shared.bazelrc) `fast` (no test tagged `godot_process`, `source_engine`,
-`android` or `ios`) and `all` (every test but those tagged `source_engine`) select the
+`android`, `ios` or `emscripten`) and `all` (every test but those tagged `source_engine`) select the
 tests of `aspect tests --tier=<tier>`. The pre-push hook runs the checks and the `fast` tier,
 as the [verification policy](verification.md#when-to-verify) describes.
 

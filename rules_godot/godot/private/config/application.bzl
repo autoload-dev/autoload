@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//godot:providers.bzl", "GodotPackInfo")
+load("//godot/private:providers.bzl", "GodotExtensionsExportInfo")
 load("//godot/private:resources.bzl", "unique_extensions", "unique_platform_libraries")
 load("//godot/private:versions.bzl", "IOS_MINIMUM_OS", "MACOS_MINIMUM_OS", "dotted_version")
 load(":settings.bzl", "APPLICATION_CONTEXT", "EXPORT_PLATFORM", "MERGE_ANDROID_MANIFEST_PERMISSIONS", "OPERATING_SYSTEM")
@@ -150,6 +151,31 @@ def _missing_extension_libraries(ctx, pack, extensions):
     ctx.actions.write(report, listing + "\n")
     return report
 
+# The GodotPackInfo fields of a pack's export.
+_EXPORT_FIELDS = [
+    "pack_file",
+    "pack_files",
+    "available",
+    "export_options",
+    "facts",
+    "version",
+    "editor_component",
+    "variant",
+    "icons",
+    "splash",
+]
+
+def _start_export(pack, start, delivered):
+    """
+    The start pack's export fields that the application ships.
+
+    On the web, they are those of the export with GDExtension support when the application
+    delivers extensions that the start pack alone lacks.
+    """
+    if delivered.runtime_extensions and GodotExtensionsExportInfo in pack:
+        return pack[GodotExtensionsExportInfo].fields
+    return {field: getattr(start, field) for field in _EXPORT_FIELDS}
+
 def _pack_impl(ctx):
     pack = ctx.attr.deps[0]
     start = pack[GodotPackInfo]
@@ -166,24 +192,16 @@ def _pack_impl(ctx):
         platform_libraries = unique_platform_libraries([library for each in packs for library in each.project.platform_libraries]),
         infoplists = depset(transitive = [each.project.infoplists for each in packs]),
     )
+    exported = _start_export(pack, start, delivered)
     return [
-        pack[DefaultInfo],
+        DefaultInfo(files = exported["pack_files"]),
         # The start pack, with the native code of every pack as its project.
         GodotPackInfo(
-            pack_file = start.pack_file,
-            pack_files = start.pack_files,
             project = delivered,
             operating_system = start.operating_system,
             cpus = start.cpus,
             environment = start.environment,
-            available = start.available,
-            export_options = start.export_options,
-            facts = start.facts,
-            version = start.version,
-            editor_component = start.editor_component,
-            variant = start.variant,
-            icons = start.icons,
-            splash = start.splash,
+            **exported
         ),
         pack[OutputGroupInfo],
         GodotMissingExtensionLibrariesInfo(report = report),

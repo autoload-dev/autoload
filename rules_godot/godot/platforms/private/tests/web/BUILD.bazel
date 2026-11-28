@@ -137,3 +137,76 @@ py_test(
     tags = ["godot_process"],
     deps = ["//tools/pack:pck_lib"],
 )
+
+configured_outputs(
+    name = "web_extensions_override_app",
+    platform = "//godot/platforms:web_wasm32",
+    tags = ["manual"],
+    target = _PARITY + "web_extensions_override_app",
+)
+
+# Build-output test: a start pack without extensions exports with extension support when
+# the application's loadable pack brings one, so an override on web_extensions in its
+# project reaches the export.
+py_test(
+    name = "start_pack_exports_with_the_applications_extensions_test",
+    size = "small",
+    srcs = ["start_pack_exports_with_the_applications_extensions_test.py"],
+    args = ["$(rootpaths :web_extensions_override_app)"],
+    data = [":web_extensions_override_app"],
+    tags = [
+        "emscripten",
+        "godot_process",
+    ],
+)
+
+# Run test: a web application with a C ABI extension starts in this host's headless
+# Chromium browser and loads the extension's side module, per engine and threads ABI.
+_EXTENSION = "//godot/platforms/private/tests/web/fixtures/extension:app"
+
+_EXTENSION_CASES = {
+    "nothreads_stable": ("//godot/platforms:web_wasm32", "stable", ""),
+    "threads_stable": ("//godot/platforms:web_wasm32_threads", "stable", ""),
+    "nothreads_beta": ("//godot/platforms:web_wasm32", "beta", ""),
+    "threads_beta": ("//godot/platforms:web_wasm32_threads", "beta", ""),
+    # Side modules compiled and linked optimized.
+    "nothreads_stable_opt": ("//godot/platforms:web_wasm32", "stable", "opt"),
+    "threads_beta_opt": ("//godot/platforms:web_wasm32_threads", "beta", "opt"),
+}
+
+[
+    configured_outputs(
+        name = "extension_app_" + case,
+        compilation_mode = compilation_mode,
+        engine = engine,
+        platform = platform,
+        runfiles = True,
+        tags = ["manual"],
+        target = _EXTENSION,
+    )
+    for case, (platform, engine, compilation_mode) in _EXTENSION_CASES.items()
+]
+
+[
+    py_test(
+        name = "web_extension_loads_in_the_browser_%s_test" % case,
+        size = "medium",
+        srcs = ["extension_run_test.py"],
+        data = [":extension_app_" + case],
+        main = "extension_run_test.py",
+        tags = [
+            "godot_process",
+            "web",
+        ],
+    )
+    for case in _EXTENSION_CASES
+]
+
+# A consumer's own Emscripten platform, which the hub's web toolchains do not serve.
+platform(
+    name = "plain_emscripten",
+    constraint_values = [
+        "@platforms//cpu:wasm32",
+        "@platforms//os:emscripten",
+    ],
+)

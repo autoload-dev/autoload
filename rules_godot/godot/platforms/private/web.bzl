@@ -7,11 +7,12 @@ PCK, the page with its configuration, the boot splash and the icons the shell pr
 rendered. The directory deploys as it is; its ZIP holds the same files.
 """
 
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//godot:providers.bzl", "GodotPackInfo", "GodotWebAppInfo")
 load("//godot/private:export_options.bzl", "string_option")
 load("//godot/private:providers.bzl", "GodotComponentInfo", "GodotRuntimeInfo")
 load("//godot/private/config:application.bzl", "missing_extension_libraries_report")
-load("//godot/private/config:settings.bzl", "THREADS_CONSTRAINT")
+load("//godot/private/config:settings.bzl", "EXPORT_PLATFORM", "THREADS_CONSTRAINT")
 load("//godot/private/engine:profiles.bzl", "engine_profile")
 load(":launch.bzl", "LAUNCH_ATTRS", "launcher")
 load(":shell.bzl", "ENGINE_CHECK_ATTRS", "check_engine", "pack_facts")
@@ -75,6 +76,70 @@ def _isolation(pack, threads):
     ensures = _authored_true(pack, "progressive_web_app/ensure_cross_origin_isolation_headers")
     return "service_worker" if pwa and ensures else "headers"
 
+def emscripten_version(toolchain_id):
+    """
+    The Emscripten version a toolchain identifier names, as emscripten-<major>.<minor>.<patch>.
+
+    The ruleset's web toolchains name their version so; any other identifier, such as
+    emsdk's emscripten-wasm, names none.
+
+    Args:
+        toolchain_id: The identifier of the C/C++ toolchain that linked a library.
+
+    Returns:
+        The version, such as 4.0.20, or None.
+    """
+    version = toolchain_id.removeprefix("emscripten-")
+    if version == toolchain_id:
+        return None
+    parts = version.split(".")
+    if len(parts) != 3:
+        return None
+    return version if all([part.isdigit() for part in parts]) else None
+
+def _check_emscripten(ctx, extension, runtime):
+    """Fail unless a library a toolchain of a known Emscripten version linked matches the runtime's."""
+    version = emscripten_version(getattr(extension.library, "toolchain_id", ""))
+    if not version:
+        return
+    runtime_version = getattr(runtime, "emscripten_version", None)
+    if not runtime_version:
+        fail("%s: the runtime of Godot %s names no Emscripten version, so the extension %s cannot be checked against it." % (
+            ctx.label,
+            runtime.version,
+            extension.label,
+        ))
+    if version != runtime_version:
+        fail("%s: the extension %s is built with Emscripten %s, but the runtime of Godot %s for %s with %s." % (
+            ctx.label,
+            extension.label,
+            version,
+            runtime.version,
+            ctx.attr._export_platform[BuildSettingInfo].value.rpartition(":")[2] or "the web",
+            runtime_version,
+        ))
+
+def _extension_libraries(ctx, pack, runtime):
+    """
+    The side modules of the extensions the application delivers, which load from beside the page.
+
+    Each library comes with the side modules it loads. A library the ruleset's toolchains
+    linked must come from the Emscripten version of the runtime; another, such as a
+    prebuilt one, is trusted to. Their names must differ: Godot's export places every one
+    at the page's directory under its own name.
+    """
+    libraries = {}
+    for extension in pack.project.runtime_extensions:
+        _check_emscripten(ctx, extension, runtime)
+
+        # The library and the side modules it loads, as Godot's export lists both.
+        for file in [extension.library.file] + extension.library.runtime_dependencies.values():
+            name = file.basename
+            if name in libraries and libraries[name] != file:
+                fail("%s: the extensions' web libraries %s and %s are both named %s" % (ctx.label, libraries[name].path, file.path, name))
+            libraries[name] = file
+    return libraries.values()
+
 def _package(ctx, pack, template, name):
     """Write the web export's directory, named name, and its ZIP; return both."""
     site = ctx.actions.declare_directory(ctx.label.name + "/" + name)
@@ -90,6 +155,7 @@ def _package(ctx, pack, template, name):
     }
     args = ctx.actions.args()
     args.add("--runtime", template.dirname)
+    args.add_all(template.extensions, before_each = "--extension")
     args.add("--pack", pack.pack_file)
     args.add("--facts", pack.facts)
     profile = engine_profile(pack.version)
@@ -109,21 +175,21 @@ def _package(ctx, pack, template, name):
     ctx.actions.run(
         executable = ctx.executable._packager,
         arguments = [args],
-        inputs = [pack.pack_file, pack.facts, exporter] + pack.icons + files.values() + template.files,
+        inputs = [pack.pack_file, pack.facts, exporter] + pack.icons + files.values() + template.files + list(template.extensions),
         outputs = [site, archive],
         mnemonic = "GodotWebPackage",
         progress_message = "Packaging web application %{label}",
     )
     return site, archive
 
-def _template(ctx, runtime):
+def _template(ctx, runtime, extensions):
     """
-    The runtime's template that the export platform needs.
+    The runtime's template that the export platform and the extensions need.
 
     Its godot.wasm, its directory and its files, the only ones of the runtime that the
     application reads.
     """
-    kind = "threads" if _threads(ctx) else "nothreads"
+    kind = ("extensions_" if extensions else "") + ("threads" if _threads(ctx) else "nothreads")
     templates = getattr(runtime, "web_templates", None) or {"nothreads": runtime.executable}
     if kind not in templates:
         fail("%s: the web runtime %s has no template with %s" % (ctx.label, runtime.origin, kind))
@@ -131,6 +197,7 @@ def _template(ctx, runtime):
     return struct(
         wasm = wasm,
         dirname = wasm.dirname,
+        extensions = extensions,
         files = [file for file in runtime.files.to_list() if file.dirname == wasm.dirname],
     )
 
@@ -142,7 +209,8 @@ def _web_application_impl(ctx):
     runtime = ctx.attr.runtime[GodotRuntimeInfo]
     _check_inputs(ctx, pack, runtime)
     name = ctx.attr.app_name or ctx.label.name
-    template = _template(ctx, runtime)
+    extensions = _extension_libraries(ctx, pack, runtime)
+    template = _template(ctx, runtime, extensions)
     site, archive = _package(ctx, pack, template, name)
 
     # The engine version of the template the application ships.
@@ -196,6 +264,7 @@ godot_web_application = rule(
         "pack": attr.label(doc = "The application pack.", mandatory = True, providers = [GodotPackInfo]),
         "runtime": attr.label(doc = "The resolved web runtime.", mandatory = True, providers = [GodotRuntimeInfo]),
         "app_name": attr.string(doc = "The name of the directory and its ZIP; the target's name by default."),
+        "_export_platform": attr.label(default = EXPORT_PLATFORM),
         "_threads": attr.label(default = THREADS_CONSTRAINT),
         "_web_hook": attr.label(
             default = Label("//tools/platforms/launch:launch_web_hook.js"),

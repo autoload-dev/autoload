@@ -353,6 +353,21 @@ def _ios_static_linkage_links_the_archive(env, target):
     env.expect.that_str(library.link_kind).equals("static")
     env.expect.that_str(library.file.extension).equals("a")
 
+def _test_other_operating_systems_have_no_library(name):
+    _extension(name + "_extension", operating_systems = ["linux", "macos"])
+    analysis_test(
+        name = name,
+        target = name + "_extension",
+        impl = _other_operating_systems_have_no_library,
+        attr_values = _SMALL,
+        config_settings = {"//command_line_option:platforms": str(Label("//godot/platforms:web_wasm32"))},
+    )
+
+# Outside operating_systems the extension has no library, which an application reports,
+# and stays compatible.
+def _other_operating_systems_have_no_library(env, target):
+    env.expect.that_bool(target[GodotExtensionInfo].library == None).equals(True)
+
 def cc_extension_test_suite(name):
     test_suite(
         name = name,
@@ -370,5 +385,6 @@ def cc_extension_test_suite(name):
             _test_ios_framework_binary_combines_every_cpu,
             _test_ios_framework_is_one_configuration_for_every_cpu,
             _test_ios_static_linkage_links_the_archive,
+            _test_other_operating_systems_have_no_library,
         ],
     )

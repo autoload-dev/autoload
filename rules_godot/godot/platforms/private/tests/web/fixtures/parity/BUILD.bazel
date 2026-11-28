@@ -100,3 +100,22 @@ resolved_runtime(
     name = "runtime",
     tags = ["manual"],
 )
+
+# A start pack without extensions whose project overrides the splash color for
+# web_extensions, in an application whose loadable pack brings an extension: the start pack
+# exports with extension support, so Godot's export sees the override.
+godot_pack(
+    name = "web_extensions_override_pack",
+    export_options = WEB_EXPORT_OPTIONS,
+    project = ":parity",
+    settings = {"application/boot_splash/bg_color.web_extensions": "Color(1, 0, 0, 1)"},
+    tags = ["manual"],
+    deps = [":main"],
+)
+
+godot_app(
+    name = "web_extensions_override_app",
+    loadable_packs = ["//godot/platforms/private/tests/web/fixtures/extension:pack"],
+    pack = ":web_extensions_override_pack",
+    tags = ["manual"],
+)
