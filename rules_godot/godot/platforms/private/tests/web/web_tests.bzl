@@ -190,6 +190,69 @@ def _test_emscripten_mismatch_and_name_collision_fail(name):
         ({}, [_PARITY + "main", first, second], "are both named libsame.wasm"),
     ])
 
+def _test_side_modules_the_library_loads_reach_the_page(name):
+    fixture_file(name = name + "_library_file", out = name + "/libmain.wasm")
+    fixture_file(name = name + "_dependency_file", out = name + "/libhelper.wasm")
+    godot_extension(
+        name = name + "_extension",
+        data = select({
+            "//godot/platforms:is_web": [":" + name + "_dependency_file"],
+            "//conditions:default": [],
+        }),
+        entry_symbol = "main_init",
+        library = select({
+            "//godot/platforms:is_web": ":" + name + "_library_file",
+            "//conditions:default": None,
+        }),
+        resource_path = "deps/native.gdextension",
+        tags = ["manual"],
+    )
+    godot_resources(name = name + "_resources", deps = [":" + name + "_extension"], tags = ["manual"])
+    analysis_test(
+        name = name,
+        target = _app(name, {}, deps = [_PARITY + "main", ":" + name + "_resources"]),
+        impl = _side_modules_the_library_loads_reach_the_page,
+        config_settings = _WEB,
+        attr_values = _SMALL,
+    )
+
+# Godot's export lists an extension's dependencies as side modules of the page too.
+def _side_modules_the_library_loads_reach_the_page(env, target):
+    package = env.expect.that_target(target).action_named("GodotWebPackage")
+    package.inputs().contains_predicate(matching.file_basename_equals("libmain.wasm"))
+    package.inputs().contains_predicate(matching.file_basename_equals("libhelper.wasm"))
+
+def _test_data_the_web_cannot_deliver_fails(name):
+    fixture_file(name = name + "_library_file", out = name + "/libmain.wasm")
+    fixture_file(name = name + "_notes", out = name + "/notes.txt")
+    godot_extension(
+        name = name + "_extension",
+        data = select({
+            "//godot/platforms:is_web": [":" + name + "_notes"],
+            "//conditions:default": [],
+        }),
+        entry_symbol = "main_init",
+        library = select({
+            "//godot/platforms:is_web": ":" + name + "_library_file",
+            "//conditions:default": None,
+        }),
+        resource_path = "lost/native.gdextension",
+        tags = ["manual"],
+    )
+    analysis_test(
+        name = name,
+        target = name + "_extension",
+        impl = _data_the_web_cannot_deliver_fails,
+        config_settings = _WEB,
+        attr_values = _SMALL,
+        expect_failure = True,
+    )
+
+def _data_the_web_cannot_deliver_fails(env, target):
+    env.expect.that_target(target).failures().contains_predicate(
+        matching.contains("web applications deliver only side modules beside an extension library"),
+    )
+
 def _test_emscripten_versions_are_named_strictly(env):
     env.expect.that_str(emscripten_version("emscripten-4.0.20")).equals("4.0.20")
     for identifier in ["emscripten-wasm", "emscripten-4.0", "emscripten-4.0.x", "clang-4.0.20", ""]:
@@ -211,5 +274,7 @@ def web_test_suite(name):
             _test_pwa_disabled_is_accepted,
             _test_loadable_pack_extensions_reach_the_page,
             _test_emscripten_mismatch_and_name_collision_fail,
+            _test_side_modules_the_library_loads_reach_the_page,
+            _test_data_the_web_cannot_deliver_fails,
         ],
     )

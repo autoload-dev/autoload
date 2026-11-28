@@ -300,6 +300,17 @@ def _is_data_library(ctx, context, file):
     loadable = _LOADABLE[context.operating_system]
     return _is_shared_library(file, loadable.suffixes, loadable.versioned)
 
+def _require_web_data(ctx, context):
+    """Fail for data a web application cannot deliver: anything but side modules."""
+    if context.operating_system != "web":
+        return
+    lost = sorted([file.short_path for file in ctx.files.data if not _is_data_library(ctx, context, file)])
+    if lost:
+        fail((
+            "%s: web applications deliver only side modules beside an extension library, so " +
+            "%s in data would be lost; put files the code reads into the pack's resources"
+        ) % (ctx.label, lost))
+
 def _place_data(ctx, context, placement, prefix):
     """
     Place the files of data as Godot's [dependencies] and return their resource paths.
@@ -321,6 +332,7 @@ def _place_data(ctx, context, placement, prefix):
             "as in an objc_library's data, or a framework the library loads as a " +
             "bundle_only import there"
         ) % (ctx.label, sorted([file.short_path for file in ctx.files.data])))
+    _require_web_data(ctx, context)
     paths = []
     beside_executable = []
     for target in ctx.attr.data:

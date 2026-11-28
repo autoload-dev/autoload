@@ -123,18 +123,21 @@ def _extension_libraries(ctx, pack, runtime):
     """
     The side modules of the extensions the application delivers, which load from beside the page.
 
-    A library the ruleset's toolchains linked must come from the Emscripten version of the
-    runtime; another, such as a prebuilt one, is trusted to. Their names must differ:
-    Godot's export places every one at the page's directory under its own name.
+    Each library comes with the side modules it loads. A library the ruleset's toolchains
+    linked must come from the Emscripten version of the runtime; another, such as a
+    prebuilt one, is trusted to. Their names must differ: Godot's export places every one
+    at the page's directory under its own name.
     """
     libraries = {}
     for extension in pack.project.runtime_extensions:
         _check_emscripten(ctx, extension, runtime)
-        library = extension.library
-        name = library.file.basename
-        if name in libraries:
-            fail("%s: the extensions' web libraries %s and %s are both named %s" % (ctx.label, libraries[name].path, library.file.path, name))
-        libraries[name] = library.file
+
+        # The library and the side modules it loads, as Godot's export lists both.
+        for file in [extension.library.file] + extension.library.runtime_dependencies.values():
+            name = file.basename
+            if name in libraries and libraries[name] != file:
+                fail("%s: the extensions' web libraries %s and %s are both named %s" % (ctx.label, libraries[name].path, file.path, name))
+            libraries[name] = file
     return libraries.values()
 
 def _package(ctx, pack, template, name):
