@@ -1,4 +1,4 @@
-"""A godot_cc_extension's descriptor and shared library implement Godot's entry ABI."""
+"""A C++ extension's descriptor and shared library implement Godot's entry ABI."""
 
 import ctypes
 import os
@@ -38,7 +38,7 @@ class CcExtensionAbiTest(unittest.TestCase):
         )
 
     def test_entry_symbol_initializes_at_the_scene_level(self) -> None:
-        library = ctypes.CDLL(str(runfile("hello.library.shared/libhello.so")))
+        library = ctypes.CDLL(str(runfile("hello_library.shared/libhello.so")))
         entry = library.rules_godot_library_init
         entry.argtypes = [
             ctypes.c_void_p,

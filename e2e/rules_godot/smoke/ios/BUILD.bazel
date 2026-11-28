@@ -1,6 +1,7 @@
 load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//tools/artifact_tests:ios_app_test.bzl", "ios_app_test")
 
 # The iOS smoke path: an iOS application that embeds a godot-cpp extension as a dynamic
@@ -17,13 +18,26 @@ godot_project(
 
 # counter, main, pack and app embed the extension as a framework.
 
-godot_cc_extension(
-    name = "counter",
+cc_library(
+    name = "counter_code",
     srcs = ["native/counter.cc"],
-    entry_symbol = "native_counter_init",
-    resource_path = "main/native_counter/counter.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "counter_library",
+    entry_symbol = "native_counter_init",
+    library_name = "counter",
+    tags = ["manual"],
+    deps = [":counter_code"],
+)
+
+godot_extension(
+    name = "counter",
+    library = ":counter_library",
+    resource_path = "main/native_counter/counter.gdextension",
+    tags = ["manual"],
 )
 
 godot_resources(
@@ -60,14 +74,27 @@ godot_app(
 
 # Their static_ counterparts link the extension's archive instead.
 
-godot_cc_extension(
-    name = "static_counter",
+cc_library(
+    name = "static_counter_code",
     srcs = ["native/counter.cc"],
-    entry_symbol = "native_counter_init",
-    ios_linkage = "static",
-    resource_path = "main/native_counter/counter.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "static_counter_library",
+    entry_symbol = "native_counter_init",
+    ios_linkage = "static",
+    library_name = "static_counter",
+    tags = ["manual"],
+    deps = [":static_counter_code"],
+)
+
+godot_extension(
+    name = "static_counter",
+    library = ":static_counter_library",
+    resource_path = "main/native_counter/counter.gdextension",
+    tags = ["manual"],
 )
 
 godot_resources(

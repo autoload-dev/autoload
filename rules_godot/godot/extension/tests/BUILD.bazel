@@ -2,11 +2,11 @@ load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_test")
 load("//godot:defs.bzl", "godot_pack", "godot_run", "godot_test")
-load("//godot/extension:defs.bzl", "godot_cc_extension", "godot_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/extension/tests:library_fixtures.bzl", "extension_library_fixture")
 load("//godot/platforms:defs.bzl", "godot_export_platform")
-load(":cc_extension_tests.bzl", "cc_extension_test_suite")
 load(":configured_library_tests.bzl", "configured_library_test_suite")
+load(":cpp_extension_tests.bzl", "cpp_extension_test_suite")
 load(":descriptor_tests.bzl", "descriptor_test_suite")
 load(":extension_library_tests.bzl", "extension_library_test_suite")
 load(":extension_platform_libraries_tests.bzl", "extension_platform_libraries_test_suite")
@@ -17,10 +17,23 @@ load(":source_features_tests.bzl", "source_features_test_suite")
 
 package(default_testonly = True)
 
-godot_cc_extension(
-    name = "automatic_fixture",
+cc_library(
+    name = "automatic_fixture_code",
     srcs = ["static_fixture.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "automatic_fixture_library",
     entry_symbol = "archive_fixture_init",
+    library_name = "automatic_fixture",
+    tags = ["manual"],
+    deps = [":automatic_fixture_code"],
+)
+
+godot_extension(
+    name = "automatic_fixture",
+    library = ":automatic_fixture_library",
 )
 
 configured_library_test_suite(name = "configured_library_test_suite")
@@ -70,12 +83,12 @@ godot_extension(
 )
 
 py_test(
-    name = "cc_extension_initializes_through_the_godot_entry_abi_test",
+    name = "cpp_extension_initializes_through_the_godot_entry_abi_test",
     size = "small",
-    srcs = ["cc_extension_abi_test.py"],
+    srcs = ["cpp_extension_abi_test.py"],
     data = ["//godot/extension/tests/fixtures/c_abi:hello"],
     legacy_create_init = False,
-    main = "cc_extension_abi_test.py",
+    main = "cpp_extension_abi_test.py",
 )
 
 godot_extension(
@@ -95,13 +108,27 @@ extension_test_suite(name = "extension_test_suite")
 
 extension_library_test_suite(name = "extension_library_test_suite")
 
-cc_extension_test_suite(name = "cc_extension_test_suite")
+cpp_extension_test_suite(name = "cpp_extension_test_suite")
 
-godot_cc_extension(
-    name = "cc_features_fixture",
+cc_library(
+    name = "cc_features_fixture_code",
     srcs = ["static_fixture.cc"],
+    features = ["rules_godot_cc_feature_probe"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "cc_features_fixture_library",
     entry_symbol = "archive_fixture_init",
     features = ["rules_godot_cc_feature_probe"],
+    library_name = "cc_features_fixture",
+    tags = ["manual"],
+    deps = [":cc_features_fixture_code"],
+)
+
+godot_extension(
+    name = "cc_features_fixture",
+    library = ":cc_features_fixture_library",
     tags = ["manual"],
 )
 

@@ -12,17 +12,6 @@ exports_files(
 )
 
 bzl_library(
-    name = "cc_extension",
-    srcs = ["cc_extension.bzl"],
-    deps = [
-        ":extension",
-        ":extension_library",
-        "//godot/private:macros",
-        "@rules_cc//cc:cc_library",
-    ],
-)
-
-bzl_library(
     name = "extension_library",
     srcs = ["extension_library.bzl"],
     deps = [

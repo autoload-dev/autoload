@@ -91,7 +91,7 @@ building and focused demo and test projects.
 
 | ID | Outcome | Support and limits | Sources |
 | --- | --- | --- | --- |
-| <a id="cap-ext-01">EXT-01</a> | Build a compatible C++ Godot-facing extension with godot-cpp. | Binding acquisition and generated C++ library integration exist. | [EXT] [VERS] |
+| <a id="cap-ext-01">EXT-01</a> | Build a compatible C++ Godot-facing extension with godot-cpp. | Binding acquisition and generated C++ library integration exist; an extension is the code's `cc_library`, its `godot_extension_library` and the `godot_extension`, with no shorthand over them. | [EXT] [VERS] |
 | <a id="cap-ext-02">EXT-02</a> | Build a C-compatible extension without requiring godot-cpp. | Existing C ABI fixtures use the extension integration. | [API] [EXT] |
 | <a id="cap-ext-03">EXT-03</a> | Consume compatible prebuilt extension variants without rebuilding vendor source. | Feature-tagged libraries, XCFramework and static provider constraints apply. | [EXT] |
 | <a id="cap-ext-04">EXT-04</a> | Provide an extension editor library while building a different extension runtime library. | A shared extension editor library beside an iOS static or other shared extension runtime library is supported. | [EXT] |

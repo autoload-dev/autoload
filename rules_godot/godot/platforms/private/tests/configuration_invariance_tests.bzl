@@ -206,7 +206,7 @@ def _ios_simulator_pack_compiles_its_extension_for_the_simulator(env, target):
         entry.action.argv[entry.action.argv.index("-target") + 1]
         for entry in reached(target)
         # The extension's tool view compiles it for the execution platform as well.
-        if entry.owner.endswith(":hello.native") and is_compilation(entry.action.mnemonic) and "ios" in entry.platform
+        if entry.owner.endswith(":hello_code") and is_compilation(entry.action.mnemonic) and "ios" in entry.platform
     ]
     env.expect.that_bool(bool(triples), expr = "the extension compiles").equals(True)
     for triple in triples:
@@ -310,7 +310,7 @@ def _extension_roots(target, platform_suffix):
     """The configurations in which the fixture's extension compiles for a target platform."""
     return _compilation_roots(
         target,
-        lambda entry: entry.owner.endswith(":hello.native") and entry.platform.endswith(platform_suffix),
+        lambda entry: entry.owner.endswith(":hello_code") and entry.platform.endswith(platform_suffix),
     )
 
 def _android_app_compiles_its_extension_once_per_configuration_role(env, target):

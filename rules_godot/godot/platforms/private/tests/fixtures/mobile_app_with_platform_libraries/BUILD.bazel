@@ -1,9 +1,10 @@
 load("@rules_android//rules:rules.bzl", "android_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load("@rules_swift//swift:swift_library.bzl", "swift_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_addon", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/platforms:defs.bzl", "godot_export_platform")
 
 # One mobile application for Android and iOS: its pack selects each operating system's
@@ -16,10 +17,23 @@ package(
 
 # The native extension the pack ships; the library name libhello.so follows the
 # target name.
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["native/hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )

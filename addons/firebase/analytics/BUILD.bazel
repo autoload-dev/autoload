@@ -1,5 +1,6 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -15,27 +16,43 @@ godot_addon(
     ],
 )
 
-# The name is unique across all add-ons and applications: on iOS it names the framework.
-godot_cc_extension(
-    name = "firebase_analytics",
+# The extension's code; its entry symbol registers every class, so the link keeps it all.
+# The editor and desktop runs use the unsupported backend, so editor builds never fetch the
+# SDKs.
+cc_library(
+    name = "firebase_analytics_code",
     srcs = ["//analytics/native:registration"],
-    entry_symbol = "firebase_analytics_init",
-    # Elsewhere, such as on the web, the extension has no library, which applications report.
-    operating_systems = [
-        "android",
-        "ios",
-        "linux",
-        "macos",
-    ],
-    platform_deps = select({
-        "@platforms//os:android": ["//analytics/native/backends/android:plugin"],
-        "//conditions:default": [],
-    }),
-    resource_path = "addons/firebase_analytics/firebase_analytics.gdextension",
     deps = ["//analytics/native"] + select({
         "@autoload_rules_godot//godot:tool": ["//analytics/native/backends/unsupported"],
         "@platforms//os:ios": ["//analytics/native/backends/apple"],
         "@platforms//os:android": ["//analytics/native/backends/android"],
         "//conditions:default": ["//analytics/native/backends/unsupported"],
     }),
+)
+
+# The library name is unique across all add-ons and applications: on iOS it names the
+# framework.
+godot_extension_library(
+    name = "firebase_analytics_library",
+    entry_symbol = "firebase_analytics_init",
+    library_name = "firebase_analytics",
+    deps = [":firebase_analytics_code"],
+)
+
+godot_extension(
+    name = "firebase_analytics",
+    library = select({
+        "@platforms//os:android": ":firebase_analytics_library",
+        "@platforms//os:ios": ":firebase_analytics_library",
+        "@platforms//os:linux": ":firebase_analytics_library",
+        "@platforms//os:osx": ":firebase_analytics_library",
+        # Elsewhere, such as on the web, the extension has no library, which applications
+        # report.
+        "//conditions:default": None,
+    }),
+    platform_deps = select({
+        "@platforms//os:android": ["//analytics/native/backends/android:plugin"],
+        "//conditions:default": [],
+    }),
+    resource_path = "addons/firebase_analytics/firebase_analytics.gdextension",
 )

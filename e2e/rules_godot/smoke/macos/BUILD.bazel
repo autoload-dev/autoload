@@ -1,6 +1,7 @@
 load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_test")
 
 # The macOS smoke path: build, inspect and boot a macOS application whose C ABI and
@@ -10,21 +11,47 @@ _MACOS = ["@platforms//os:macos"]
 
 # The extensions build their editor libraries for the host too, where the host constraint
 # would fail them; they are manual instead, and the project carries the constraint.
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["native/hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )
 
-godot_cc_extension(
-    name = "cpp_example",
+cc_library(
+    name = "cpp_example_code",
     srcs = ["native/cpp_example.cc"],
-    entry_symbol = "example_library_init",
-    resource_path = "native/cpp_example.gdextension",
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "cpp_example_library",
+    entry_symbol = "example_library_init",
+    library_name = "cpp_example",
+    tags = ["manual"],
+    deps = [":cpp_example_code"],
+)
+
+godot_extension(
+    name = "cpp_example",
+    library = ":cpp_example_library",
+    resource_path = "native/cpp_example.gdextension",
+    tags = ["manual"],
 )
 
 godot_resources(

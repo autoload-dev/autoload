@@ -1,14 +1,28 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
-godot_cc_extension(
-    name = "sqlite",
+# The extension's code; its entry symbol registers SQLiteDatabase, so the link keeps it all.
+cc_library(
+    name = "sqlite_code",
     srcs = ["database.cc"],
-    entry_symbol = "sqlite_addon_init",
-    visibility = ["//visibility:public"],
     deps = [
         "@godot_cpp",
         "@sqlite3",
     ],
+)
+
+godot_extension_library(
+    name = "sqlite_library",
+    entry_symbol = "sqlite_addon_init",
+    library_name = "sqlite",
+    deps = [":sqlite_code"],
+)
+
+# A library on every platform, the web included.
+godot_extension(
+    name = "sqlite",
+    library = ":sqlite_library",
+    visibility = ["//visibility:public"],
 )

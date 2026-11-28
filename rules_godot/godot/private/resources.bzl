@@ -493,7 +493,7 @@ godot_resources = rule(
             doc = """
             What these resources use: other godot_resources, which become members
             of the same operations and are imported first, and the add-ons their
-            files use, godot_addon, godot_extension and godot_cc_extension targets.
+            files use, godot_addon and godot_extension targets.
             Every operation containing these resources contains those add-ons with
             their autoloads, settings, extensions and platform libraries; an
             add-on's files are never an input of this import. Platform libraries,

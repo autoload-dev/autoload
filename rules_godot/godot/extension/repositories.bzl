@@ -25,7 +25,7 @@ godot_cpp_bindings = repository_rule(
     godot_cpp_bindings(name = "godot_cpp", enabled_classes = ["Node"])
     ```
 
-    Use `deps = ["@godot_cpp//:godot_cpp"]` in godot_cc_extension to compile and
+    Use `deps = ["@godot_cpp//:godot_cpp"]` in the extension's cc_library to compile and
     link against the repository's generated bindings and upstream C++ library.
     The repository name determines the dependency label; with name = "godot_cpp", the
     public library target is @godot_cpp//:godot_cpp. Its CcInfo propagates headers,

@@ -102,7 +102,7 @@ godot_dart_extension(
 
 The macro writes an entry point that registers each script under its resource path,
 compiles it with the scripts into an AOT snapshot with [rules_dart](https://github.com/aran/rules_dart),
-and builds a `godot_cc_extension` whose library loads the snapshot from beside itself as
+and builds a `godot_extension_library` and its `godot_extension`, whose library loads the snapshot from beside itself as
 `libdart_scripts.so`. `deps` adds `dart_library` targets that scripts import. A project
 has one Dart extension, since Godot registers one language per name.
 

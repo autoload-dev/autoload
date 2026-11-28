@@ -1,14 +1,36 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
-godot_cc_extension(
-    name = "twin",
+cc_library(
+    name = "twin_code",
     srcs = ["twin.cc"],
 )
 
-godot_cc_extension(
+godot_extension_library(
+    name = "twin_library",
+    entry_symbol = "twin_init",
+    deps = [":twin_code"],
+)
+
+godot_extension(
+    name = "twin",
+    library = ":twin_library",
+)
+
+godot_extension_library(
+    name = "static_twin_library",
+    entry_symbol = "twin_init",
+    ios_linkage = "static",
+    deps = [":twin_code"],
+)
+
+godot_extension(
     name = "static_twin",
-    srcs = ["twin.cc"],
+    library = select({
+        "@platforms//os:ios": ":static_twin_library",
+        "//conditions:default": None,
+    }),
 )
 
 godot_resources(

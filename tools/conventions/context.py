@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
@@ -113,12 +113,15 @@ class Call:
     kind: str
     attrs: frozenset[str]
     literal_name: str | None = None
+    # The arguments the call passes as one string literal each, by name; they follow from
+    # the call's other fields, so they take no part in its identity.
+    literals: Mapping[str, str] = field(default=MappingProxyType({}), compare=False)
 
 
-def has_literal_name(source: str) -> bool:
+def literal_arguments(source: str) -> Mapping[str, str]:
     """
-    Whether Buildozer's formatted call passes ``name`` as one string literal: for a computed
-    name, such as one inside a comprehension, Buildozer prints another name.
+    The arguments that Buildozer's formatted call passes as one string literal each: for a
+    computed value, such as a name inside a comprehension, Buildozer prints another value.
     """
     try:
         expression = ast.parse(source.strip(), mode="eval").body
@@ -127,13 +130,21 @@ def has_literal_name(source: str) -> bool:
             f"cannot parse a call Buildozer printed: {error.msg}"
         ) from error
     if not isinstance(expression, ast.Call):
-        return False
-    return any(
-        keyword.arg == "name"
-        and isinstance(keyword.value, ast.Constant)
-        and isinstance(keyword.value.value, str)
-        for keyword in expression.keywords
+        return MappingProxyType({})
+    return MappingProxyType(
+        {
+            keyword.arg: keyword.value.value
+            for keyword in expression.keywords
+            if keyword.arg
+            and isinstance(keyword.value, ast.Constant)
+            and isinstance(keyword.value.value, str)
+        }
     )
+
+
+def has_literal_name(source: str) -> bool:
+    """Whether Buildozer's formatted call passes ``name`` as one string literal."""
+    return "name" in literal_arguments(source)
 
 
 class Buildozer:
@@ -178,6 +189,7 @@ class Buildozer:
         calls = []
         for record in json.loads(output).get("records", []):
             kind, attrs, path, line, name, source = record["fields"]
+            literals = literal_arguments(source["text"])
             calls.append(
                 Call(
                     Location(
@@ -186,7 +198,8 @@ class Buildozer:
                     ),
                     kind["text"],
                     frozenset(attrs.get("list", {}).get("strings", [])),
-                    name.get("text", "") if has_literal_name(source["text"]) else None,
+                    name.get("text", "") if "name" in literals else None,
+                    literals,
                 )
             )
         self._calls[module] = tuple(calls)

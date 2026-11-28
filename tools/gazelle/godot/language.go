@@ -35,7 +35,6 @@ const (
 	gdunitTestKind     = "gdunit_test"
 	addonKind          = "godot_addon"
 	extensionKind      = "godot_extension"
-	ccExtensionKind    = "godot_cc_extension"
 	rulesGodotModule   = "autoload_rules_godot"
 	gdunitModule       = "autoload_gdunit"
 	projectFile        = "project.godot"
@@ -89,7 +88,6 @@ func (*godotLang) Kinds() map[string]rule.KindInfo {
 		},
 		addonKind:       {},
 		extensionKind:   {},
-		ccExtensionKind: {},
 	}
 }
 

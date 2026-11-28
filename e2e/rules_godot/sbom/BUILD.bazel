@@ -1,7 +1,8 @@
 load("@autoload_rules_godot//godot:app.bzl", "godot_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_cc_extension")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 load("//tools/artifact_tests:spdx_packages_test.bzl", "spdx_packages_test")
@@ -18,12 +19,25 @@ package_metadata(
     visibility = ["//visibility:public"],
 )
 
-godot_cc_extension(
-    name = "node",
+cc_library(
+    name = "node_code",
     srcs = ["native/node.cc"],
-    entry_symbol = "sbom_library_init",
-    resource_path = "native/node.gdextension",
+    tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+godot_extension_library(
+    name = "node_library",
+    entry_symbol = "sbom_library_init",
+    library_name = "node",
+    tags = ["manual"],
+    deps = [":node_code"],
+)
+
+godot_extension(
+    name = "node",
+    library = ":node_library",
+    resource_path = "native/node.gdextension",
 )
 
 godot_project(

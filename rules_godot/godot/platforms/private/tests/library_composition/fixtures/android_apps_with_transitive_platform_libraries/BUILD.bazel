@@ -1,8 +1,9 @@
 load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
 load("@rules_android//rules:rules.bzl", "aar_import", "android_library")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_addon", "godot_pack", "godot_project", "godot_resources")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/platforms:defs.bzl", "godot_export_platform")
 
 # Android applications whose platform libraries arrive through an add-on of the pack, the
@@ -76,10 +77,23 @@ aar_import(
     tags = ["manual"],
 )
 
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
     tags = ["manual"],
 )
@@ -166,10 +180,23 @@ godot_app(
     tags = ["manual"],
 )
 
-godot_cc_extension(
-    name = "composition_source_extension",
+cc_library(
+    name = "composition_source_extension_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "composition_source_extension_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "composition_source_extension",
+    tags = ["manual"],
+    deps = [":composition_source_extension_code"],
+)
+
+godot_extension(
+    name = "composition_source_extension",
+    library = ":composition_source_extension_library",
     platform_deps = [":composition"],
     resource_path = "native/composition_source.gdextension",
     tags = ["manual"],

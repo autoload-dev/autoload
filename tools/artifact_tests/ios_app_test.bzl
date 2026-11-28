@@ -56,7 +56,7 @@ ios_app_test = rule(
     least one check must be requested.
 
     A statically linked extension shows as its entry symbol, such as the
-    `entry_symbol` of godot_cc_extension. The inspection uses Apple's `nm`, so it runs
+    `entry_symbol` of its godot_extension_library. The inspection uses Apple's `nm`, so it runs
     on a macOS execution platform with Xcode; see [iOS](../../platforms.md#ios).
 
     Example:

@@ -559,7 +559,7 @@ families, provisioning, entitlements and platform libraries are
 localized strings, launch-screen settings and additional plist content use
 [Godot options](configuration.md#export-options-support).
 Extensions use [embedded dynamic frameworks](gdextension.md#ios-frameworks), which
-`godot_cc_extension` builds by default and vendors ship
+`godot_extension_library` builds by default and vendors ship
 ([prebuilt frameworks](gdextension.md#dynamic-frameworks)), or
 [static linking and exported symbols](gdextension.md#ios-static-linking).
 
@@ -913,7 +913,7 @@ extensions and application code alike. File and line numbers on Android, iOS and
 DWARF: `-c dbg`, or `--copt=-g` with `-c opt`. Without DWARF, the symbol table
 still names functions. On macOS, they need `--apple_generate_dsym`, which
 compiles with DWARF in every compilation mode: native code rules_cc links, such
-as `godot_cc_extension` libraries and [source-built engines](engine.md#debug-symbols),
+as `godot_extension_library` libraries and [source-built engines](engine.md#debug-symbols),
 then has the `.dSYM` its linker writes, with file and line numbers. Other
 files, such as prebuilt runtimes and prebuilt libraries, get a `.dSYM` made
 from the file alone, which names functions only. Prebuilt engines contribute
@@ -954,7 +954,7 @@ each states a different fact:
 | The library is used by | `platform_deps` of | Example |
 | --- | --- | --- |
 | an add-on's scripts, through `Engine.get_singleton()` | the `godot_addon` | a billing add-on's GDScript calls its Android plugin |
-| an extension's native code, with no link between them | the `godot_extension` or `godot_cc_extension` | C++ that fetches a Kotlin plugin through `Engine::get_singleton()->get_singleton()` |
+| an extension's native code, with no link between them | the `godot_extension` | C++ that fetches a Kotlin plugin through `Engine::get_singleton()->get_singleton()` |
 | the application alone | the `godot_app` | a push SDK no add-on uses, see [app-only platform libraries](#app-only-platform-libraries) |
 
 A library the extension's code links, such as a Swift backend or an Objective-C SDK, is

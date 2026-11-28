@@ -1,4 +1,5 @@
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 
 # A minimal C ABI extension built for the host, outside the projects that use it.
 package(
@@ -6,9 +7,22 @@ package(
     default_visibility = ["//godot/extension/tests:__subpackages__"],
 )
 
-godot_cc_extension(
-    name = "hello",
+cc_library(
+    name = "hello_code",
     srcs = ["hello.cc"],
+    tags = ["manual"],
+)
+
+godot_extension_library(
+    name = "hello_library",
     entry_symbol = "rules_godot_library_init",
+    library_name = "hello",
+    tags = ["manual"],
+    deps = [":hello_code"],
+)
+
+godot_extension(
+    name = "hello",
+    library = ":hello_library",
     resource_path = "native/hello.gdextension",
 )

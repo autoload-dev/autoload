@@ -1,5 +1,6 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:defs.bzl", "godot_pack", "godot_project")
-load("//godot/extension:defs.bzl", "godot_cc_extension")
+load("//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("//godot/extension/tests:library_fixtures.bzl", "dynamic_xcframework_fixture")
 
 # Extensions that link dynamic frameworks, as add-ons link a vendor's SDK: the first links
@@ -24,17 +25,30 @@ dynamic_xcframework_fixture(
 )
 
 [
-    godot_cc_extension(
-        name = name,
-        srcs = ["extension.cc"],
-        entry_symbol = "linked_frameworks_fixture_init",
-        ios_linkage = linkage,
-        tags = ["manual"],
-        deps = select({
-            "@platforms//os:ios": [framework],
-            "//conditions:default": [],
-        }),
-    )
+    [
+        cc_library(
+            name = name + "_code",
+            srcs = ["extension.cc"],
+            tags = ["manual"],
+            deps = select({
+                "@platforms//os:ios": [framework],
+                "//conditions:default": [],
+            }),
+        ),
+        godot_extension_library(
+            name = name + "_library",
+            entry_symbol = "linked_frameworks_fixture_init",
+            ios_linkage = linkage,
+            library_name = name,
+            tags = ["manual"],
+            deps = [":" + name + "_code"],
+        ),
+        godot_extension(
+            name = name,
+            library = ":" + name + "_library",
+            tags = ["manual"],
+        ),
+    ]
     for name, linkage, framework in [
         ("analytics_extension", "framework", ":analytics"),
         ("core_extension", "framework", ":core"),

@@ -618,8 +618,8 @@ _VIEW_ATTRS = {
     "deps": attr.label_list(
         doc = """
         What the operation works on: godot_resources, which become members and import
-        under the project's configuration, and add-ons, godot_addon, godot_extension
-        and godot_cc_extension targets, as on godot_resources.
+        under the project's configuration, and add-ons, godot_addon and
+        godot_extension targets, as on godot_resources.
         """,
     ),
 }
