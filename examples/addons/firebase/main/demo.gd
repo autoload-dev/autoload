@@ -23,6 +23,10 @@ func _ready() -> void:
 
 func _on_initialized(ok: bool) -> void:
 	%Status.text = "Firebase app initialized." if ok else "Firebase app not configured."
+	# The log shows which backends answered.
+	print("FIREBASE_DEMO: core %s, analytics %s, firestore %s, app initialized %s" % [
+		FirebaseCore.is_supported(), FirebaseAnalytics.is_supported(), FirebaseFirestore.is_supported(), ok,
+	])
 
 
 func _on_log_event_pressed() -> void:
