@@ -16,6 +16,7 @@ Sections: Page, Progressive web app, Files.
 """
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import shutil
@@ -27,11 +28,46 @@ from typing import Any
 from tools.platforms.shell_common import Facts, color_html
 from tools.platforms.zip_archive import write_zip
 
-# The page's name, which names every file: static hosts and itch.io open index.html.
-NAME = "index"
 
-# The template's files only a progressive web app ships.
-_PWA_FILES = ("godot.service.worker.js", "godot.offline.html")
+@dataclasses.dataclass(frozen=True)
+class Exporter:
+    """
+    The values of Godot's web exporter, from rules_godot's engine profile of the Godot minor
+    (web_export in godot/private/engine/profiles.bzl).
+
+    What stays in this tool is how Godot uses them, such as the order it fills the page
+    in, which the parity test compares with Godot's export.
+    """
+
+    page_name: str
+    pwa_template_files: tuple[str, ...]
+    pwa_icon_sizes: tuple[int, ...]
+    displays: tuple[str, ...]
+    orientations: tuple[str, ...]
+    default_name: str
+    cache_name_length: int
+    cached_before_icons: tuple[str, ...]
+    cached_page_icons: tuple[str, ...]
+    cached_after_icons: tuple[str, ...]
+    on_demand_files: tuple[str, ...]
+
+    @classmethod
+    def load(cls, data: Mapping[str, Any]) -> Exporter:
+        """The exporter of the profile's web_export, which also holds values for analysis."""
+        return cls(
+            page_name=str(data["page_name"]),
+            pwa_template_files=tuple(data["pwa_template_files"]),
+            pwa_icon_sizes=tuple(int(size) for size in data["pwa_icon_sizes"]),
+            displays=tuple(data["displays"]),
+            orientations=tuple(data["orientations"]),
+            default_name=str(data["default_name"]),
+            cache_name_length=int(data["cache_name_length"]),
+            cached_before_icons=tuple(data["cached_before_icons"]),
+            cached_page_icons=tuple(data["cached_page_icons"]),
+            cached_after_icons=tuple(data["cached_after_icons"]),
+            on_demand_files=tuple(data["on_demand_files"]),
+        )
+
 
 # ==== Page ====================================================================
 
@@ -71,15 +107,19 @@ def is_pwa(facts: Facts) -> bool:
     return bool(facts.option("progressive_web_app/enabled"))
 
 
-def page_config(facts: Facts, file_sizes: Mapping[str, int]) -> dict[str, Any]:
+def page_config(
+    facts: Facts, file_sizes: Mapping[str, int], web: Exporter
+) -> dict[str, Any]:
     """Return the Engine configuration _fix_html writes into the page."""
-    worker = {"serviceWorker": f"{NAME}.service.worker.js"} if is_pwa(facts) else {}
+    worker = (
+        {"serviceWorker": f"{web.page_name}.service.worker.js"} if is_pwa(facts) else {}
+    )
     return worker | {
         "canvasResizePolicy": facts.option("html/canvas_resize_policy"),
         "experimentalVK": facts.option("html/experimental_virtual_keyboard"),
         "focusCanvas": facts.option("html/focus_canvas_on_start"),
         "gdextensionLibs": [],
-        "executable": NAME,
+        "executable": web.page_name,
         # An export without debug flags passes the engine no arguments.
         "args": [],
         "fileSizes": dict(file_sizes),
@@ -91,15 +131,15 @@ def page_config(facts: Facts, file_sizes: Mapping[str, int]) -> dict[str, Any]:
     }
 
 
-def _head_include(facts: Facts) -> str:
+def _head_include(facts: Facts, web: Exporter) -> str:
     head = ""
     if facts.option("html/export_icon"):
         head += (
-            f'<link id="-gd-engine-icon" rel="icon" type="image/png" href="{NAME}.icon.png" />\n'
-            f'<link rel="apple-touch-icon" href="{NAME}.apple-touch-icon.png"/>\n'
+            f'<link id="-gd-engine-icon" rel="icon" type="image/png" href="{web.page_name}.icon.png" />\n'
+            f'<link rel="apple-touch-icon" href="{web.page_name}.apple-touch-icon.png"/>\n'
         )
     if is_pwa(facts):
-        head += f'<link rel="manifest" href="{NAME}.manifest.json">\n'
+        head += f'<link rel="manifest" href="{web.page_name}.manifest.json">\n'
     return head + str(facts.option("html/head_include") or "")
 
 
@@ -117,7 +157,7 @@ def _splash_classes(facts: Facts) -> str:
     )
 
 
-def page(shell: str, facts: Facts, file_sizes: Mapping[str, int]) -> str:
+def page(shell: str, facts: Facts, file_sizes: Mapping[str, int], web: Exporter) -> str:
     """
     Return the HTML shell with its placeholders filled, as _fix_html fills them.
 
@@ -126,14 +166,14 @@ def page(shell: str, facts: Facts, file_sizes: Mapping[str, int]) -> str:
     replaces $GODOT_SPLASH_COLOR before $GODOT_SPLASH, which starts it.
     """
     replacements = {
-        "$GODOT_URL": NAME + ".js",
+        "$GODOT_URL": web.page_name + ".js",
         "$GODOT_PROJECT_NAME": str(facts.setting("application/config/name") or ""),
-        "$GODOT_HEAD_INCLUDE": _head_include(facts),
-        "$GODOT_CONFIG": godot_json(page_config(facts, file_sizes)),
+        "$GODOT_HEAD_INCLUDE": _head_include(facts, web),
+        "$GODOT_CONFIG": godot_json(page_config(facts, file_sizes, web)),
         "$GODOT_SPLASH_COLOR": "#"
         + color_html(facts.setting("application/boot_splash/bg_color")),
         "$GODOT_SPLASH_CLASSES": _splash_classes(facts),
-        "$GODOT_SPLASH": NAME + ".png",
+        "$GODOT_SPLASH": web.page_name + ".png",
         "$GODOT_THREADS_ENABLED": _godot_bool(facts.option("variant/thread_support")),
     }
     return replace_lines(shell, replacements)
@@ -141,26 +181,18 @@ def page(shell: str, facts: Facts, file_sizes: Mapping[str, int]) -> str:
 
 # ==== Progressive web app =====================================================
 
-# Godot's choices of progressive_web_app/display and orientation, by index.
-_DISPLAYS = ("fullscreen", "standalone", "minimal-ui", "browser")
-_ORIENTATIONS = ("any", "landscape", "portrait")
-_ICON_SIZES = (144, 180, 512)
+
+def _project_name(facts: Facts, web: Exporter) -> str:
+    return str(facts.setting("application/config/name") or "") or web.default_name
 
 
-def _project_name(facts: Facts) -> str:
-    return str(facts.setting("application/config/name") or "") or "Godot Game"
-
-
-def _cached_files(facts: Facts) -> tuple[list[str], list[str]]:
+def _cached_files(facts: Facts, web: Exporter) -> tuple[list[str], list[str]]:
     """The files the service worker caches on install, and those it caches on demand."""
-    icons = (
-        [f"{NAME}.icon.png", f"{NAME}.apple-touch-icon.png"]
-        if facts.option("html/export_icon")
-        else []
-    )
-    installed = [f"{NAME}.html", f"{NAME}.js", f"{NAME}.offline.html", *icons]
-    installed += [f"{NAME}.audio.worklet.js", f"{NAME}.audio.position.worklet.js"]
-    return installed, [f"{NAME}.wasm", f"{NAME}.pck"]
+    icons = web.cached_page_icons if facts.option("html/export_icon") else ()
+    installed = [*web.cached_before_icons, *icons, *web.cached_after_icons]
+    return [web.page_name + suffix for suffix in installed], [
+        web.page_name + suffix for suffix in web.on_demand_files
+    ]
 
 
 def _cache_version(site: Path, files: list[str]) -> str:
@@ -171,13 +203,13 @@ def _cache_version(site: Path, files: list[str]) -> str:
     return digest.hexdigest()[:20]
 
 
-def service_worker(template: str, facts: Facts, site: Path) -> str:
+def service_worker(template: str, facts: Facts, site: Path, web: Exporter) -> str:
     """Return Godot's service worker with its placeholders filled, as _build_pwa does."""
-    installed, on_demand = _cached_files(facts)
+    installed, on_demand = _cached_files(facts, web)
     replacements = {
         "___GODOT_VERSION___": _cache_version(site, installed + on_demand),
-        "___GODOT_NAME___": _project_name(facts)[:16],
-        "___GODOT_OFFLINE_PAGE___": f"{NAME}.offline.html",
+        "___GODOT_NAME___": _project_name(facts, web)[: web.cache_name_length],
+        "___GODOT_OFFLINE_PAGE___": f"{web.page_name}.offline.html",
         "___GODOT_ENSURE_CROSSORIGIN_ISOLATION_HEADERS___": _godot_bool(
             facts.option("progressive_web_app/ensure_cross_origin_isolation_headers")
         ),
@@ -187,30 +219,30 @@ def service_worker(template: str, facts: Facts, site: Path) -> str:
     return replace_lines(template, replacements)
 
 
-def manifest(facts: Facts) -> str:
+def manifest(facts: Facts, web: Exporter) -> str:
     """Return the web manifest _build_pwa writes."""
     display = min(
-        max(int(facts.option("progressive_web_app/display")), 0), len(_DISPLAYS) - 1
+        max(int(facts.option("progressive_web_app/display")), 0), len(web.displays) - 1
     )
     orientation = min(
         max(int(facts.option("progressive_web_app/orientation")), 0),
-        len(_ORIENTATIONS) - 1,
+        len(web.orientations) - 1,
     )
     return godot_json(
         {
-            "name": _project_name(facts),
-            "start_url": f"./{NAME}.html",
-            "display": _DISPLAYS[display],
-            "orientation": _ORIENTATIONS[orientation],
+            "name": _project_name(facts, web),
+            "start_url": f"./{web.page_name}.html",
+            "display": web.displays[display],
+            "orientation": web.orientations[orientation],
             "background_color": "#"
             + color_html(facts.option("progressive_web_app/background_color")),
             "icons": [
                 {
                     "sizes": f"{size}x{size}",
                     "type": "image/png",
-                    "src": f"{NAME}.{size}x{size}.png",
+                    "src": f"{web.page_name}.{size}x{size}.png",
                 }
-                for size in _ICON_SIZES
+                for size in web.pwa_icon_sizes
             ],
         }
     )
@@ -233,9 +265,9 @@ def check_analysis_defaults(facts: Facts, defaults: Mapping[str, Any]) -> None:
             )
 
 
-def check_pwa_icons(facts: Facts) -> None:
+def check_pwa_icons(facts: Facts, web: Exporter) -> None:
     """Fail, as Godot's export does, where an icon option names a file Godot cannot load."""
-    for size in _ICON_SIZES:
+    for size in web.pwa_icon_sizes:
         path = facts.unreadable.get(f"pwa_{size}.png")
         if path:
             raise SystemExit(
@@ -243,18 +275,23 @@ def check_pwa_icons(facts: Facts) -> None:
             )
 
 
-def write_pwa(args: argparse.Namespace, facts: Facts, site: Path) -> None:
+def write_pwa(args: argparse.Namespace, facts: Facts, site: Path, web: Exporter) -> None:
     """Write the progressive web app's files beside the page."""
-    check_pwa_icons(facts)
-    for size in _ICON_SIZES:
+    check_pwa_icons(facts, web)
+    for size in web.pwa_icon_sizes:
         shutil.copyfile(
-            args.images / f"pwa_{size}.png", site / f"{NAME}.{size}x{size}.png"
+            args.images / f"pwa_{size}.png", site / f"{web.page_name}.{size}x{size}.png"
         )
     if args.offline_page:
-        shutil.copyfile(args.offline_page, site / f"{NAME}.offline.html")
+        shutil.copyfile(args.offline_page, site / f"{web.page_name}.offline.html")
     template = _read(args.runtime / "godot.service.worker.js")
-    _write(site / f"{NAME}.service.worker.js", service_worker(template, facts, site))
-    (site / f"{NAME}.manifest.json").write_bytes(manifest(facts).encode("utf-8"))
+    _write(
+        site / f"{web.page_name}.service.worker.js",
+        service_worker(template, facts, site, web),
+    )
+    (site / f"{web.page_name}.manifest.json").write_bytes(
+        manifest(facts, web).encode("utf-8")
+    )
 
 
 def _hosting_note(facts: Facts) -> None:
@@ -279,21 +316,22 @@ def _hosting_note(facts: Facts) -> None:
 # ==== Files ===================================================================
 
 
-def copy_template(runtime: Path, site: Path, pwa: bool) -> None:
+def copy_template(runtime: Path, site: Path, pwa: bool, web: Exporter) -> None:
     """Copy the template's files, renamed after the page, as _extract_template does."""
-    skipped = () if pwa else _PWA_FILES
+    skipped = () if pwa else web.pwa_template_files
     for source in sorted(runtime.glob("godot.*")):
         if source.name not in skipped:
-            shutil.copyfile(source, site / source.name.replace("godot", NAME, 1))
+            shutil.copyfile(source, site / source.name.replace("godot", web.page_name, 1))
 
 
-def copy_images(images: Path, site: Path, facts: Facts) -> None:
+def copy_images(images: Path, site: Path, facts: Facts, web: Exporter) -> None:
     """Copy the boot splash and, where the page shows them, its icons."""
-    shutil.copyfile(images / "splash.png", site / f"{NAME}.png")
+    shutil.copyfile(images / "splash.png", site / f"{web.page_name}.png")
     if facts.option("html/export_icon"):
-        shutil.copyfile(images / "icon.png", site / f"{NAME}.icon.png")
+        shutil.copyfile(images / "icon.png", site / f"{web.page_name}.icon.png")
         shutil.copyfile(
-            images / "apple-touch-icon.png", site / f"{NAME}.apple-touch-icon.png"
+            images / "apple-touch-icon.png",
+            site / f"{web.page_name}.apple-touch-icon.png",
         )
 
 
@@ -308,21 +346,22 @@ def _renderer_note(facts: Facts) -> None:
 
 
 def export(args: argparse.Namespace) -> None:
+    web = Exporter.load(json.loads(args.profile.read_text(encoding="utf-8")))
     facts = Facts(json.loads(args.facts.read_text(encoding="utf-8")))
     check_analysis_defaults(facts, json.loads(args.analysis_defaults))
     site: Path = args.output
     site.mkdir(parents=True, exist_ok=True)
-    copy_template(args.runtime, site, is_pwa(facts))
-    shutil.copyfile(args.pack, site / f"{NAME}.pck")
+    copy_template(args.runtime, site, is_pwa(facts), web)
+    shutil.copyfile(args.pack, site / f"{web.page_name}.pck")
     file_sizes = {
-        f"{NAME}.pck": (site / f"{NAME}.pck").stat().st_size,
-        f"{NAME}.wasm": (site / f"{NAME}.wasm").stat().st_size,
+        f"{web.page_name}.pck": (site / f"{web.page_name}.pck").stat().st_size,
+        f"{web.page_name}.wasm": (site / f"{web.page_name}.wasm").stat().st_size,
     }
     shell = _read(args.shell or args.runtime / "godot.html")
-    _write(site / f"{NAME}.html", page(shell, facts, file_sizes))
-    copy_images(args.images, site, facts)
+    _write(site / f"{web.page_name}.html", page(shell, facts, file_sizes, web))
+    copy_images(args.images, site, facts, web)
     if is_pwa(facts):
-        write_pwa(args, facts, site)
+        write_pwa(args, facts, site, web)
     _renderer_note(facts)
     _hosting_note(facts)
     write_zip(
@@ -338,6 +377,12 @@ def main() -> None:
     )
     parser.add_argument("--pack", type=Path, required=True)
     parser.add_argument("--facts", type=Path, required=True)
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        required=True,
+        help="the engine profile's web_export, as JSON",
+    )
     parser.add_argument(
         "--analysis-defaults",
         required=True,

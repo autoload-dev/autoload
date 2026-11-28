@@ -18,8 +18,9 @@ load(":shell.bzl", "ENGINE_CHECK_ATTRS", "check_engine", "pack_facts")
 
 visibility(["//godot/platforms/private/tests/...", "//godot/private"])
 
-# Godot names every file after the exported page; static hosts and itch.io open index.html.
-_ENTRY_POINT = "index.html"
+def _entry_point(pack):
+    """The page Godot's export names every file after, from the engine's profile."""
+    return engine_profile(pack.version)["web_export"]["page_name"] + ".html"
 
 def _check_inputs(ctx, pack, runtime):
     if ctx.attr.platform_deps or ctx.attr.platform_resources:
@@ -91,7 +92,13 @@ def _package(ctx, pack, template, name):
     args.add("--runtime", template.dirname)
     args.add("--pack", pack.pack_file)
     args.add("--facts", pack.facts)
-    args.add("--analysis-defaults", json.encode(engine_profile(pack.version)["web_analysis_defaults"]))
+    profile = engine_profile(pack.version)
+    args.add("--analysis-defaults", json.encode(profile["web_analysis_defaults"]))
+
+    # The values of Godot's web exporter, as data.
+    exporter = ctx.actions.declare_file(ctx.label.name + ".web_export.json")
+    ctx.actions.write(exporter, json.encode(profile["web_export"]))
+    args.add("--profile", exporter)
 
     # The web's images are one directory.
     args.add("--images", pack.icons[0].path)
@@ -102,7 +109,7 @@ def _package(ctx, pack, template, name):
     ctx.actions.run(
         executable = ctx.executable._packager,
         arguments = [args],
-        inputs = [pack.pack_file, pack.facts] + pack.icons + files.values() + template.files,
+        inputs = [pack.pack_file, pack.facts, exporter] + pack.icons + files.values() + template.files,
         outputs = [site, archive],
         mnemonic = "GodotWebPackage",
         progress_message = "Packaging web application %{label}",
@@ -149,7 +156,7 @@ def _web_application_impl(ctx):
     runfiles = launcher(ctx, executable, {
         "platform": "web",
         "site": site,
-        "entry_point": _ENTRY_POINT,
+        "entry_point": _entry_point(pack),
         "hook": ctx.file._web_hook,
         # The local server isolates the page that threads need, as Godot's own does.
         "headers": _ISOLATION_HEADERS if _threads(ctx) else {},
@@ -167,7 +174,7 @@ def _web_application_impl(ctx):
         GodotWebAppInfo(
             bundle = site,
             archive = archive,
-            entry_point = _ENTRY_POINT,
+            entry_point = _entry_point(pack),
             cross_origin_isolation = _isolation(pack, _threads(ctx)),
             runtime_component = ctx.attr.runtime[GodotComponentInfo] if GodotComponentInfo in ctx.attr.runtime else None,
         ),

@@ -49,6 +49,24 @@ _ANALYSIS_DEFAULTS = {
 }
 
 
+# Godot 4.7's web exporter, as the engine profile's web_export holds it.
+_PROFILE = {
+    "page_name": "index",
+    "pwa_template_files": ["godot.service.worker.js", "godot.offline.html"],
+    "pwa_icon_sizes": [144, 180, 512],
+    "displays": ["fullscreen", "standalone", "minimal-ui", "browser"],
+    "orientations": ["any", "landscape", "portrait"],
+    "default_name": "Godot Game",
+    "cache_name_length": 16,
+    "cached_before_icons": [".html", ".js", ".offline.html"],
+    "cached_page_icons": [".icon.png", ".apple-touch-icon.png"],
+    "cached_after_icons": [".audio.worklet.js", ".audio.position.worklet.js"],
+    "on_demand_files": [".wasm", ".pck"],
+}
+
+_WEB = package_web.Exporter.load(_PROFILE)
+
+
 class AnalysisDefaultsTest(unittest.TestCase):
     def test_godots_defaults_match_the_profile(self) -> None:
         facts = Facts(_FACTS | {"option_defaults": dict(_ANALYSIS_DEFAULTS)})
@@ -70,7 +88,9 @@ class AnalysisDefaultsTest(unittest.TestCase):
 
 class PageTest(unittest.TestCase):
     def test_placeholders_follow_the_export_as_godot_fills_them(self) -> None:
-        page = package_web.page(_SHELL, Facts(_FACTS), {"index.pck": 3, "index.wasm": 5})
+        page = package_web.page(
+            _SHELL, Facts(_FACTS), {"index.pck": 3, "index.wasm": 5}, _WEB
+        )
         self.assertIn("<title>Game</title>", page)
         self.assertIn(
             'href="index.icon.png" />\n<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>\n<meta name="theme-color"',
@@ -89,7 +109,7 @@ class PageTest(unittest.TestCase):
         )
 
     def test_every_line_ends_with_a_newline_as_godots_replacement_writes_it(self) -> None:
-        self.assertEqual("a\nb\n\n", package_web.page("a\nb\n", Facts(_FACTS), {}))
+        self.assertEqual("a\nb\n\n", package_web.page("a\nb\n", Facts(_FACTS), {}, _WEB))
 
 
 _PWA_FACTS = _FACTS | {
@@ -111,7 +131,7 @@ class ProgressiveWebAppTest(unittest.TestCase):
             '{"sizes":"180x180","src":"index.180x180.png","type":"image/png"},'
             '{"sizes":"512x512","src":"index.512x512.png","type":"image/png"}],'
             '"name":"Game","orientation":"landscape","start_url":"./index.html"}',
-            package_web.manifest(Facts(_PWA_FACTS)),
+            package_web.manifest(Facts(_PWA_FACTS), _WEB),
         )
 
     def test_an_icon_godot_cannot_load_fails_as_godots_export_does(self) -> None:
@@ -120,23 +140,23 @@ class ProgressiveWebAppTest(unittest.TestCase):
             SystemExit,
             'progressive_web_app/icon_180x180: Could not read file: "res://icon.txt".',
         ):
-            package_web.check_pwa_icons(facts)
-        package_web.check_pwa_icons(Facts(_PWA_FACTS))
+            package_web.check_pwa_icons(facts, _WEB)
+        package_web.check_pwa_icons(Facts(_PWA_FACTS), _WEB)
 
     def test_cache_version_follows_the_cached_files(self) -> None:
         site = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, site, True)
-        installed, on_demand = package_web._cached_files(Facts(_PWA_FACTS))
+        installed, on_demand = package_web._cached_files(Facts(_PWA_FACTS), _WEB)
         for name in installed + on_demand:
             (site / name).write_text(name)
         template = "const CACHE_VERSION = '___GODOT_VERSION___';"
-        first = package_web.service_worker(template, Facts(_PWA_FACTS), site)
+        first = package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
         self.assertEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site)
+            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
         )
         (site / "index.pck").write_text("another pack")
         self.assertNotEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site)
+            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
         )
 
 
@@ -161,11 +181,13 @@ class ExportTest(unittest.TestCase):
             (images / name).write_text(name)
         (root / "pack.pck").write_text("pck")
         (root / "facts.json").write_text(json.dumps(_FACTS))
+        (root / "profile.json").write_text(json.dumps(_PROFILE))
         package_web.export(
             Namespace(
                 runtime=runtime,
                 pack=root / "pack.pck",
                 facts=root / "facts.json",
+                profile=root / "profile.json",
                 analysis_defaults="{}",
                 images=images,
                 shell=None,

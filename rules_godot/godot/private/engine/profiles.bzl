@@ -294,6 +294,37 @@ _GODOT_4_7 = {
             "Other",
         ],
     },
+    # The values of Godot's web exporter (EditorExportPlatformWeb) that the ruleset's web
+    # export reproduces; the parity test compares the result with Godot's export.
+    "web_export": {
+        # The page's name, which names every file; static hosts and itch.io open index.html.
+        "page_name": "index",
+        # The template archives per kind, as prefixes of <prefix><variant>.zip.
+        "templates": {
+            "nothreads": "web_nothreads_",
+            "threads": "web_",
+        },
+        # The template's files only a progressive web app ships.
+        "pwa_template_files": ["godot.service.worker.js", "godot.offline.html"],
+        # The size of the page's touch icon and the filter Image.resize uses by default,
+        # with which the export resizes its icons.
+        "touch_icon_size": 180,
+        "icon_resize_filter": 1,
+        # The progressive web app: its manifest icons, its choices of display and
+        # orientation by index, the name when the project has none and the length the
+        # service worker's cache name keeps of it.
+        "pwa_icon_sizes": [144, 180, 512],
+        "displays": ["fullscreen", "standalone", "minimal-ui", "browser"],
+        "orientations": ["any", "landscape", "portrait"],
+        "default_name": "Godot Game",
+        "cache_name_length": 16,
+        # What the service worker caches, after the page's name, in Godot's order: on install,
+        # with the page's icons where it shows them between, and on demand.
+        "cached_before_icons": [".html", ".js", ".offline.html"],
+        "cached_page_icons": [".icon.png", ".apple-touch-icon.png"],
+        "cached_after_icons": [".audio.worklet.js", ".audio.position.worklet.js"],
+        "on_demand_files": [".wasm", ".pck"],
+    },
     # Godot's defaults of the web export options that decide an application's cross-origin
     # isolation, which analysis reads before the shell probe runs. The web packager compares
     # them with the defaults the probe records and fails when Godot changed one.
