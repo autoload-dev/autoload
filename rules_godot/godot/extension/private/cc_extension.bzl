@@ -5,7 +5,7 @@ cc_library of the extension's code, its godot_extension_library and its godot_ex
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load(":extension.bzl", "extension_parts", "extension_rule")
-load(":extension_library.bzl", "godot_extension_library", "private_target_attrs", "rule_attrs")
+load(":extension_library.bzl", "LINKED_OPERATING_SYSTEMS", "godot_extension_library", "private_target_attrs", "rule_attrs")
 
 visibility(["//godot/extension"])
 
@@ -64,7 +64,12 @@ def _cc_extension_impl(
         visibility = visibility,
         target_compatible_with = kwargs.get("target_compatible_with"),
         **extension_parts(name, dict(
-            library = ":" + library,
+            # No library where godot_extension_library links none, so applications there
+            # report the extension as missing.
+            library = select({
+                Label("@platforms//os:" + operating_system): ":" + library
+                for operating_system in LINKED_OPERATING_SYSTEMS
+            } | {"//conditions:default": None}),
             data = data,
             resource_path = resource_path,
             compatibility_minimum = compatibility_minimum,
