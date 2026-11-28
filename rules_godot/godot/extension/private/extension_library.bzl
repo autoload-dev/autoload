@@ -14,7 +14,8 @@ load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolcha
 load("//godot/private:macros.bzl", "CALLER_PACKAGE")
 load(":ios_framework.bzl", "ios_framework")
 
-visibility(["//godot/extension", "//godot/extension/private"])
+# The web tests' fixtures stand in for a library another toolchain linked.
+visibility(["//godot/extension", "//godot/extension/private", "//godot/platforms/private/tests/web"])
 
 # The operating systems godot_extension_library links a library for: a shared library, a
 # framework or archive on iOS, or a side module on the web.

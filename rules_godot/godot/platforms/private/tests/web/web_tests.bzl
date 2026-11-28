@@ -14,6 +14,10 @@ load("@rules_testing//lib:truth.bzl", "matching")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_pack", "godot_resources")
 load("//godot:providers.bzl", "GodotWebAppInfo")
+load("//godot/extension:defs.bzl", "godot_extension")
+load("//godot/platforms/private:web.bzl", "emscripten_version")
+load("//godot/private/tests:fixture_files.bzl", "fixture_file")
+load(":web_fixtures.bzl", "linked_side_module")
 
 visibility("private")
 
@@ -160,12 +164,44 @@ def _loadable_pack_extensions_reach_the_page(env, target):
     package.argv().contains_predicate(matching.str_matches("*web_dlink_nothreads_*"))
     package.inputs().contains_predicate(matching.file_basename_equals("libhello.wasm"))
 
+def _side_module_extension(name, out, toolchain_id):
+    """An extension whose web library is a side module that toolchain_id linked; its resources target."""
+    fixture_file(name = name + "_file", out = out)
+    linked_side_module(name = name + "_module", library = ":" + name + "_file", toolchain_id = toolchain_id, tags = ["manual"])
+    godot_extension(
+        name = name + "_extension",
+        library = select({
+            "//godot/platforms:is_web": ":" + name + "_module",
+            "//conditions:default": None,
+        }),
+        resource_path = "%s/native.gdextension" % name.rpartition("_")[2],
+        tags = ["manual"],
+    )
+    godot_resources(name = name, deps = [":" + name + "_extension"], tags = ["manual"])
+    return ":" + name
+
+def _test_emscripten_mismatch_and_name_collision_fail(name):
+    # The ruleset's stable engine ships Emscripten 4.0.20 in its web templates.
+    other = _side_module_extension(name + "_other", name + "/other/libother.wasm", "emscripten-1.2.3")
+    first = _side_module_extension(name + "_first", name + "/first/libsame.wasm", "emscripten-4.0.20")
+    second = _side_module_extension(name + "_second", name + "/second/libsame.wasm", "")
+    _failure_test(name, [
+        ({}, [_PARITY + "main", other], "is built with Emscripten 1.2.3, but the runtime of Godot 4.7.2 for web_wasm32 with 4.0.20."),
+        ({}, [_PARITY + "main", first, second], "are both named libsame.wasm"),
+    ])
+
+def _test_emscripten_versions_are_named_strictly(env):
+    env.expect.that_str(emscripten_version("emscripten-4.0.20")).equals("4.0.20")
+    for identifier in ["emscripten-wasm", "emscripten-4.0", "emscripten-4.0.x", "clang-4.0.20", ""]:
+        env.expect.where(identifier = identifier).that_bool(emscripten_version(identifier) == None).equals(True)
+
 def _analyzes(env, target):
     _ = (env, target)  # @unused
 
 def web_test_suite(name):
     test_suite(
         name = name,
+        basic_tests = [_test_emscripten_versions_are_named_strictly],
         tests = [
             _test_web_app_provides_its_page,
             _test_variant_and_pwa_are_bazels,
@@ -174,5 +210,6 @@ def web_test_suite(name):
             _test_threads_take_only_their_template,
             _test_pwa_disabled_is_accepted,
             _test_loadable_pack_extensions_reach_the_page,
+            _test_emscripten_mismatch_and_name_collision_fail,
         ],
     )

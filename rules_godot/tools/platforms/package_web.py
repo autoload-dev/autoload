@@ -71,6 +71,18 @@ class Exporter:
         )
 
 
+@dataclasses.dataclass(frozen=True)
+class Delivery:
+    """
+    What the export delivers: its directory, the extensions' side modules beside the page,
+    and the sizes of the files the page loads.
+    """
+
+    site: Path
+    libraries: tuple[str, ...] = ()
+    file_sizes: Mapping[str, int] = dataclasses.field(default_factory=dict)
+
+
 # ==== Page ====================================================================
 
 
@@ -109,12 +121,7 @@ def is_pwa(facts: Facts) -> bool:
     return bool(facts.option("progressive_web_app/enabled"))
 
 
-def page_config(
-    facts: Facts,
-    file_sizes: Mapping[str, int],
-    web: Exporter,
-    libraries: Sequence[str] = (),
-) -> dict[str, Any]:
+def page_config(facts: Facts, delivery: Delivery, web: Exporter) -> dict[str, Any]:
     """Return the Engine configuration _fix_html writes into the page."""
     worker = (
         {"serviceWorker": f"{web.page_name}.service.worker.js"} if is_pwa(facts) else {}
@@ -124,11 +131,11 @@ def page_config(
         "experimentalVK": facts.option("html/experimental_virtual_keyboard"),
         "focusCanvas": facts.option("html/focus_canvas_on_start"),
         # The extensions' side modules, which load from beside the page.
-        "gdextensionLibs": list(libraries),
+        "gdextensionLibs": list(delivery.libraries),
         "executable": web.page_name,
         # An export without debug flags passes the engine no arguments.
         "args": [],
-        "fileSizes": dict(file_sizes),
+        "fileSizes": dict(delivery.file_sizes),
         "ensureCrossOriginIsolationHeaders": facts.option(
             "progressive_web_app/ensure_cross_origin_isolation_headers"
         ),
@@ -163,13 +170,7 @@ def _splash_classes(facts: Facts) -> str:
     )
 
 
-def page(
-    shell: str,
-    facts: Facts,
-    file_sizes: Mapping[str, int],
-    web: Exporter,
-    libraries: Sequence[str] = (),
-) -> str:
+def page(shell: str, facts: Facts, delivery: Delivery, web: Exporter) -> str:
     """
     Return the HTML shell with its placeholders filled, as _fix_html fills them.
 
@@ -181,7 +182,7 @@ def page(
         "$GODOT_URL": web.page_name + ".js",
         "$GODOT_PROJECT_NAME": str(facts.setting("application/config/name") or ""),
         "$GODOT_HEAD_INCLUDE": _head_include(facts, web),
-        "$GODOT_CONFIG": godot_json(page_config(facts, file_sizes, web, libraries)),
+        "$GODOT_CONFIG": godot_json(page_config(facts, delivery, web)),
         "$GODOT_SPLASH_COLOR": "#"
         + color_html(facts.setting("application/boot_splash/bg_color")),
         "$GODOT_SPLASH_CLASSES": _splash_classes(facts),
@@ -223,13 +224,11 @@ def _cache_version(site: Path, files: list[str]) -> str:
     return digest.hexdigest()[:20]
 
 
-def service_worker(
-    template: str, facts: Facts, site: Path, web: Exporter, libraries: Sequence[str] = ()
-) -> str:
+def service_worker(template: str, facts: Facts, delivery: Delivery, web: Exporter) -> str:
     """Return Godot's service worker with its placeholders filled, as _build_pwa does."""
-    installed, on_demand = _cached_files(facts, web, libraries)
+    installed, on_demand = _cached_files(facts, web, delivery.libraries)
     replacements = {
-        "___GODOT_VERSION___": _cache_version(site, installed + on_demand),
+        "___GODOT_VERSION___": _cache_version(delivery.site, installed + on_demand),
         "___GODOT_NAME___": _project_name(facts, web)[: web.cache_name_length],
         "___GODOT_OFFLINE_PAGE___": f"{web.page_name}.offline.html",
         "___GODOT_ENSURE_CROSSORIGIN_ISOLATION_HEADERS___": _godot_bool(
@@ -358,13 +357,10 @@ def check_pwa_icons(facts: Facts, web: Exporter) -> None:
 
 
 def write_pwa(
-    args: argparse.Namespace,
-    facts: Facts,
-    site: Path,
-    web: Exporter,
-    libraries: Sequence[str] = (),
+    args: argparse.Namespace, facts: Facts, delivery: Delivery, web: Exporter
 ) -> None:
     """Write the progressive web app's files beside the page."""
+    site = delivery.site
     check_pwa_icons(facts, web)
     for size in web.pwa_icon_sizes:
         shutil.copyfile(
@@ -375,7 +371,7 @@ def write_pwa(
     template = _read(args.runtime / "godot.service.worker.js")
     _write(
         site / f"{web.page_name}.service.worker.js",
-        service_worker(template, facts, site, web, libraries),
+        service_worker(template, facts, delivery, web),
     )
     (site / f"{web.page_name}.manifest.json").write_bytes(
         manifest(facts, web).encode("utf-8")
@@ -433,6 +429,19 @@ def _renderer_note(facts: Facts) -> None:
         )
 
 
+def _deliver(args: argparse.Namespace, site: Path, web: Exporter) -> Delivery:
+    """Copy the extensions' libraries, as Godot's export does beside the page, and the PCK."""
+    for library in args.extension:
+        shutil.copyfile(library, site / library.name)
+    shutil.copyfile(args.pack, site / f"{web.page_name}.pck")
+    loaded = [f"{web.page_name}.pck", f"{web.page_name}.wasm"]
+    return Delivery(
+        site=site,
+        libraries=tuple(library.name for library in args.extension),
+        file_sizes={name: (site / name).stat().st_size for name in loaded},
+    )
+
+
 def export(args: argparse.Namespace) -> None:
     web = Exporter.load(json.loads(args.profile.read_text(encoding="utf-8")))
     facts = Facts(json.loads(args.facts.read_text(encoding="utf-8")))
@@ -440,18 +449,9 @@ def export(args: argparse.Namespace) -> None:
     site: Path = args.output
     site.mkdir(parents=True, exist_ok=True)
     copy_template(args.runtime, site, is_pwa(facts), web)
-    # Godot's export copies each extension's library beside the page, under its own name.
-    libraries = []
-    for library in args.extension:
-        shutil.copyfile(library, site / library.name)
-        libraries.append(library.name)
-    shutil.copyfile(args.pack, site / f"{web.page_name}.pck")
-    file_sizes = {
-        f"{web.page_name}.pck": (site / f"{web.page_name}.pck").stat().st_size,
-        f"{web.page_name}.wasm": (site / f"{web.page_name}.wasm").stat().st_size,
-    }
+    delivery = _deliver(args, site, web)
     shell = _read(args.shell or args.runtime / "godot.html")
-    filled = page(shell, facts, file_sizes, web, libraries)
+    filled = page(shell, facts, delivery, web)
     if is_pwa(facts) and facts.option(
         "progressive_web_app/ensure_cross_origin_isolation_headers"
     ):
@@ -459,7 +459,7 @@ def export(args: argparse.Namespace) -> None:
     _write(site / f"{web.page_name}.html", filled)
     copy_images(args.images, site, facts, web)
     if is_pwa(facts):
-        write_pwa(args, facts, site, web, libraries)
+        write_pwa(args, facts, delivery, web)
     _renderer_note(facts)
     _hosting_note(facts)
     write_zip(

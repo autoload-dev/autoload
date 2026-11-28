@@ -91,7 +91,10 @@ class AnalysisDefaultsTest(unittest.TestCase):
 class PageTest(unittest.TestCase):
     def test_placeholders_follow_the_export_as_godot_fills_them(self) -> None:
         page = package_web.page(
-            _SHELL, Facts(_FACTS), {"index.pck": 3, "index.wasm": 5}, _WEB
+            _SHELL,
+            Facts(_FACTS),
+            package_web.Delivery(Path("."), file_sizes={"index.pck": 3, "index.wasm": 5}),
+            _WEB,
         )
         self.assertIn("<title>Game</title>", page)
         self.assertIn(
@@ -111,7 +114,12 @@ class PageTest(unittest.TestCase):
         )
 
     def test_every_line_ends_with_a_newline_as_godots_replacement_writes_it(self) -> None:
-        self.assertEqual("a\nb\n\n", package_web.page("a\nb\n", Facts(_FACTS), {}, _WEB))
+        self.assertEqual(
+            "a\nb\n\n",
+            package_web.page(
+                "a\nb\n", Facts(_FACTS), package_web.Delivery(Path(".")), _WEB
+            ),
+        )
 
 
 _PWA_FACTS = _FACTS | {
@@ -177,7 +185,9 @@ class ProgressiveWebAppTest(unittest.TestCase):
         self.assertEqual(["index.wasm", "index.pck"], without)
 
     def test_the_page_lists_the_extensions_side_modules(self) -> None:
-        config = package_web.page_config(Facts(_FACTS), {}, _WEB, ["libsqlite.wasm"])
+        config = package_web.page_config(
+            Facts(_FACTS), package_web.Delivery(Path("."), ("libsqlite.wasm",)), _WEB
+        )
         self.assertEqual(["libsqlite.wasm"], config["gdextensionLibs"])
 
     def test_cache_version_follows_the_cached_files(self) -> None:
@@ -187,13 +197,21 @@ class ProgressiveWebAppTest(unittest.TestCase):
         for name in installed + on_demand:
             (site / name).write_text(name)
         template = "const CACHE_VERSION = '___GODOT_VERSION___';"
-        first = package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+        first = package_web.service_worker(
+            template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+        )
         self.assertEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+            first,
+            package_web.service_worker(
+                template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+            ),
         )
         (site / "index.pck").write_text("another pack")
         self.assertNotEqual(
-            first, package_web.service_worker(template, Facts(_PWA_FACTS), site, _WEB)
+            first,
+            package_web.service_worker(
+                template, Facts(_PWA_FACTS), package_web.Delivery(site), _WEB
+            ),
         )
 
 
