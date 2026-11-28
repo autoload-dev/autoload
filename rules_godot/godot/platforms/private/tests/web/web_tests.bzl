@@ -100,6 +100,23 @@ def _test_threads_need_isolation(name):
 def _isolation_is(env, target):
     env.expect.that_str(target[GodotWebAppInfo].cross_origin_isolation).equals(env.ctx.attr.expected)
 
+def _test_threads_take_only_their_template(name):
+    analysis_test(
+        name = name,
+        target = _PARITY + "app",
+        impl = _threads_take_only_their_template,
+        attr_values = _SMALL,
+        config_settings = _THREADS,
+    )
+
+# The packager reads only the files of the threaded template, and the engine check its
+# godot.wasm, not those of the template without threads.
+def _threads_take_only_their_template(env, target):
+    for mnemonic in ["GodotWebPackage", "GodotEngineVersion"]:
+        action = env.expect.that_target(target).action_named(mnemonic)
+        action.inputs().contains_predicate(matching.file_path_matches("*/web_release/godot.wasm"))
+        action.inputs().not_contains_predicate(matching.file_path_matches("*web_nothreads_*"))
+
 def _test_csharp_project_fails(name):
     godot_resources(
         name = name + "_scripts",
@@ -129,6 +146,7 @@ def web_test_suite(name):
             _test_variant_and_pwa_are_bazels,
             _test_csharp_project_fails,
             _test_threads_need_isolation,
+            _test_threads_take_only_their_template,
             _test_pwa_disabled_is_accepted,
         ],
     )

@@ -74,7 +74,7 @@ def _isolation(pack, threads):
     ensures = _authored_true(pack, "progressive_web_app/ensure_cross_origin_isolation_headers")
     return "service_worker" if pwa and ensures else "headers"
 
-def _package(ctx, pack, runtime, name):
+def _package(ctx, pack, template, name):
     """Write the web export's directory, named name, and its ZIP; return both."""
     site = ctx.actions.declare_directory(ctx.label.name + "/" + name)
     archive = ctx.actions.declare_file(ctx.label.name + "/" + name + ".zip")
@@ -88,7 +88,7 @@ def _package(ctx, pack, runtime, name):
         if file
     }
     args = ctx.actions.args()
-    args.add("--runtime", _template(ctx, runtime).dirname)
+    args.add("--runtime", template.dirname)
     args.add("--pack", pack.pack_file)
     args.add("--facts", pack.facts)
     args.add("--analysis-defaults", json.encode(engine_profile(pack.version)["web_analysis_defaults"]))
@@ -102,10 +102,7 @@ def _package(ctx, pack, runtime, name):
     ctx.actions.run(
         executable = ctx.executable._packager,
         arguments = [args],
-        inputs = depset(
-            [pack.pack_file, pack.facts] + pack.icons + files.values(),
-            transitive = [runtime.files],
-        ),
+        inputs = [pack.pack_file, pack.facts] + pack.icons + files.values() + template.files,
         outputs = [site, archive],
         mnemonic = "GodotWebPackage",
         progress_message = "Packaging web application %{label}",
@@ -113,12 +110,22 @@ def _package(ctx, pack, runtime, name):
     return site, archive
 
 def _template(ctx, runtime):
-    """The godot.wasm of the runtime's template that the export platform needs."""
+    """
+    The runtime's template that the export platform needs.
+
+    Its godot.wasm, its directory and its files, the only ones of the runtime that the
+    application reads.
+    """
     kind = "threads" if _threads(ctx) else "nothreads"
     templates = getattr(runtime, "web_templates", None) or {"nothreads": runtime.executable}
     if kind not in templates:
         fail("%s: the web runtime %s has no template with %s" % (ctx.label, runtime.origin, kind))
-    return templates[kind]
+    wasm = templates[kind]
+    return struct(
+        wasm = wasm,
+        dirname = wasm.dirname,
+        files = [file for file in runtime.files.to_list() if file.dirname == wasm.dirname],
+    )
 
 def _threads(ctx):
     return ctx.target_platform_has_constraint(ctx.attr._threads[platform_common.ConstraintValueInfo])
@@ -128,10 +135,13 @@ def _web_application_impl(ctx):
     runtime = ctx.attr.runtime[GodotRuntimeInfo]
     _check_inputs(ctx, pack, runtime)
     name = ctx.attr.app_name or ctx.label.name
-    site, archive = _package(ctx, pack, runtime, name)
+    template = _template(ctx, runtime)
+    site, archive = _package(ctx, pack, template, name)
+
+    # The engine version of the template the application ships.
     validation = check_engine(
         ctx,
-        {"--library": depset([runtime.executable])} | pack_facts(pack),
+        {"--library": depset([template.wasm])} | pack_facts(pack),
         engine = ctx.attr.runtime,
         pack = pack,
     )
