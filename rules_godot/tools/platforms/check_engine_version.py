@@ -30,7 +30,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO
 from xml.etree import ElementTree
 
-from tools.platforms.native_symbols import native_slices
+from tools.platforms.native_symbols import macho_object_slices, native_slices
 
 # ==== Versions ================================================================
 
@@ -199,21 +199,28 @@ _IOS_EXPORT_PLATFORMS = {
 }
 
 
-def require_ios_platform_slice(path: Path, cpu: str, sdk: str) -> None:
-    """
-    Fail unless a static library of an iOS engine has objects of cpu and sdk.
-
-    An XCFramework can list a CPU its library lacks, such as the arm64 Simulator
-    of Godot 4.7.2's templates; without this check, the link fails on missing
-    symbols. A library without native objects is not decided.
-    """
+def _ios_file_slices(path: Path) -> dict[str, str]:
     if not path.stat().st_size:
-        return
+        return {}
     with (
         path.open("rb") as source,
         mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data,
     ):
-        slices = native_slices(data)
+        # LLVM bitcode has no Mach-O header. The linker handles it as it does bitcode
+        # inside an archive, whose members carry no Mach-O slice metadata either.
+        if data[:4] in (b"BC\xc0\xde", b"\xde\xc0\x17\x0b"):
+            return {}
+        return macho_object_slices(data) if path.suffix == ".o" else native_slices(data)
+
+
+def require_ios_platform_slice(path: Path, cpu: str, sdk: str) -> None:
+    """
+    Fail unless an iOS engine object or archive supports the CPU and SDK.
+
+    An XCFramework can list a CPU its library lacks, such as the arm64 Simulator
+    of Godot 4.7.2's templates. The check still verifies the CPU when a Mach-O object names no SDK.
+    """
+    slices = _ios_file_slices(path)
     if not slices or slices.get(cpu) in (sdk, ""):
         return
     available = sorted(
@@ -235,8 +242,9 @@ def require_ios_platform_slice(path: Path, cpu: str, sdk: str) -> None:
         if export_platforms
         else "Use"
     )
+    kind = "object" if path.suffix == ".o" else "library"
     raise SystemExit(
-        f"The iOS engine library {path.name} has no {requested} slice; it has "
+        f"The iOS engine {kind} {path.name} has no {requested} slice; it has "
         f"{names or 'no iOS objects'}. {alternative} a source-built engine for "
         f"{requested}"
     )
@@ -296,12 +304,10 @@ def _check_android_abi(args: argparse.Namespace) -> None:
 
 
 def _check_ios_platform_slice(args: argparse.Namespace) -> None:
-    """Fail unless every iOS engine library has objects of the export's platform slice."""
+    """Report all iOS link inputs that cannot serve the export's platform slice."""
     if not args.ios_platform_slice:
         return
     cpu, sdk = args.ios_platform_slice.split(":")
-    # Check every library before failing. Only the findings of all libraries together
-    # show whether any export platform links.
     problems = []
     for path in args.ios_library:
         try:
@@ -335,10 +341,7 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help=(
-            "Static library of an iOS engine, which needs objects of "
-            "--ios-platform-slice."
-        ),
+        help="Object or static library whose Mach-O slice must match --ios-platform-slice.",
     )
     parser.add_argument(
         "--ios-platform-slice",

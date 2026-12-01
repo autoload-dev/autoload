@@ -185,11 +185,12 @@ _ios_shell = rule(
     } | SHELL_ATTRS | RELEASE_ATTRS,
 )
 
-def _static_libraries(runtime):
-    """The static libraries a runtime target links."""
+def _runtime_link_files(runtime):
+    """The static libraries and direct object files a runtime target links."""
     if CcInfo not in runtime:
         return []
-    return [
+    objects = getattr(runtime[OutputGroupInfo], "engine_objects", depset()) if OutputGroupInfo in runtime else depset()
+    return objects.to_list() + [
         archive
         for linker_input in runtime[CcInfo].linking_context.linker_inputs.to_list()
         for library in linker_input.libraries
@@ -227,14 +228,14 @@ def _ios_extension_libraries_impl(ctx):
         flags.extend(["-Wl,-u,_" + extension.entry_symbol, "-Wl,-exported_symbol,_" + extension.entry_symbol])
         extension_cc_infos.append(library.cc_info)
 
-    # The Godot libraries name the engine's version. Every library needs objects of
-    # the platform slice, which the metadata of an XCFramework does not guarantee.
-    libraries = _static_libraries(ctx.attr.runtime)
+    # Check the native files for this platform slice. XCFramework metadata alone
+    # does not guarantee that its archives contain the required slice.
+    native_files = _runtime_link_files(ctx.attr.runtime)
     validation = check_engine(
         ctx,
         {
-            "--library": depset([library for library in libraries if "godot" in library.basename]),
-            "--ios-library": depset(libraries),
+            "--library": depset([file for file in native_files if "godot" in file.basename]),
+            "--ios-library": depset(native_files),
         } | pack_facts(pack),
         engine = ctx.attr.runtime,
         values = {"--ios-platform-slice": platform.cpu + ":ios_" + platform.environment},
@@ -276,7 +277,7 @@ _ios_extension_libraries = rule(
             mandatory = True,
         ),
         "runtime": attr.label(
-            doc = "The runtime: the engine library, whose archive names its version.",
+            doc = "The iOS runtime whose native link inputs are checked against the selected platform slice.",
             mandatory = True,
         ),
     } | PLATFORM_ATTRS | ENGINE_CHECK_ATTRS,

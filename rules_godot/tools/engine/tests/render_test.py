@@ -386,6 +386,19 @@ class RuntimeVariantRenderTest(unittest.TestCase):
             build = (root / "BUILD.bazel").read_text()
             self.assertIn("filegroup(name = 'pinned')", build)
 
+    def test_ios_engine_supplies_link_inputs_to_the_application(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_tree(root, {"core/a.cpp": "int x;", "core/core_builders.py": ""})
+            graph = _graph([["cc", [], ["."], ["core/a.cpp"]]])
+            args = _variant_args(platform="ios", environment="simulator")
+            render(args, graph, root)
+            build = (root / "BUILD.bazel").read_text()
+        link = _rule(build, "_engine_link_inputs")
+        self.assertIn("godot_ios_engine_link_inputs(", link)
+        self.assertIn("deps = [':_engine_library']", link)
+        self.assertIn("deps = [':_engine_link_inputs']", _rule(build, "engine_library"))
+
     def test_variants_share_one_package_and_select_on_the_build_profile(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

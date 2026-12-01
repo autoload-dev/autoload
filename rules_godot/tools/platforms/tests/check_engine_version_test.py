@@ -114,6 +114,24 @@ class CheckEngineVersionTest(unittest.TestCase):
             self.check_engine(*libraries, "--ios-platform-slice", "arm64:ios_device")
         self.check_engine(*libraries, "--ios-platform-slice", "x86_64:ios_simulator")
 
+    def test_ios_engine_objects_match_the_platform_slice(self) -> None:
+        obj = self.root / "engine.o"
+        obj.write_bytes(macho(cpu="arm64", sdk="ios_simulator"))
+        bitcode = self.root / "optimized.o"
+        bitcode.write_bytes(b"BC\xc0\xde" + bytes(20))
+        files = ["--ios-library", str(obj), "--ios-library", str(bitcode)]
+        self.check_engine(*files, "--ios-platform-slice", "arm64:ios_simulator")
+        with self.assertRaisesRegex(SystemExit, r"iOS engine object engine\.o"):
+            self.check_engine(*files, "--ios-platform-slice", "arm64:ios_device")
+
+    def test_ios_engine_objects_without_sdk_still_need_the_cpu_slice(self) -> None:
+        obj = self.root / "assembly.o"
+        obj.write_bytes(macho(cpu="arm64"))
+        files = ["--ios-library", str(obj)]
+        self.check_engine(*files, "--ios-platform-slice", "arm64:ios_simulator")
+        with self.assertRaisesRegex(SystemExit, r"iOS engine object assembly\.o"):
+            self.check_engine(*files, "--ios-platform-slice", "x86_64:ios_simulator")
+
     def test_engine_aar_ships_the_engine_library_of_the_platform_slice_abi(self) -> None:
         native_libs = self.root / "native_libs.zip"
         with zipfile.ZipFile(native_libs, "w") as archive:

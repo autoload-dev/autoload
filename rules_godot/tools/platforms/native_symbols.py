@@ -203,6 +203,12 @@ def _macho_identity(data: Binary, offset: int, size: int) -> tuple[str, str | No
     return cpu, sdk
 
 
+def macho_object_slices(data: Binary) -> dict[str, str]:
+    """Return a Mach-O object's CPU and SDK. An empty value means no SDK is named."""
+    cpu, sdk = _macho_identity(data, 0, len(data))
+    return {cpu: sdk or ""}
+
+
 def _macho_slice(data: Binary, offset: int, size: int) -> tuple[str, str]:
     """Return the CPU and Apple SDK of the thin Mach-O file at offset."""
     cpu, sdk = _macho_identity(data, offset, size)

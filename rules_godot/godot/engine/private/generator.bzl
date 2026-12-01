@@ -5,7 +5,7 @@ Consumer BUILD files should use godot/engine:defs.bzl and repositories.bzl.
 Generated repositories with consumer-chosen names load it, so its load visibility
 is public.
 
-Sections: Source generator, Revision and headers, Source library and binary.
+Sections: Source generator, Revision and headers, Direct Apple link inputs, Source library and binary.
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
@@ -373,7 +373,7 @@ godot_source_headers = rule(
     provides = [CcInfo],
 )
 
-# ==== Source library and binary ===============================================
+# ==== Direct Apple link inputs ================================================
 
 def _direct_link_objects(library):
     if not library.alwayslink:
@@ -409,26 +409,32 @@ def _remaining_linker_input(linker_input, engine_label, objects):
         linkstamps = depset(linker_input.linkstamps),
     )
 
-def _macos_engine_link_inputs_impl(ctx):
-    target = ctx.attr.engine
-    engine = target[CcInfo]
+def _engine_link_inputs(target):
     objects = []
     linker_inputs = [
         _remaining_linker_input(linker_input, target.label, objects)
-        for linker_input in engine.linking_context.linker_inputs.to_list()
+        for linker_input in target[CcInfo].linking_context.linker_inputs.to_list()
     ]
+    return struct(objects = depset(objects), linker_inputs = linker_inputs)
+
+def _engine_cc_info(target, linker_inputs):
+    return CcInfo(
+        compilation_context = target[CcInfo].compilation_context,
+        linking_context = cc_common.create_linking_context(
+            linker_inputs = depset(linker_inputs, order = "topological"),
+        ),
+    )
+
+def _macos_engine_link_inputs_impl(ctx):
+    target = ctx.attr.engine
+    inputs = _engine_link_inputs(target)
     providers = [
         DefaultInfo(
-            files = depset(objects),
+            files = inputs.objects,
             data_runfiles = target[DefaultInfo].data_runfiles,
             default_runfiles = target[DefaultInfo].default_runfiles,
         ),
-        CcInfo(
-            compilation_context = engine.compilation_context,
-            linking_context = cc_common.create_linking_context(
-                linker_inputs = depset(linker_inputs, order = "topological"),
-            ),
-        ),
+        _engine_cc_info(target, inputs.linker_inputs),
     ]
     if InstrumentedFilesInfo in target:
         providers.append(target[InstrumentedFilesInfo])
@@ -450,6 +456,47 @@ godot_macos_engine_link_inputs = rule(
         ),
     },
 )
+
+def _ios_engine_link_inputs_impl(ctx):
+    target = ctx.attr.deps[0]
+    inputs = _engine_link_inputs(target)
+    groups = target[OutputGroupInfo] if OutputGroupInfo in target else OutputGroupInfo()
+    if not inputs.objects:
+        return [target[DefaultInfo], target[CcInfo], groups]
+
+    # rules_apple takes CcInfo, so pass ld the objects through its filelist format.
+    filelist = ctx.actions.declare_file(ctx.label.name + ".filelist")
+    args = ctx.actions.args()
+    args.add_all(inputs.objects)
+    args.set_param_file_format("multiline")
+    ctx.actions.write(filelist, args)
+    filelist_input = cc_common.create_linker_input(
+        owner = ctx.label,
+        user_link_flags = ["-Wl,-filelist," + filelist.path],
+        additional_inputs = depset([filelist], transitive = [inputs.objects]),
+    )
+    return [
+        target[DefaultInfo],
+        OutputGroupInfo(**({name: getattr(groups, name) for name in dir(groups)} | {
+            "engine_objects": inputs.objects,
+        })),
+        _engine_cc_info(target, [filelist_input] + inputs.linker_inputs),
+    ]
+
+godot_ios_engine_link_inputs = rule(
+    doc = "Supply the source-built engine's object files to the final iOS link through CcInfo.",
+    implementation = _ios_engine_link_inputs_impl,
+    attrs = {
+        "deps": attr.label_list(
+            doc = "The generated native engine library. Named deps for rules_apple's aspects.",
+            mandatory = True,
+            allow_empty = False,
+            providers = [CcInfo],
+        ),
+    },
+)
+
+# ==== Source library and binary ===============================================
 
 GodotEngineVersionInfo = provider(
     doc = "The version a source-built engine names, carried by the recipe outputs that declare it.",

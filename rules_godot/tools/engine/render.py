@@ -154,7 +154,7 @@ def header_rules(args: argparse.Namespace, uses_swift: bool) -> list[str]:
             f'load("{args.swift_repository}//swift:swift_library.bzl", "swift_library")'
         )
     lines += [
-        f'load("{args.generator_bzl}", "godot_source_generator", "godot_source_headers", "godot_source_library", "godot_source_binary", "godot_source_revision", "godot_define_analysis", "godot_source_defines", "godot_profile_independent", "godot_custom_module", "godot_macos_engine_link_inputs")',
+        f'load("{args.generator_bzl}", "godot_source_generator", "godot_source_headers", "godot_source_library", "godot_source_binary", "godot_source_revision", "godot_define_analysis", "godot_source_defines", "godot_profile_independent", "godot_custom_module", "godot_macos_engine_link_inputs", "godot_ios_engine_link_inputs")',
         # Without module maps, whose contents name the configuration's output directory, the
         # engine's compile actions keep one cache key in every configuration under path
         # mapping. The engine's sources, Swift's included, need none.
@@ -572,11 +572,18 @@ def _engine_rules(
         }
         return [
             Rule("objc_library", "_engine_library", native | library | compatibility),
-            _source_rule(args, graph, "engine_library", ":_engine_library"),
+            Rule(
+                "godot_ios_engine_link_inputs",
+                "_engine_link_inputs",
+                {"deps": [":_engine_library"], "visibility": _PRIVATE},
+            ),
+            _source_rule(args, graph, "engine_library", ":_engine_link_inputs"),
         ]
     library: dict[str, object] = {"deps": dependencies, "linkopts": graph["linkopts"]}
     rules = [Rule("cc_library", "engine_library", native | library | compatibility)]
     linked: dict[str, object] = {"deps": [":engine_library"], "linkstatic": True}
+    # Linux and Android toolchains with supports_start_end_lib expand alwayslink
+    # libraries into their object files and keep the toolchain's PIC and LTO handling.
     if args.platform == "android":
         shared = native | linked | {"linkshared": True} | compatibility
         return rules + [

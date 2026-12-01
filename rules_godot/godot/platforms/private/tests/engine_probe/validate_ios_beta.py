@@ -155,13 +155,13 @@ def accesskit_symbols(library: Path, directory: Path) -> tuple[str, list[str]]:
 
 
 def selected_libraries(paths: list[Path]) -> tuple[list[dict[str, Any]], bytes]:
-    """Return the selected engine libraries' facts and their joined bytes."""
+    """Return facts and joined bytes for the selected engine link inputs."""
     libraries, library_bytes = [], []
     for path in paths:
         data = path.read_bytes()
         cpus = command(["/usr/bin/xcrun", "lipo", "-archs", path]).split()
         if "arm64" not in cpus:
-            raise ValueError("Selected engine archive has no arm64 slice: " + str(path))
+            raise ValueError("Selected engine input has no arm64 slice: " + str(path))
         libraries.append(
             {
                 "path": str(path),
@@ -276,17 +276,15 @@ def separate_resources(args: argparse.Namespace) -> dict[str, str]:
 
 def verify(args: argparse.Namespace) -> dict[str, Any]:
     check_mode(args.kind, args.expected_environment, args.artifact is not None)
-    # Read the actual selected engine libraries. A source-built engine consists
-    # of multiple per-configuration archives; no empty wrapper archive qualifies.
     libraries, library_bytes = selected_libraries(args.engine_library)
-    archive_version = engine_version(library_bytes, args.kind)
+    input_version = engine_version(library_bytes, args.kind)
     with tempfile.TemporaryDirectory(prefix="godot-ios-beta-") as temporary:
         files = linked(args, Path(temporary))
         executable_bytes = files.executable.read_bytes()
         version = engine_version(executable_bytes, args.kind)
-        if version != archive_version:
+        if version != input_version:
             raise ValueError(
-                "Linked iOS engine version does not match the selected engine archives"
+                "Linked iOS engine version does not match the selected engine inputs"
             )
         cpus, platform_build = check_executable(
             files.executable, args.expected_environment
@@ -374,10 +372,7 @@ def main() -> None:
         action="extend",
         nargs="+",
         required=True,
-        help=(
-            "Actual selected engine libraries; accepts a source compile-group glob or "
-            "repeated options"
-        ),
+        help="Selected prebuilt engine archive or source-built engine object files.",
     )
     parser.add_argument(
         "--accesskit-library",

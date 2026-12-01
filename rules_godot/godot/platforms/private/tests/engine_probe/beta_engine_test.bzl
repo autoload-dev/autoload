@@ -38,8 +38,9 @@ _EDGES = [
     "srcs",
 ]
 
-def _static_archives(target):
-    return [
+def _ios_link_files(target):
+    objects = getattr(target[OutputGroupInfo], "engine_objects", depset()) if OutputGroupInfo in target else depset()
+    return objects.to_list() + [
         library.static_library or library.pic_static_library
         for linker in target[CcInfo].linking_context.linker_inputs.to_list()
         for library in linker.libraries
@@ -47,10 +48,10 @@ def _static_archives(target):
     ]
 
 def _engine_files(target, ctx):
-    """Return the engine's archives, AAR or library, when the target is one of them."""
+    """Collect the link inputs and artifacts of the selected iOS or Android engine."""
     files = []
     if CcInfo in target and target.label.name in ["engine_library", "release", "ios_release"]:
-        files += _static_archives(target)
+        files += _ios_link_files(target)
     if ctx.rule.kind == "godot_android_engine_aar" or target.label.name in ["godot", "libgodot_android.so"]:
         files += target[DefaultInfo].files.to_list()
     return files
@@ -76,10 +77,8 @@ def _dependency_inputs(ctx):
     return transitive
 
 def _inputs_impl(target, ctx):
-    # Follow the actual Apple/Android transitions rather than resolving a second engine or
-    # pack configuration. These identities are private target names of the engine
-    # repositories, including the source generator's compile archives; the engine AAR is
-    # known by its rule, since godot_android_runtime names it after the runtime.
+    # Follow the Apple and Android transitions to see the same engine and pack as
+    # the app. Find the Android AAR by rule kind because its name varies by runtime.
     files = []
     if GodotPackInfo in target:
         files.append(target[GodotPackInfo].pack_file)
@@ -153,15 +152,13 @@ def _android_inputs(ctx, outputs, inputs):
         runfiles = runfiles,
     )
 
-def _compile_archives(inputs):
-    libraries = [
-        f
-        for f in inputs
-        if f.basename.startswith("lib_objects_") and not ".pic." in f.basename
-    ]
-    if not libraries:
-        fail("No source-built engine compile archives found in the application graph")
-    return libraries
+def _ios_engine_inputs(inputs):
+    objects = [file for file in inputs if file.extension == "o"]
+    if not objects:
+        fail("No source-built engine object files found in the application graph")
+
+    # The toolchain can still choose an archive when a source has both PIC and non-PIC objects.
+    return objects + [file for file in inputs if file.basename.startswith("lib_objects_")]
 
 def _ios_inputs(ctx, outputs, inputs):
     """Return the iOS inspector's arguments: the official device link's files or the source-built app."""
@@ -177,7 +174,7 @@ def _ios_inputs(ctx, outputs, inputs):
     else:
         environment = "simulator"
         pairs = [("--artifact", _one(outputs, ".app"))]
-        libraries = _compile_archives(inputs)
+        libraries = _ios_engine_inputs(inputs)
     return struct(
         arguments = ["--expected-environment " + environment],
         pairs = pairs + [("--engine-library", file) for file in libraries],
