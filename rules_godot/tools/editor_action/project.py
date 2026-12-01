@@ -130,7 +130,9 @@ def initialize(manifest: dict, output: Path, execroot: Path) -> None:
     Derive the editor state that source runs start from: Godot's global
     script-class and UID caches and anything its final scan adds.
     """
-    with staged_project(manifest, execroot, "godot-initialize-") as staged:
+    with staged_project(
+        manifest, execroot, output.parent / "godot-initialize-"
+    ) as staged:
         work, root, _ = staged
         join_action(root, work, "initialize")
         changed, record = _import_changes(manifest, execroot, staged, root)
