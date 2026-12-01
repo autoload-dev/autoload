@@ -2,7 +2,7 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//godot:providers.bzl", "GodotDesktopAppInfo")
-load(":desktop.bzl", "desktop_result")
+load(":desktop.bzl", "DESKTOP_ARCHIVE_ATTRS", "archive_desktop_bundle", "desktop_result")
 load(":launch.bzl", "LAUNCH_ATTRS")
 
 visibility(["//godot/platforms/private/tests", "//godot/private"])
@@ -26,7 +26,6 @@ def _sign_impl(ctx):
     args = ctx.actions.args()
     args.add("--input", app.bundle.path)
     args.add("--output", bundle.path)
-    args.add("--archive", archive)
     args.add("--codesigning-tool", tool.executable)
     args.add("--identity", identity)
     inputs = [app.bundle]
@@ -40,12 +39,14 @@ def _sign_impl(ctx):
         executable = ctx.executable._signer,
         tools = [tool],
         inputs = inputs,
-        outputs = [bundle, archive],
+        outputs = [bundle],
         arguments = [args],
         execution_requirements = requirements,
         mnemonic = "GodotMacosSign",
         progress_message = "Signing %{label}",
     )
+
+    archive_desktop_bundle(ctx, bundle, archive, "macos", requirements)
 
     # Signing keeps the UUIDs the application's debug symbols match.
     groups = ctx.attr.app[OutputGroupInfo]
@@ -92,7 +93,7 @@ godot_macos_sign = rule(
             executable = True,
             cfg = "exec",
         ),
-    } | LAUNCH_ATTRS,
+    } | DESKTOP_ARCHIVE_ATTRS | LAUNCH_ATTRS,
     toolchains = [_MAC_TOOLS],
     exec_compatible_with = ["@platforms//os:osx"],
 )

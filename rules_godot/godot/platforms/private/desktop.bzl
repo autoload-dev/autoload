@@ -295,18 +295,18 @@ def _desktop_application_impl(ctx):
     args.add("--cpu", pack.cpus[0])
     args.add("--pack", pack.pack_file)
     args.add("--output", bundle.path)
-    args.add("--archive", archive)
     args.add("--app-name", name)
     args.add("--manifest", manifest)
     inputs += [source for source, _ in copies]
     ctx.actions.run(
         executable = ctx.executable._packager,
         inputs = depset(inputs, transitive = [runtime.files]),
-        outputs = [bundle, archive],
+        outputs = [bundle],
         arguments = [args],
         mnemonic = "GodotDesktopPackage",
         progress_message = "Bundling %{label}",
     )
+    archive_desktop_bundle(ctx, bundle, archive, operating_system)
     debug_symbols = ctx.actions.declare_file(ctx.label.name + "/" + name + "_debug_symbols.zip")
     symbols_zip(ctx, packaged_binaries.symbols, debug_symbols)
     return desktop_result(
@@ -321,6 +321,39 @@ def _desktop_application_impl(ctx):
         runtime_component = ctx.attr.runtime[GodotComponentInfo] if GodotComponentInfo in ctx.attr.runtime else None,
         missing_extension_libraries = missing_extension_libraries_report(ctx.attr.pack),
     )
+
+def archive_desktop_bundle(ctx, bundle, archive, operating_system, execution_requirements = {}):
+    """
+    Archive a materialized desktop bundle on demand.
+
+    Args:
+        ctx: Rule context carrying the desktop archiver.
+        bundle: Assembled bundle tree to read.
+        archive: Declared distribution archive.
+        operating_system: Desktop operating system determining the archive format.
+        execution_requirements: Requirements inherited from signing when it is local.
+    """
+    args = ctx.actions.args()
+    args.add_all("--bundle", [bundle], expand_directories = False)
+    args.add("--archive", archive)
+    args.add("--operating-system", operating_system)
+    ctx.actions.run(
+        executable = ctx.executable._desktop_archiver,
+        inputs = [bundle],
+        outputs = [archive],
+        arguments = [args],
+        execution_requirements = execution_requirements,
+        mnemonic = "GodotDesktopArchive",
+        progress_message = "Archiving %{label}",
+    )
+
+DESKTOP_ARCHIVE_ATTRS = {
+    "_desktop_archiver": attr.label(
+        default = Label("//tools/platforms:archive_desktop"),
+        executable = True,
+        cfg = "exec",
+    ),
+}
 
 def desktop_result(ctx, executable, bundle, archive, operating_system, executable_path, debug_symbols, validation, runtime_component, missing_extension_libraries):
     """
@@ -349,7 +382,7 @@ def desktop_result(ctx, executable, bundle, archive, operating_system, executabl
     return [
         DefaultInfo(
             executable = executable,
-            files = depset([archive, bundle]),
+            files = depset([bundle]),
             runfiles = runfiles,
         ),
         OutputGroupInfo(
@@ -371,9 +404,9 @@ def desktop_result(ctx, executable, bundle, archive, operating_system, executabl
 _DOC = """
 Package a Godot PCK and a matching {operating_system} runtime into a runnable application.
 
-Returns DefaultInfo with the {bundle} and {archive} archive, GodotDesktopAppInfo
-and OutputGroupInfo.bundle / .archive / .debug_symbols. bazel run launches the
-assembled bundle.
+Returns DefaultInfo with the {bundle} and GodotDesktopAppInfo. OutputGroupInfo.bundle,
+.archive and .debug_symbols select the bundle, {archive} archive and debug symbols.
+bazel run launches the assembled bundle.
 Extension libraries of the pack's project keep their resource paths inside the
 bundle. godot_app supplies the runtime the runtime toolchain resolves for the
 platform slice and `--@autoload_rules_godot//godot:variant`; its version and variant are not
@@ -491,7 +524,7 @@ def _desktop_rule(operating_system):
         ),
         implementation = _desktop_application_impl,
         executable = True,
-        attrs = _ATTRS | {"_operating_system": attr.string(default = operating_system)} |
+        attrs = _ATTRS | DESKTOP_ARCHIVE_ATTRS | {"_operating_system": attr.string(default = operating_system)} |
                 (_MACOS_ATTRS if macos else {}),
         toolchains = use_cc_toolchain(mandatory = False),
         fragments = ["apple", "cpp"] if macos else ["cpp"],

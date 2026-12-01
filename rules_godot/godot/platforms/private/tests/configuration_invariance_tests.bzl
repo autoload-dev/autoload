@@ -131,27 +131,28 @@ def _test_desktop_pack_ignores_android_format(name):
 def _desktop_pack_ignores_android_format(env, targets):
     expect_same_actions(env, targets.apk, targets.aab, _godot_or_compilation)
 
-def _test_macos_signing_mode_reruns_only_signing(name):
+def _test_macos_signing_mode_keeps_bundle_assembly(name):
     analysis_test(
         name = name,
         targets = _arrange(name, _MACOS_FIXTURE + "app", "macos_signing", ["unsigned", "adhoc"]),
-        impl = _macos_signing_mode_reruns_only_signing,
+        impl = _macos_signing_mode_keeps_bundle_assembly,
         config_settings = _MACOS,
         extra_target_under_test_aspects = [reached_actions],
         attr_values = _MACOS_HOST,
     )
 
-def _not_signing(entry):
-    return _godot_or_compilation(entry) and entry.action.mnemonic != "GodotMacosSign"
+def _before_signing(entry):
+    # The optional archive consumes the final bundle, so its input changes with signing.
+    return _godot_or_compilation(entry) and entry.action.mnemonic not in ["GodotMacosSign", "GodotDesktopArchive"]
 
 def _signing(target):
     return [entry for entry in reached(target) if entry.action.mnemonic == "GodotMacosSign"]
 
-def _macos_signing_mode_reruns_only_signing(env, targets):
+def _macos_signing_mode_keeps_bundle_assembly(env, targets):
     env.expect.that_collection(_signing(targets.unsigned), expr = "unsigned GodotMacosSign").has_size(0)
     signing = _signing(targets.adhoc)
     env.expect.that_collection(signing, expr = "ad hoc GodotMacosSign").has_size(1)
-    expect_same_actions(env, targets.unsigned, targets.adhoc, _not_signing)
+    expect_same_actions(env, targets.unsigned, targets.adhoc, _before_signing)
 
     # The entitlements reach only the signer.
     path = "fixtures/macos_app_with_extension/signing.entitlements"
@@ -362,6 +363,6 @@ def configuration_invariance_test_suite(name):
             _test_ios_app_compiles_its_platform_slice_in_one_configuration,
             _test_ios_simulator_pack_compiles_its_extension_for_the_simulator,
             _test_macos_app_extension_shares_the_project_context_configuration,
-            _test_macos_signing_mode_reruns_only_signing,
+            _test_macos_signing_mode_keeps_bundle_assembly,
         ],
     )

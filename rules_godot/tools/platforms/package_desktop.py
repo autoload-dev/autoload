@@ -45,6 +45,11 @@ def _executable(entry: dict) -> bool:
     )
 
 
+def _archive_mode(mode: int) -> int:
+    """Restore owner write permission on files Bazel materializes read-only."""
+    return stat.S_IMODE(mode) | stat.S_IWUSR
+
+
 def _write_tar(root: Path, members: list[Path], archive: str | Path) -> None:
     """Write the members into a gzip-compressed tar archive, keeping only their modes."""
     with (
@@ -55,7 +60,7 @@ def _write_tar(root: Path, members: list[Path], archive: str | Path) -> None:
         for path in members:
             name = root.name + "/" + path.relative_to(root).as_posix()
             info = tarfile.TarInfo(name)
-            info.mode = stat.S_IMODE(path.stat().st_mode)
+            info.mode = _archive_mode(path.stat().st_mode)
             info.mtime = info.uid = info.gid = 0
             if path.is_dir():
                 info.type = tarfile.DIRTYPE
@@ -79,7 +84,7 @@ def archive_tree(root: Path, archive: str | Path, operating_system: str) -> None
             for path in members
             if not path.is_dir()
         },
-        mode=None,
+        mode=_archive_mode,
     )
 
 
@@ -183,7 +188,6 @@ def package(args: argparse.Namespace) -> None:
     copy_file(args.pack, resources / (name + ".pck"))
     if args.manifest:
         _install_manifest(args.manifest, root, install)
-    archive_tree(root, args.archive, args.operating_system)
 
 
 def main() -> None:
@@ -193,7 +197,6 @@ def main() -> None:
     parser.add_argument("--cpu", choices=["arm32", "arm64", "x86_32", "x86_64", "rv64"])
     parser.add_argument("--pack", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--archive", required=True)
     parser.add_argument("--app-name", required=True)
     parser.add_argument("--infoplist-base", help="Generated macOS Info.plist.")
     parser.add_argument("--icons", help="Directory of the icon a pack rendered.")

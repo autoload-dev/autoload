@@ -14,7 +14,8 @@ _adhoc_transition = transition(
 )
 
 def _adhoc_signed_impl(ctx):
-    return [DefaultInfo(files = ctx.attr.app[0][DefaultInfo].files)]
+    app = ctx.attr.app[0]
+    return [DefaultInfo(files = app[DefaultInfo].files), app[OutputGroupInfo]]
 
 adhoc_signed = rule(
     doc = "The outputs of a godot_macos_sign target built with --//godot:macos_signing=adhoc.",

@@ -36,8 +36,6 @@ class SigningTest(unittest.TestCase):
                 str(source),
                 "--output",
                 str(output),
-                "--archive",
-                str(root / "signed.zip"),
                 "--codesigning-tool",
                 "tool",
                 "--identity",
@@ -58,26 +56,23 @@ class SigningTest(unittest.TestCase):
                 self.assertEqual(binary.read_bytes(), b"\xcf\xfa\xed\xfeoriginal")
                 self.assertFalse(binary.stat().st_mode & stat.S_IWUSR)
                 self.assertFalse(source.stat().st_mode & stat.S_IWUSR)
-                self.assertTrue((root / "signed.zip").exists())
+                self.assertTrue((output / "library.dylib").is_file())
             finally:
                 source.chmod(0o755)
                 binary.chmod(0o644)
 
-    def test_partial_failure_does_not_publish_archive(self) -> None:
+    def test_signing_errors_propagate(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "unsigned.app"
             source.mkdir()
             (source / "library.dylib").write_bytes(b"\xcf\xfa\xed\xfeoriginal")
-            archive = root / "signed.zip"
             argv = [
                 "sign_macos",
                 "--input",
                 str(source),
                 "--output",
                 str(root / "signed.app"),
-                "--archive",
-                str(archive),
                 "--codesigning-tool",
                 "tool",
                 "--identity",
@@ -93,7 +88,6 @@ class SigningTest(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, "signing failed"),
             ):
                 sign_macos.main()
-            self.assertFalse(archive.exists())
             self.assertTrue((source / "library.dylib").exists())
 
 

@@ -39,13 +39,26 @@ adhoc_signed(
     target_compatible_with = ["@platforms//os:macos"],
 )
 
+filegroup(
+    name = "adhoc_signed_bundle_archive",
+    srcs = [":adhoc_signed_bundle_verifies_test_app"],
+    output_group = "archive",
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
 # Build-output test: the application signed in adhoc mode verifies with codesign.
 py_test(
     name = "adhoc_signed_bundle_verifies_test",
     size = "small",
     srcs = ["adhoc_signing_test.py"],
-    args = ["$(rootpaths :adhoc_signed_bundle_verifies_test_app)"],
-    data = [":adhoc_signed_bundle_verifies_test_app"],
+    args = [
+        "$(rootpaths :adhoc_signed_bundle_verifies_test_app)",
+        "$(rootpath :adhoc_signed_bundle_archive)",
+    ],
+    data = [
+        ":adhoc_signed_bundle_archive",
+        ":adhoc_signed_bundle_verifies_test_app",
+    ],
     main = "adhoc_signing_test.py",
     tags = ["godot_process"],
     target_compatible_with = ["@platforms//os:macos"],

@@ -491,6 +491,9 @@ godot_app = macro(
     [Run an application](../../platforms.md#run-an-application). Configure Godot settings and content on the pack/project;
     this macro never creates or replaces the pack.
 
+    Desktop builds produce the bundle by default. Request the distribution archive
+    with --output_groups=archive or add it with --output_groups=+archive.
+
     macOS defaults to unsigned. Select --@autoload_rules_godot//godot:macos_signing=adhoc
     or certificate to sign a copy. Certificate mode requires macos_signing_identity;
     macos_entitlements affects only the selected signer. Unsigned actions never read

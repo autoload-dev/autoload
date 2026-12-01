@@ -56,6 +56,7 @@ class PackageDesktopTest(unittest.TestCase):
         for key, value in overrides.items():
             setattr(args, key, value)
         package_desktop.package(args)
+        package_desktop.archive_tree(Path(args.output), args.archive, operating_system)
         return args
 
     def test_macos_bundle_takes_the_rendered_icon_and_generated_metadata(self) -> None:
@@ -130,6 +131,14 @@ class PackageDesktopTest(unittest.TestCase):
             args.output = str(output)
             args.archive += ".second"
             package_desktop.package(args)
+            # Bazel removes owner write permission before the archive action reads its input.
+            for member in [output, *output.rglob("*")]:
+                member.chmod(member.stat().st_mode & ~0o200)
+            try:
+                package_desktop.archive_tree(output, args.archive, operating_system)
+            finally:
+                for member in [output, *output.rglob("*")]:
+                    member.chmod(member.stat().st_mode | 0o200)
             self.assertEqual(
                 before, hashlib.sha256(Path(args.archive).read_bytes()).hexdigest()
             )

@@ -301,8 +301,9 @@ when the application's minimum falls below that floor or below what one of its
 
 [Run](#run-an-application) the Linux application with `bazel run //path/to:app` on a matching host. For macOS,
 sign the assembled bundle before launching it: repackaging a signed runtime can
-invalidate its signature. Default desktop outputs include the bundle and archive;
-`--output_groups=bundle` or `--output_groups=archive` selects one.
+invalidate its signature. Desktop builds produce the bundle by default.
+Use `--output_groups=archive` for the distribution archive or
+`--output_groups=+archive` to request both outputs.
 
 Extensions and their library dependencies come from the add-ons of the pack: those its
 resources use and those its project names.

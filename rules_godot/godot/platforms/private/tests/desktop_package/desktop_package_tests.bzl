@@ -136,6 +136,18 @@ def _packaging_reads(env, target):
         if action.mnemonic == "GodotDesktopPackage"
     ]
     env.expect.that_collection(actions, expr = "GodotDesktopPackage actions").has_size(1)
+    bundle = target[OutputGroupInfo].bundle.to_list()[0]
+    archive = target[OutputGroupInfo].archive.to_list()[0]
+    env.expect.that_collection(target[DefaultInfo].files.to_list()).contains_exactly([bundle])
+    archive_actions = [
+        action
+        for action in target[TestingAspectInfo].actions
+        if archive in action.outputs.to_list()
+    ]
+    env.expect.that_collection(archive_actions).has_size(1)
+    if archive_actions:
+        env.expect.that_str(archive_actions[0].mnemonic).equals("GodotDesktopArchive")
+        env.expect.that_collection(archive_actions[0].inputs.to_list()).contains(bundle)
     if actions:
         env.expect.that_collection(
             [file.basename for file in actions[0].inputs.to_list()],
