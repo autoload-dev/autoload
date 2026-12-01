@@ -414,6 +414,10 @@ class RuntimeVariantRenderTest(unittest.TestCase):
                 "'@@//app:small.gdbuild'})",
                 build,
             )
+            link = _rule(build, "_godot")
+            self.assertIn("srcs = [':_engine_link_inputs']", link)
+            self.assertIn("deps = [':_engine_link_inputs']", link)
+            self.assertIn("tags = ['supports-path-mapping']", link)
             # Each object keeps one name; what differs selects on the variant.
             self.assertEqual(build.count("cc_library(name = '_objects__core__a.cpp'"), 1)
             self.assertIn("cc_library(name = '_objects__core__b.cpp'", build)

@@ -6,6 +6,7 @@ regressions declare.
 engine repositories load, so that regression projects can declare the same payloads.
 """
 
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//godot/engine/private:generator.bzl", _godot_source_binary = "godot_source_binary")
 load("//godot/engine/private:prebuilt.bzl", _prebuilt_runtime = "prebuilt_runtime")
@@ -88,6 +89,22 @@ runtime_info_stand_in = rule(
     implementation = _runtime_info_stand_in_impl,
     attrs = {"cpu": attr.string(), "platform": attr.string(), "variant": attr.string()},
 )
+
+def source_engine_library_fixture(name, source, header):
+    """Model the generated engine library and its per-source alwayslink target."""
+    object_library = "_objects__" + source.split(":")[-1]
+    cc_library(
+        name = object_library,
+        srcs = [source],
+        hdrs = [header],
+        alwayslink = True,
+        tags = ["manual"],
+    )
+    cc_library(
+        name = name,
+        deps = [":" + object_library],
+        tags = ["manual"],
+    )
 
 godot_source_binary = _godot_source_binary
 prebuilt_runtime = _prebuilt_runtime

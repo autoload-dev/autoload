@@ -1,13 +1,12 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//godot:app.bzl", "godot_app")
 load("//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
 load("//godot/engine:defs.bzl", "godot_runtime_component")
-load("//godot/engine/private/tests:engines.bzl", "godot_source_binary")
+load("//godot/engine/private:generator.bzl", "godot_macos_engine_link_inputs")
+load("//godot/engine/private/tests:engines.bzl", "godot_source_binary", "source_engine_library_fixture")
 
-# A macOS app whose runtime is built from engine sources with the bazel_probe module, in the
-# shape a generated source-build repository declares it, while the registered prebuilt editor
-# imports and exports. The native graph is analyzed, never built.
+# Model the generated macOS runtime for a source-built engine with the bazel_probe module.
+# The prebuilt editor imports and exports. The test only analyzes the native graph.
 package(
     default_testonly = True,
     default_visibility = ["//godot/engine/private/tests:__pkg__"],
@@ -15,18 +14,24 @@ package(
 
 _MODULE = "//godot/engine/private/tests/fixtures/source_build/modules/bazel_probe"
 
-cc_library(
+source_engine_library_fixture(
     name = "engine_library",
-    srcs = [_MODULE + ":register_types.cpp"],
-    hdrs = [_MODULE + ":register_types.h"],
+    header = _MODULE + ":register_types.h",
+    source = _MODULE + ":register_types.cpp",
+)
+
+godot_macos_engine_link_inputs(
+    name = "engine_link_inputs",
+    engine = ":engine_library",
     tags = ["manual"],
 )
 
 cc_binary(
     name = "engine_binary",
+    srcs = [":engine_link_inputs"],
     linkstatic = True,
     tags = ["manual"],
-    deps = [":engine_library"],
+    deps = [":engine_link_inputs"],
 )
 
 godot_source_binary(

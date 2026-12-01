@@ -109,6 +109,18 @@ def _engine_build_outputs(env, targets, fixture):
     built.update(_paths(runtime.files.to_list()))
     return sorted(built)
 
+def _expect_engine_links_module_object(env, targets):
+    links = [
+        entry.action
+        for entry in _entries(targets.app, ["CppLink"])
+        if entry.owner == Label(_FIXTURE + ":engine_binary")
+    ]
+    env.expect.that_collection(links).has_size(1)
+    for link in links:
+        inputs = _paths(link.inputs.to_list())
+        env.expect.that_collection([path for path in inputs if path.endswith("/register_types.o")]).has_size(1)
+        env.expect.that_collection([path for path in inputs if path.endswith(".lo")]).has_size(0)
+
 def _expect_no_pack_reads(env, targets, changed):
     packs = _entries(targets.app, ["GodotPack"])
     env.expect.that_int(len(packs)).is_greater_than(0)
@@ -123,6 +135,7 @@ def _engine_module_edit_reruns_engine_build_only(env, targets):
     # Only the engine's native build reads the module source. The pack reads neither that
     # source nor the build's outputs.
     _expect_only_the_engine_compiles_the_module(env, targets, fixture)
+    _expect_engine_links_module_object(env, targets)
     changed = [_MODULE_SOURCE] + _engine_build_outputs(env, targets, fixture)
     _expect_no_pack_reads(env, targets, changed)
 

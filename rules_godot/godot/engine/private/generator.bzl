@@ -375,6 +375,82 @@ godot_source_headers = rule(
 
 # ==== Source library and binary ===============================================
 
+def _direct_link_objects(library):
+    if not library.alwayslink:
+        return []
+
+    # When both PIC and non-PIC objects exist, let the toolchain choose the archive.
+    if library.objects and library.pic_objects:
+        return []
+    return library.objects or library.pic_objects
+
+def _remaining_linker_input(linker_input, engine_label, objects):
+    owner = linker_input.owner
+
+    # Only the generated engine package owns these per-source libraries.
+    if not owner.name.startswith("_objects__") or owner != engine_label.same_package_label(owner.name):
+        return linker_input
+
+    libraries = []
+    for library in linker_input.libraries:
+        members = _direct_link_objects(library)
+        if members:
+            objects.extend(members)
+        else:
+            libraries.append(library)
+
+    if len(libraries) == len(linker_input.libraries):
+        return linker_input
+    return cc_common.create_linker_input(
+        owner = owner,
+        libraries = depset(libraries),
+        user_link_flags = linker_input.user_link_flags,
+        additional_inputs = depset(linker_input.additional_inputs),
+        linkstamps = depset(linker_input.linkstamps),
+    )
+
+def _macos_engine_link_inputs_impl(ctx):
+    target = ctx.attr.engine
+    engine = target[CcInfo]
+    objects = []
+    linker_inputs = [
+        _remaining_linker_input(linker_input, target.label, objects)
+        for linker_input in engine.linking_context.linker_inputs.to_list()
+    ]
+    providers = [
+        DefaultInfo(
+            files = depset(objects),
+            data_runfiles = target[DefaultInfo].data_runfiles,
+            default_runfiles = target[DefaultInfo].default_runfiles,
+        ),
+        CcInfo(
+            compilation_context = engine.compilation_context,
+            linking_context = cc_common.create_linking_context(
+                linker_inputs = depset(linker_inputs, order = "topological"),
+            ),
+        ),
+    ]
+    if InstrumentedFilesInfo in target:
+        providers.append(target[InstrumentedFilesInfo])
+    return providers
+
+godot_macos_engine_link_inputs = rule(
+    doc = """
+    Supply a native macOS executable with the engine's object files and remaining link inputs.
+
+    Add this target to cc_binary's srcs and deps. The object files keep static registrations
+    without per-source archives. CcInfo carries the remaining libraries, frameworks and flags.
+    """,
+    implementation = _macos_engine_link_inputs_impl,
+    attrs = {
+        "engine": attr.label(
+            doc = "The generated engine_library target.",
+            mandatory = True,
+            providers = [CcInfo],
+        ),
+    },
+)
+
 GodotEngineVersionInfo = provider(
     doc = "The version a source-built engine names, carried by the recipe outputs that declare it.",
     fields = {

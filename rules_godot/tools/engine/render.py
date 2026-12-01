@@ -154,7 +154,7 @@ def header_rules(args: argparse.Namespace, uses_swift: bool) -> list[str]:
             f'load("{args.swift_repository}//swift:swift_library.bzl", "swift_library")'
         )
     lines += [
-        f'load("{args.generator_bzl}", "godot_source_generator", "godot_source_headers", "godot_source_library", "godot_source_binary", "godot_source_revision", "godot_define_analysis", "godot_source_defines", "godot_profile_independent", "godot_custom_module")',
+        f'load("{args.generator_bzl}", "godot_source_generator", "godot_source_headers", "godot_source_library", "godot_source_binary", "godot_source_revision", "godot_define_analysis", "godot_source_defines", "godot_profile_independent", "godot_custom_module", "godot_macos_engine_link_inputs")',
         # Without module maps, whose contents name the configuration's output directory, the
         # engine's compile actions keep one cache key in every configuration under path
         # mapping. The engine's sources, Swift's included, need none.
@@ -583,6 +583,15 @@ def _engine_rules(
             Rule("cc_binary", "libgodot_android.so", shared),
             _source_rule(args, graph, "godot", ":libgodot_android.so"),
         ]
+    if args.platform == "macos":
+        rules.append(
+            Rule(
+                "godot_macos_engine_link_inputs",
+                "_engine_link_inputs",
+                {"engine": ":engine_library", "visibility": _PRIVATE},
+            )
+        )
+        linked |= {"srcs": [":_engine_link_inputs"], "deps": [":_engine_link_inputs"]}
     private = native | {"visibility": _PRIVATE} | linked | compatibility
     return rules + [
         Rule("cc_binary", "_godot", private),
