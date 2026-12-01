@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 
 from tools.validation.validate import (
+    _validation_source,
     closure_autoloads,
     extensions_hint,
-    remove_tool_mode,
     typed_autoloads,
     verdict,
     without_tool_mode,
@@ -313,9 +313,14 @@ class WithoutToolModeTest(unittest.TestCase):
         for path, data in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(data)
-        self.assertEqual(["res://level.tscn"], remove_tool_mode(root, files))
-        self.assertEqual(b"\nextends Node\n", (root / "tool.gd").read_bytes())
-        self.assertEqual(files["level.tscn"], (root / "level.tscn").read_bytes())
+        undecodable: list[str] = []
+        replacements = {
+            path: _validation_source(path, root / path, undecodable) for path in files
+        }
+        self.assertEqual(["res://level.tscn"], undecodable)
+        self.assertEqual(b"\nextends Node\n", replacements["tool.gd"])
+        self.assertEqual(root / "level.tscn", replacements["level.tscn"])
+        self.assertEqual(files["tool.gd"], (root / "tool.gd").read_bytes())
 
 
 if __name__ == "__main__":

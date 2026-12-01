@@ -221,6 +221,7 @@ class GodotActionsTest(unittest.TestCase):
                     args: list[str],
                     written: list[str] = written,
                 ) -> dict:
+                    self.assertEqual(root.parent.parent, execroot)
                     for relative in written:
                         (root / relative).parent.mkdir(parents=True, exist_ok=True)
                         (root / relative).write_text("cache")

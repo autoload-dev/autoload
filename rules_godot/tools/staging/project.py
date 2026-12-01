@@ -6,7 +6,7 @@ with the editor plugins and settings of its purpose and the metadata completions
 import contextlib
 import shutil
 import tempfile
-from collections.abc import Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from pathlib import Path
 
 from tools.inputs.manifest import resource_path
@@ -27,7 +27,12 @@ def configure(root: Path, plugins: Iterable[str], settings: Mapping[str, str]) -
     project.write_text(enable_plugins(text, plugins), encoding="utf-8")
 
 
-def stage(manifest: dict, root: Path, execroot: Path) -> dict[str, Original]:
+def stage(
+    manifest: dict,
+    root: Path,
+    execroot: Path,
+    rewrite: Callable[[str, Original], Original] | None = None,
+) -> dict[str, Original]:
     """
     Stage the project; return where each staged file's bytes came from.
 
@@ -42,11 +47,12 @@ def stage(manifest: dict, root: Path, execroot: Path) -> dict[str, Original]:
     }
     for relative, original in originals.items():
         destination = root / resource_path(relative)
-        if isinstance(original, Path):
-            copy_file(original, destination)
+        source = rewrite(relative, original) if rewrite else original
+        if isinstance(source, Path):
+            copy_file(source, destination)
             continue
         destination.parent.mkdir(parents=True, exist_ok=True)
-        with open_original(original) as data, destination.open("wb") as copy:
+        with open_original(source) as data, destination.open("wb") as copy:
             shutil.copyfileobj(data, copy)
         if executable(original):
             destination.chmod(destination.stat().st_mode | 0o111)
@@ -56,14 +62,25 @@ def stage(manifest: dict, root: Path, execroot: Path) -> dict[str, Original]:
 
 @contextlib.contextmanager
 def staged_project(
-    manifest: dict, execroot: Path, prefix: str
+    manifest: dict,
+    execroot: Path,
+    scratch: str | Path,
+    *,
+    rewrite: Callable[[str, Original], Original] | None = None,
 ) -> Iterator[tuple[Path, Path, dict[str, Original]]]:
-    """Yield (work, root, originals): a temporary work directory with the staged project."""
-    with tempfile.TemporaryDirectory(prefix=prefix) as temporary:
+    """Yield a temporary work directory, its staged project and the original files.
+
+    Pass a prefix string to use the system temporary directory or a path whose last
+    component is the prefix to stage next to an action's outputs.
+    """
+    directory = scratch.parent if isinstance(scratch, Path) else None
+    with tempfile.TemporaryDirectory(
+        prefix=Path(scratch).name, dir=directory
+    ) as temporary:
         work = Path(temporary)
         root = work / "project"
         root.mkdir()
-        originals = stage(manifest, root, execroot)
+        originals = stage(manifest, root, execroot, rewrite)
         yield work, root, originals
 
 

@@ -32,12 +32,12 @@ import json
 import re
 import shutil
 import string
-from collections.abc import Container, Iterable, Iterator, Sequence
+from collections.abc import Container, Iterator, Sequence
 from pathlib import Path
 
 from tools.editor_action.action import ACTION_DIRECTORY, join_action, run_action
 from tools.inputs.manifest import add_manifest_arguments, load_manifest
-from tools.inputs.originals import Original
+from tools.inputs.originals import Original, read_original
 from tools.project.config import compose_project
 from tools.resources.class_fragment import CACHE, class_cache
 from tools.resources.text import Heading, Token, headings, is_punctuation, lex, res_path
@@ -402,33 +402,17 @@ def without_tool_mode(path: str, text: str) -> str:
     return "".join(pieces) + text[last:]
 
 
-def remove_tool_mode(root: Path, staged: Iterable[str]) -> list[str]:
-    """
-    Remove the tool annotations from the staged files' scripts; see without_tool_mode.
-
-    Args:
-        root: The staged project.
-        staged: The staged files' resource paths.
-
-    Returns:
-        The res:// paths of the scripts, scenes and resources that are no UTF-8 text,
-        whose annotations stay: Godot reads them as UTF-8, so no Godot process may load
-        them.
-    """
-    undecodable = []
-    for path in staged:
-        if not path.endswith(_SCRIPTED) or path.startswith(".godot/"):
-            continue
-        file = root / path
-        try:
-            text = file.read_text(encoding="utf-8", newline="")
-        except UnicodeDecodeError:
-            undecodable.append("res://" + path)
-            continue
-        blanked = without_tool_mode(path, text)
-        if blanked != text:
-            file.write_text(blanked, encoding="utf-8", newline="")
-    return sorted(undecodable)
+def _validation_source(path: str, original: Original, undecodable: list[str]) -> Original:
+    """Remove tool annotations before a file is written into the staged project."""
+    if not path.endswith(_SCRIPTED) or path.startswith(".godot/"):
+        return original
+    try:
+        text = read_original(original).decode("utf-8")
+    except UnicodeDecodeError:
+        undecodable.append("res://" + path)
+        return original
+    blanked = without_tool_mode(path, text)
+    return blanked.encode("utf-8") if blanked != text else original
 
 
 # ==== Findings ================================================================
@@ -606,14 +590,18 @@ def _load(
 
 
 def validate(manifest: dict, output: Path, execroot: Path) -> None:
-    with staged_project(manifest, execroot, "godot-validate-") as staging:
-        _, root, staged = staging
+    undecodable: list[str] = []
+    with staged_project(
+        manifest,
+        execroot,
+        output.parent / "godot-validate-",
+        rewrite=lambda path, original: _validation_source(path, original, undecodable),
+    ) as staging:
         # A file whose tool annotations cannot be removed fails before Godot starts.
-        undecodable = remove_tool_mode(root, staged)
         findings = {} if undecodable else _load(manifest, execroot, staging)
     if undecodable:
         result = {
-            "failures": [f"{path}: {_NOT_UTF8}" for path in undecodable],
+            "failures": [f"{path}: {_NOT_UTF8}" for path in sorted(undecodable)],
             "warnings": [],
         }
         heading = "the validation cannot read files of its closure"
