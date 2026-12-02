@@ -231,7 +231,10 @@ def _launch(ctx, op, c, adapter = None):
     # ctx.workspace_name is the main runfiles root, including under bzlmod.
     runpaths = _runpaths(ctx, view, editor, bindings, adapter)
     spec = ctx.actions.declare_file(ctx.label.name + ".launch.json")
-    ctx.actions.write(spec, json.encode(dict(runpaths.spec, schema = 1, plugins = plugins)))
+    request = dict(runpaths.spec, schema = 1, plugins = plugins)
+    if adapter:
+        request["adapter_manages_selection"] = ctx.attr.adapter_manages_selection
+    ctx.actions.write(spec, json.encode(request))
     out = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.write(out, """#!/usr/bin/env bash
 set -euo pipefail
@@ -300,6 +303,13 @@ godot_test = rule(implementation = _test, test = True, attrs = dict(
     project = _project,
     editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _test_exec),
     adapter = attr.label(mandatory = True, executable = True, cfg = _test_exec),
+    adapter_manages_selection = attr.bool(
+        doc = """
+        Let the adapter handle Bazel shards and signal a filter or shard that intentionally
+        selects no tests. The adapter acknowledges sharding through TEST_SHARD_STATUS_FILE
+        and can mark the path supplied by --empty-selection when no tests were selected.
+        """,
+    ),
     suites = attr.label_list(providers = [GodotContentInfo], mandatory = True, allow_empty = False),
     _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = _test_exec),
 ))

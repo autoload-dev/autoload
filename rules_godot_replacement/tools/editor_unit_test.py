@@ -1,10 +1,14 @@
 """Focused platform-independent regression tests for the editor driver."""
 import json
+import os
 from pathlib import Path
+from subprocess import CompletedProcess
 import tempfile
 import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
-from editor import _apply_edits, _check_report, _digest, _sections, _set_settings, _snapshot_edits, _stage
+from editor import _apply_edits, _check_report, _digest, _sections, _set_settings, _snapshot_edits, _stage, editor_test
 
 
 class EditorDriverTest(unittest.TestCase):
@@ -59,6 +63,42 @@ class EditorDriverTest(unittest.TestCase):
         self.assertEqual(_check_report(report), 1)
         report.write_text("<testsuites><testsuite><testcase/></testsuite></testsuites>")
         self.assertEqual(_check_report(report), 0)
+
+    def test_only_opted_in_adapters_can_accept_shards_or_signal_empty_selection(self):
+        def adapter(command, **_kwargs):
+            launched.append(command)
+            if empty_flag in command:
+                Path(command[command.index(empty_flag) + 1]).touch()
+            if xml is not None:
+                Path(command[command.index("--junit") + 1]).write_text(xml)
+            return CompletedProcess(command, exit_code)
+
+        empty_flag = "--empty-selection"
+        cases = [
+            (False, "2", None, 0, "does not shard"),
+            (True, "2", None, 0, 0),
+            (True, "2", "<testsuite/>", 0, "any test cases"),
+            (True, "2", "<broken", 0, "unclosed token"),
+            (True, "2", None, 3, 3),
+            (True, "1", None, 0, "did not produce JUnit XML"),
+        ]
+        for opted_in, shards, xml, exit_code, expected in cases:
+            with self.subTest(opted_in=opted_in, shards=shards, xml=xml, exit_code=exit_code):
+                launched = []
+                request = {"editor": "editor", "adapter": "adapter", "adapter_manages_selection": opted_in}
+                with (
+                    patch.dict(os.environ, {"TEST_TOTAL_SHARDS": shards}, clear=True),
+                    patch("editor._view"),
+                    patch("editor._verify_version"),
+                    patch("editor._runfile", side_effect=Path),
+                    patch("editor.subprocess.run", side_effect=adapter),
+                ):
+                    if isinstance(expected, str):
+                        with self.assertRaisesRegex((ValueError, ET.ParseError), expected):
+                            editor_test(request, [])
+                    else:
+                        self.assertEqual(editor_test(request, []), expected)
+                self.assertEqual(bool(launched), opted_in)
 
     def test_stage_rejects_manifest_escape(self):
         root = self.base / "stage"

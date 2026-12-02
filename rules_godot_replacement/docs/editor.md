@@ -132,7 +132,8 @@ project directory:
 
 ```text
 adapter --project ABS_PROJECT --editor ABS_EDITOR --reports ABS_REPORT_DIR \
-        --junit ABS_RESULT [--filter BAZEL_SELECTOR] -- [test args...]
+        --junit ABS_RESULT [--filter BAZEL_SELECTOR] \
+        [--empty-selection ABS_MARKER] -- [test args...]
 ```
 
 The adapter owns framework setup, any required test-only native files, an
@@ -143,7 +144,16 @@ the tests, and producing the JUnit XML at `ABS_RESULT`. Core supplies
 adapter must exit zero with at least one non-skipped case and no
 `<failure>` or `<error>` elements. The core copies the original XML
 to Bazel's `XML_OUTPUT_FILE` when present, including on failure. Adapter
-nonzero status is propagated. Sharding is not supported by this protocol.
+nonzero status is propagated.
+
+Set `adapter_manages_selection = True` on adapters that implement Bazel test
+selection. When sharding, the adapter reads `TEST_TOTAL_SHARDS` and
+`TEST_SHARD_INDEX` and touches `TEST_SHARD_STATUS_FILE`, including for empty
+shards. When a requested filter or shard selects nothing, the adapter may touch
+the file supplied by `--empty-selection` and exit zero without creating JUnit XML.
+A supplied JUnit report is always validated on success. A run that executed no
+cases for another reason must still fail. The launcher rejects sharding for
+adapters that have not opted in.
 
 The independent GdUnit4 (6.2.3) and GUT (9.7.1) examples download only pinned
 public release sources, verify the SHA-256 on extract, and belong only to

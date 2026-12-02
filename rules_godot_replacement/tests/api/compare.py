@@ -144,7 +144,7 @@ def compare(contract, modules, fields, macros):
             assert macros[name].keys() == expected.keys(), (name, macros[name].keys() ^ expected.keys())
         for attr, (kind, default) in actual.items():
             declared, value = expected[attr]
-            wanted = {"enum": "STRING", "label_keyed_string_dict": "LABEL_STRING_DICT"}.get(declared, declared.upper())
+            wanted = {"bool": "BOOLEAN", "enum": "STRING", "label_keyed_string_dict": "LABEL_STRING_DICT"}.get(declared, declared.upper())
             actual_type = kind if kind else macros[name][attr]
             normalized = {"LABEL_KEYED_STRING_DICT": "LABEL_STRING_DICT"}.get(actual_type, actual_type)
             assert normalized == wanted, (name, attr, actual_type, wanted)

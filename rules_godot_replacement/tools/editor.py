@@ -792,8 +792,10 @@ def _check_report(report):
 
 
 def editor_test(request, argv):
-    if int(os.environ.get("TEST_TOTAL_SHARDS", "1")) != 1:
-        raise ValueError("godot_test v1 does not shard; use separate godot_test targets")
+    sharded = int(os.environ.get("TEST_TOTAL_SHARDS", "1")) != 1
+    manages_selection = request.get("adapter_manages_selection", False)
+    if sharded and not manages_selection:
+        raise ValueError("godot_test does not shard with this adapter; use separate godot_test targets")
     with tempfile.TemporaryDirectory(prefix="godot-test-", dir=os.environ.get("TEST_TMPDIR")) as temp:
         base = Path(temp)
         root = base / "project"
@@ -804,12 +806,19 @@ def editor_test(request, argv):
         reports.mkdir()
         report = reports / "junit.xml"
         args = ["--project", str(root), "--editor", str(editor), "--reports", str(reports), "--junit", str(report)]
-        if "TESTBRIDGE_TEST_ONLY" in os.environ:
-            args += ["--filter", os.environ["TESTBRIDGE_TEST_ONLY"]]
+        selector = os.environ.get("TESTBRIDGE_TEST_ONLY")
+        if selector is not None:
+            args += ["--filter", selector]
+        empty_selection = base / "empty-selection"
+        can_select_none = manages_selection and (sharded or bool(selector))
+        if can_select_none:
+            args += ["--empty-selection", str(empty_selection)]
         adapter = _runfile(request["adapter"])
         result = subprocess.run([str(adapter), *args, "--", *argv], env=_env(base / "home"), cwd=root).returncode
         if report.is_file() and os.environ.get("XML_OUTPUT_FILE"):
             shutil.copyfile(report, os.environ["XML_OUTPUT_FILE"])
+        if result == 0 and can_select_none and empty_selection.is_file() and not report.exists():
+            return 0
         return result or _check_report(report)
 
 

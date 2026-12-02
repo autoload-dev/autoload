@@ -23,7 +23,7 @@ consumer.
 | `godot_pack_test` | **`app`**, **`expect`**, `data`, `pack` | TestResult |
 | `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
 | `godot_project` | `config`, `deps`, `requires_capabilities`, `srcs` | GodotProjectInfo |
-| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`** | TestResult |
+| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `adapter_manages_selection` | TestResult |
 | `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
 
 Load from `@rules_godot//apple:defs.bzl`.

@@ -436,6 +436,10 @@
           "label",
           "Pflicht"
         ],
+        "adapter_manages_selection": [
+          "bool",
+          "False"
+        ],
         "editor": [
           "label",
           "Pflicht"
