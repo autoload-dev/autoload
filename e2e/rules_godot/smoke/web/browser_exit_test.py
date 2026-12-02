@@ -9,6 +9,7 @@ from pathlib import Path
 import queue
 import shutil
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 from urllib.parse import urlencode
@@ -50,6 +51,23 @@ def chromium():
     raise SystemExit("Install Chromium or set CHROME_BIN for the Web test.")
 
 
+def chromium_command(profile, url):
+    args = [
+        chromium(),
+        "--headless",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--disable-background-networking",
+        "--autoplay-policy=no-user-gesture-required",
+        f"--user-data-dir={profile}",
+    ]
+    if sys.platform == "darwin":
+        args.append("--use-mock-keychain")
+    elif sys.platform == "linux":
+        args.append("--password-store=basic")
+    return [*args, url]
+
+
 def run(directory, args):
     with tempfile.TemporaryDirectory() as work:
         handler = partial(Handler, directory=directory.resolve())
@@ -58,18 +76,7 @@ def run(directory, args):
             Thread(target=server.serve_forever, daemon=True).start()
             query = urlencode([("arg", arg) for arg in args])
             url = f"http://127.0.0.1:{server.server_port}/?{query}"
-            with subprocess.Popen(
-                [
-                    chromium(),
-                    "--headless",
-                    "--use-angle=swiftshader",
-                    "--enable-unsafe-swiftshader",
-                    "--disable-background-networking",
-                    "--autoplay-policy=no-user-gesture-required",
-                    f"--user-data-dir={work}",
-                    url,
-                ]
-            ) as browser:
+            with subprocess.Popen(chromium_command(work, url)) as browser:
                 try:
                     return server.results.get(timeout=40)
                 except queue.Empty as error:

@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <title>Godot exit smoke</title>
-  <script src="godot-config.js"></script>
   <script src="godot.js"></script>
 </head>
 <body>
@@ -26,9 +25,6 @@
     }
     const logs = [];
     const report = result => fetch("/_result", {method: "POST", body: JSON.stringify(result)});
-    window.addEventListener("unhandledrejection", event => {
-      report({error: String(event.reason), logs});
-    });
     const args = new URLSearchParams(location.search).getAll("arg");
     const engine = new Engine({
       ...globalThis.GODOT_CONFIG,

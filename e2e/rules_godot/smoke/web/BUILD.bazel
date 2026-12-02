@@ -13,7 +13,10 @@ platform(
         "@platforms//cpu:wasm32",
         "@platforms//os:emscripten",
     ],
-    visibility = ["//e2e/rules_godot/smoke/web:__subpackages__"],
+    visibility = [
+        "//e2e/addons/sqlite/web:__pkg__",
+        "//e2e/rules_godot/smoke/web:__subpackages__",
+    ],
 )
 
 godot_project(
