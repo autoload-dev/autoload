@@ -1,6 +1,9 @@
+load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
 load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("@rules_python//python:defs.bzl", "py_binary")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
+load(":release.bzl", "android_app_bundle_release")
 
 _APPLICATION_ID = "org.example.rulesgodot.lichtpost"
 
@@ -44,4 +47,27 @@ android_application(
     manifest_values = {"applicationId": _APPLICATION_ID},
     tags = ["manual"],
     deps = [":host"],
+)
+
+android_app_bundle_release(
+    name = "release",
+    bundle = ":bundle",
+    tags = ["manual"],
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
+)
+
+py_binary(
+    name = "write_empty_symbols_zip",
+    srcs = ["write_empty_symbols_zip.py"],
+    tags = ["manual"],
+)
+
+# The stock AAR is already stripped and Lichtpost has no native extensions.
+run_binary(
+    name = "release_debug_symbols",
+    outs = ["lichtpost_debug_symbols.zip"],
+    args = ["$(execpath lichtpost_debug_symbols.zip)"],
+    tags = ["manual"],
+    tool = ":write_empty_symbols_zip",
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
 )

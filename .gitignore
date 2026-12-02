@@ -42,8 +42,9 @@ export_credentials.cfg
 xcuserdata/
 .DS_Store
 
-# The add-on examples' local iOS provisioning profiles.
+# Local iOS provisioning profiles of the example applications.
 /examples/addons/*/signing/
+/examples/lichtpost/mobile/ios/signing/
 
 # The add-on generator's self-test module (aspect work addon-template).
 /addons/selftest/

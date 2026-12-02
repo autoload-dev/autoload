@@ -3,6 +3,8 @@ load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor", "godot_project")
+load("@rules_python//python:defs.bzl", "py_test")
+load("//tools/artifact_tests:ios_app_test.bzl", "ios_app_test")
 
 package(default_testonly = True)
 
@@ -109,4 +111,38 @@ build_test(
         "source_engine",
     ],
     targets = ["//examples/lichtpost:slim_app"],
+)
+
+py_test(
+    name = "android_release_test",
+    size = "small",
+    srcs = ["android_release_test.py"],
+    args = [
+        "$(rootpath //examples/lichtpost/mobile/android:release)",
+        "$(rootpath @godot_stock_android//file)",
+        "$(rootpath //examples/lichtpost:pack)",
+        "$(rootpath //examples/lichtpost/mobile/android:release_debug_symbols)",
+    ],
+    data = [
+        "//examples/lichtpost:pack",
+        "//examples/lichtpost/mobile/android:release",
+        "//examples/lichtpost/mobile/android:release_debug_symbols",
+        "@godot_stock_android//file",
+    ],
+    tags = ["android"],
+    deps = ["//tools/artifact_tests:native_symbols"],
+)
+
+ios_app_test(
+    name = "ios_release_test",
+    size = "small",
+    app = "//examples/lichtpost/mobile/ios:release",
+    debug_symbols = "//examples/lichtpost/mobile/ios:release_dsyms",
+    files = [
+        "Lichtpost.pck",
+        "PrivacyInfo.xcprivacy",
+    ],
+    infoplist_keys = ["UIApplicationSceneManifest"],
+    tags = ["ios"],
+    target_compatible_with = ["@platforms//os:macos"],
 )

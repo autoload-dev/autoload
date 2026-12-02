@@ -21,7 +21,10 @@ exports_files(
 py_library(
     name = "native_symbols",
     srcs = ["native_symbols.py"],
-    visibility = ["//tools/artifact_tests/tests:__pkg__"],
+    visibility = [
+        "//examples:__subpackages__",
+        "//tools/artifact_tests/tests:__pkg__",
+    ],
 )
 
 py_library(

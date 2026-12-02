@@ -39,31 +39,57 @@ use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-For Android, use the [Android prerequisites](../../rules_godot/docs/public/platforms.md)
-and build the native APK or AAB from the repository root:
+## Android
 
-```sh
-aspect exec -- bazel build //examples/lichtpost/mobile/android:apk \
-  --android_platforms=@rules_android//:arm64-v8a
-aspect exec -- bazel build //examples/lichtpost/mobile/android:bundle \
-  --android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64
-```
+1. Set up the [Android prerequisites](../../rules_godot/docs/public/platforms.md).
+2. Build the APK for a local arm64 device, or build the unsigned release AAB and its
+   debug-symbol sidecar for arm64-v8a and x86_64.
 
-Find `apk.apk` and the unsigned `bundle_unsigned.aab` under
-`bazel-bin/examples/lichtpost/mobile/android/`.
+   ```sh
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:apk \
+     --android_platforms=@rules_android//:arm64-v8a
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:release \
+     //examples/lichtpost/mobile/android:release_debug_symbols
+   ```
 
-For the stock x86_64 iOS Simulator runtime, build the native app and its dSYM:
+3. Find `apk.apk` and `lichtpost_debug_symbols.zip` under
+   `bazel-bin/examples/lichtpost/mobile/android/`. To locate the configured release
+   AAB, run `aspect exec -- bazel cquery //examples/lichtpost/mobile/android:release --output=files`.
+   The symbol ZIP is empty because Lichtpost uses the stripped stock Godot AAR
+   and has no native extensions. The `android_release_test` in
+   `//examples/lichtpost/tests` verifies the shipped PCK and the two ELF build IDs.
 
-```sh
-bazel build //examples/lichtpost/mobile/ios:stock_simulator \
-  --ios_multi_cpus=x86_64 --apple_generate_dsym --output_groups=+dsyms
-```
+## iOS
 
-The embedded ruleset still supplies the arm64 Simulator path, device signing
-and the existing release wrappers, including Android's unstripped symbols ZIP.
-Build the arm64 Simulator app with
-`bazel build //examples/lichtpost:app --config=simulator`.
-[iOS device signing](../../rules_godot/docs/public/platforms.md#ios)
+1. Select Xcode and build the stock x86_64 Simulator release and its dSYM.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:release \
+     //examples/lichtpost/mobile/ios:release_dsyms
+   bazel test //examples/lichtpost/tests:ios_release_test
+   ```
+
+   The test inspects the IPA and matches its executable to the dSYM by UUID.
+
+2. To build for a Simulator on Apple silicon, select the arm64 slice. Bazel builds
+   that Godot runtime from the pinned sources.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:app --ios_multi_cpus=sim_arm64
+   ```
+
+3. To build for a device, put a provisioning profile for
+   `org.example.rulesgodot.lichtpost` at
+   `examples/lichtpost/mobile/ios/signing/lichtpost.mobileprovision` and make its
+   matching signing identity available to Xcode. Select the local profile and
+   the device slice.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:app \
+     --ios_multi_cpus=arm64 --define=ios_signing=local
+   ```
+
+   Find `app.ipa` under `bazel-bin/examples/lichtpost/mobile/ios/`.
 
 Lichtpost plays in portrait on phones and opens a portrait window on desktop; a landscape window
 shows more of the route ahead. Mobile uses the same playfield tap and hold controls; tap **Pause**
