@@ -188,6 +188,22 @@ maven.install(
 
 # ==== Android and Godot =======================================================
 
+# The stock Godot Web dlink template uses the non-threaded Emscripten 4.0.20 ABI.
+# Register independently of the embedded ruleset for native wasm32 products.
+web_toolchains = use_extension("//tools/emscripten:sdk.bzl", "toolchains", dev_dependency = True)
+use_repo(
+    web_toolchains,
+    "godot_web_emscripten_linux_arm64",
+    "godot_web_emscripten_linux_x86_64",
+    "godot_web_emscripten_macos_arm64",
+    "godot_web_emscripten_macos_x86_64",
+)
+
+register_toolchains(
+    "//tools/emscripten:all",
+    dev_dependency = True,
+)
+
 android_sdk = use_extension(
     "@rules_android//rules/android_sdk_repository:rule.bzl",
     "android_sdk_repository_extension",

@@ -399,6 +399,39 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//tools/emscripten:sdk.bzl%toolchains": {
+      "general": {
+        "bzlTransitiveDigest": "wBV5kBvZGv6BOuwnqmrF3X07iVkJxDi9vAEfimWXsfY=",
+        "usagesDigest": "zVrYif82aPZeHubPXoczSmMmabGq4YwL5Ge/MnY46EE=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "godot_web_emscripten_linux_x86_64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "linux_x86_64"
+            }
+          },
+          "godot_web_emscripten_linux_arm64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "linux_arm64"
+            }
+          },
+          "godot_web_emscripten_macos_x86_64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "macos_x86_64"
+            }
+          },
+          "godot_web_emscripten_macos_arm64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "macos_arm64"
+            }
+          }
+        }
+      }
+    },
     "@@aspect_rules_js+//npm:extensions.bzl%pnpm": {
       "general": {
         "bzlTransitiveDigest": "a2EgmrzrK9Z9+vbBRP2ht3yijsTzPvfsbDEF4gpVd2c=",
