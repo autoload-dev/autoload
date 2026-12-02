@@ -1,3 +1,4 @@
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 load("@rules_godot//godot:defs.bzl", "godot_content", "godot_project")
 
 # A project that treats every GDScript warning as an error, below res://addons/ too except in

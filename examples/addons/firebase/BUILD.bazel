@@ -1,3 +1,5 @@
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:godot_extension disabled
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
 load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 

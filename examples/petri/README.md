@@ -96,7 +96,7 @@ The native mobile products use the same `:pack` and `simulation:runtime` targets
 | --- | --- | --- |
 | Module | [`examples/engines/simulation/modules/reaction_diffusion/`](../engines/simulation/modules/reaction_diffusion) | Godot's usual module layout: `config.py`, `SCsub`, `register_types` and the `GrayScottField` class |
 | Engine | [`examples/engines/simulation/BUILD.bazel`](../engines/simulation/BUILD.bazel) | Separate `godot_engine` targets for the editor and release runtime compile the same C++ module. |
-| Project and pack | [`BUILD.bazel`](BUILD.bazel) | The project requires `class:GrayScottField`. The pack includes the two HUD fonts through an explicit `godot_import` target. |
+| Project and pack | [`BUILD.bazel`](BUILD.bazel) | The project requires `class:GrayScottField`. The pack includes the two HUD fonts through two `godot_import` targets. |
 | Desktop product | [`BUILD.bazel`](BUILD.bazel) | `desktop_app` selects a native `macos_application` with `godot_apple_link`, or a `godot_linux_distribution`. |
 | Mobile products | [Android](mobile/android/BUILD.bazel) and [iOS](mobile/ios/BUILD.bazel) | Native APK, App Bundle and Simulator app targets package the simulation runtime with the main PCK. |
 | Dish | `main/dish/` | The only scripts that name the module's class: steps the field, maps taps into it, paints the texture |

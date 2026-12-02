@@ -1,16 +1,15 @@
-# Gazelle generates targets for the embedded ruleset. Re-enable its Godot generation here
-# when it can maintain the replacement content targets and remaining legacy targets.
-# gazelle:godot_extension disabled
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:godot_import_editor @godot_stock//:editor
 
 load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
     "@rules_godot//godot:defs.bzl",
+    "godot_editor",
     "godot_linux_distribution",
-    product_editor = "godot_editor",
-    product_pack = "godot_pack",
-    product_project = "godot_project",
+    "godot_pack",
+    "godot_project",
 )
 
 package(default_visibility = ["//visibility:public"])
@@ -23,14 +22,17 @@ _MACOS = ["@platforms//os:osx"]
 
 _LINUX = ["@platforms//os:linux"]
 
-product_project(
+godot_project(
     name = "petri",
     config = "project.godot",
     requires_capabilities = ["class:GrayScottField"],
-    deps = ["//examples/petri/main:content"],
+    deps = [
+        "//examples/petri/main:content",
+        "//examples/petri/main/hud/fonts:licenses",  # keep
+    ],
 )
 
-product_editor(
+godot_editor(
     name = "edit",
     editor = _SIMULATION_EDITOR,
     project = ":petri",
@@ -51,7 +53,7 @@ native_test(
     ],
 )
 
-product_pack(
+godot_pack(
     name = "pack",
     project = ":petri",
     tags = ["source_engine"],
@@ -103,7 +105,8 @@ alias(
     tags = ["manual"],
 )
 
-product_project(
+# keep
+godot_project(
     name = "test_project",
     testonly = True,
     config = "project.godot",
@@ -116,7 +119,7 @@ product_project(
     ],
 )
 
-product_editor(
+godot_editor(
     name = "test_edit",
     testonly = True,
     editor = _SIMULATION_EDITOR,

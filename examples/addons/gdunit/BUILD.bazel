@@ -1,3 +1,4 @@
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 
 # gazelle:godot_extension disabled

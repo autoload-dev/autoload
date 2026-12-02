@@ -12,6 +12,7 @@ godot_content(
     ],
     prefix = "main/hud",
     deps = [
-        "//examples/petri/main/hud/fonts:content",
+        "//examples/petri/main/hud/fonts:ibm_plex_mono_regular",
+        "//examples/petri/main/hud/fonts:sora_variable",
     ],
 )

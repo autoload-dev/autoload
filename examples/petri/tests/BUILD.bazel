@@ -18,6 +18,12 @@ godot_content(
     ],
     prefix = "tests",
     visibility = ["//examples/petri:__pkg__"],
+    deps = [
+        "//examples/petri/main:content",
+        "//examples/petri/main/dish:content",
+        "//examples/petri/main/hud:content",
+        "@autoload_gdunit//gdunit",
+    ],
 )
 
 gdunit_test(

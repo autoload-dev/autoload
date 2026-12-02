@@ -2,31 +2,30 @@ load("@rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
 package(default_visibility = ["//examples/petri:__subpackages__"])
 
-# Sora for the title and chips, IBM Plex Mono for the stats; both under the SIL Open
-# Font License beside them.
-_FONTS = [
-    "IBMPlexMono-Regular.ttf",
-    "Sora-Variable.ttf",
-]
-
-_SIDECARS = [font + ".import" for font in _FONTS]
-
-_LICENSES = [
-    "IBMPlexMono-OFL.txt",
-    "Sora-OFL.txt",
-]
-
-godot_import(
-    name = "imported_fonts",
-    srcs = _FONTS,
-    editor = "@godot_stock//:editor",
-    inputs = _SIDECARS,
+# Keep the licenses in the product alongside the imported fonts.
+godot_content(
+    name = "licenses",
+    srcs = [
+        "IBMPlexMono-OFL.txt",
+        "Sora-OFL.txt",
+    ],
     prefix = "main/hud/fonts",
 )
 
-godot_content(
-    name = "content",
-    srcs = _LICENSES,
+godot_import(
+    name = "ibm_plex_mono_regular",
+    srcs = ["IBMPlexMono-Regular.ttf"],
+    editor = "@godot_stock//:editor",
+    inputs = ["IBMPlexMono-Regular.ttf.import"],
     prefix = "main/hud/fonts",
-    deps = [":imported_fonts"],
+    visibility = ["//examples/petri:__subpackages__"],
+)
+
+godot_import(
+    name = "sora_variable",
+    srcs = ["Sora-Variable.ttf"],
+    editor = "@godot_stock//:editor",
+    inputs = ["Sora-Variable.ttf.import"],
+    prefix = "main/hud/fonts",
+    visibility = ["//examples/petri:__subpackages__"],
 )

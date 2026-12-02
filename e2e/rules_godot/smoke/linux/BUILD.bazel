@@ -1,3 +1,5 @@
+# gazelle:exclude native/counter.gdextension
+
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@autoload_rules_godot//godot:app.bzl", "godot_app")
 load(

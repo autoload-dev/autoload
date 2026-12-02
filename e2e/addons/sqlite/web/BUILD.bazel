@@ -1,3 +1,5 @@
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
+
 load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
 load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
