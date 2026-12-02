@@ -1,7 +1,7 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources", "godot_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("@rules_godot//godot:defs.bzl", "godot_content")
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor", "godot_project")
 
 package(default_testonly = True)
 
@@ -51,22 +51,43 @@ gdunit_test(
     suites = [":suites"],
 )
 
-godot_resources(
+godot_content(
     name = "recorder",
     srcs = [
         "record.gd",
         "record.gd.uid",
     ],
     prefix = "tests",
-    deps = ["//examples/lichtpost/main/rules:route"],
+    deps = ["//examples/lichtpost/main/rules:route_content"],
 )
 
-godot_test(
-    name = "record",
-    main = "tests/record.gd",
-    project = "//examples/lichtpost:legacy_project",
-    tags = ["manual"],
+godot_project(
+    name = "recorder_project",
+    config = "recorder.godot",
     deps = [":recorder"],
+)
+
+godot_editor(
+    name = "record_launcher",
+    editor = "@godot_stock//:editor",
+    project = ":recorder_project",
+    tags = ["manual"],
+)
+
+native_test(
+    name = "record",
+    size = "small",
+    src = ":record_launcher",
+    args = [
+        "--game",
+        "--headless",
+        "--script",
+        "res://tests/record.gd",
+    ],
+    tags = [
+        "godot_process",
+        "manual",
+    ],
 )
 
 # Build the native product for the test platform.

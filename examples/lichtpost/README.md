@@ -20,8 +20,9 @@ Run these commands from the repository root on macOS or Linux:
    `.uid` and `.import` files. Declare them in the BUILD packages that own
    their sources. `bazel test //examples/lichtpost:sidecars_test` checks the
    production project. Use `:test_edit -- --sidecars write` to update the suites.
-4. `bazel test //examples/lichtpost/tests` validates the production and test GDScript the
-   suites use and runs the gameplay and input suites. All should pass.
+4. `bazel test //examples/lichtpost/tests` runs the gameplay and input suites.
+   Run the replay recorder with
+   `bazel test //examples/lichtpost/tests:record --test_output=all`.
 5. `bazel build //examples/lichtpost:pack` builds the production PCK with the
    textures and font imported by the pinned stock editor.
 6. `bazel build //examples/lichtpost:desktop_app` packages the stock release

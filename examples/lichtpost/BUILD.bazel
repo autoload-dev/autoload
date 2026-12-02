@@ -151,7 +151,7 @@ godot_project(
     name = "legacy_project",
     main_scene = "main/game.tscn",
     project_file = "project.godot",
-    visibility = ["//examples/lichtpost/tests:__pkg__"],
+    visibility = ["//visibility:private"],
 )
 
 godot_pack(
