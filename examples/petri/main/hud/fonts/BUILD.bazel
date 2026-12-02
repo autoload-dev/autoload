@@ -26,7 +26,7 @@ godot_resources(
 godot_import(
     name = "imported_fonts",
     srcs = _FONTS,
-    editor = "//examples/engines/simulation:editor",
+    editor = "@godot_stock//:editor",
     inputs = _SIDECARS,
     prefix = "main/hud/fonts",
 )

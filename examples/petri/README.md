@@ -29,16 +29,10 @@ top right shows the field size, the steps per frame and the frame rate.
 
 ## Getting started
 
-Run these commands from the repository root on macOS or Linux. For the local
-cutover, put this line in the root's `user.bazelrc` and replace the path with
-that of the independent `rules_godot` checkout.
-
-```text
-common --override_module=rules_godot=/absolute/path/to/rules_godot
-```
-
-The first command that uses an engine binary compiles it from Godot 4.7.2 sources.
-Bazel reuses the result on subsequent builds.
+Run these commands from the repository root on macOS or Linux. The checkout
+contains the ruleset. The pack imports its two fonts with the pinned stock
+Godot 4.7.2 editor. The first editor or desktop application build compiles
+its `simulation` binary and Bazel reuses it on subsequent builds.
 
 1. `bazel run //examples/petri:edit -- --game` opens the dish from sources. Tap to drop a culture.
 2. `bazel build //examples/petri:pack` writes `pack.pck` to `bazel-bin/examples/petri/`.
