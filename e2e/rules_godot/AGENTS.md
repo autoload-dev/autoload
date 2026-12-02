@@ -2,7 +2,8 @@
 
 This directory of the repository's root module holds the ruleset's consumer scenarios and
 builds them as a consumer builds: through the root module's `MODULE.bazel`, with public
-`@autoload_rules_godot` labels only. Where a new test goes is owned by the
+`@autoload_rules_godot` labels only. The patched engine and migrated scenarios use the public
+`@rules_godot` labels during the module cutover. Where a new test goes is owned by the
 [verification architecture](../../docs/internal/verification-architecture.md).
 
 ## Layout

@@ -356,25 +356,18 @@ From the repository root, run
 
 ### Source-built engine applications
 
-From `rules_godot/`, on macOS ARM64 with Xcode selected:
+From the repository root on macOS arm64 with Xcode selected:
 
 ```sh
-bazel test //tools/engine/tests/...
-cd ..
-bazel test //e2e/rules_godot/patched_engine/tests:app_runs_patched_engine_test --extra_toolchains=//e2e/rules_godot/patched_engine/engines/stable:all
-bazel test //e2e/rules_godot/patched_engine/tests:app_runs_patched_engine_test --extra_toolchains=//e2e/rules_godot/patched_engine/engines/beta:all
-bazel test //e2e/rules_godot/patched_engine/tests:app_runs_patched_engine_test //e2e/rules_godot/patched_engine/tests:source_built_editor_test --extra_toolchains=//e2e/rules_godot/patched_engine/engines/source:all
-bazel aquery 'mnemonic("CppCompile|ObjcCompile|GodotGenerate", @patched_macos_arm64_template_release//:godot)'
+bazel test --config=source-engine //e2e/rules_godot/patched_engine/tests:all
+bazel aquery 'mnemonic("GodotEngineBuild|GodotPack", deps(//e2e/rules_godot/patched_engine/tests:all))'
 ```
 
-The patch changes the engine banner. The `BazelProbe` module registers a class
-whose `answer()` returns 42; the exported app prints that answer and the engine name and
-fails unless both match. `app_runs_patched_engine_test` boots the app with the runtime of
-the registration set that `--extra_toolchains` names and asserts both lines. The stable
-engines come from a pinned commit snapshot of Godot's 4.7 branch (4.7.3-rc), not a release
-archive; with `engines/source`, `app_runs_patched_engine_test` and
-`source_built_editor_test` check the module and patch in the reduced runtime and in the
-separately built, fuller editor.
+The stable and beta products use separate source archives with the same patch and
+`BazelProbe` module. The startup tests verify the module's answer, the patched engine name
+and Godot's minor version. The stable profile variants check that disabling a class in a
+`.gdbuild` leaves `CodeEdit` available, while disabling advanced GUI removes both
+`Tree` and `CodeEdit`. A separate source editor runs the same project headless.
 
 The ruleset's tests tagged `source_engine` build Android and iOS applications with
 source-built engines, among them the patched beta engine and the source-built ARM64

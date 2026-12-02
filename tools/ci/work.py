@@ -68,15 +68,9 @@ class Work:
 SCENARIOS = "//e2e/rules_godot"
 
 PATCHED_ENGINE = (
-    f"bazel test {SCENARIOS}/patched_engine/tests:app_runs_patched_engine_test"
-    f" {SCENARIOS}/patched_engine/tests:app_build_profile_test"
-    f" --extra_toolchains={SCENARIOS}/patched_engine/engines/{{engine}}:all"
-)
-
-PATCHED_EDITOR = (
-    f"bazel test {SCENARIOS}/patched_engine/tests:app_runs_patched_engine_test"
+    "bazel test --config=source-engine"
+    f" {SCENARIOS}/patched_engine/tests:stable_runtime_test"
     f" {SCENARIOS}/patched_engine/tests:source_built_editor_test"
-    f" --extra_toolchains={SCENARIOS}/patched_engine/engines/source:all"
 )
 
 # The root module's tests that build an engine from source, such as the applications' that
@@ -120,9 +114,6 @@ WORK = (
         ".",
         (
             In(RULESET_DIR, "bazel test --config=source-engine //..."),
-            PATCHED_ENGINE.format(engine="stable"),
-            PATCHED_ENGINE.format(engine="beta"),
-            PATCHED_EDITOR,
             SOURCE_ENGINE_TESTS,
         ),
         android=True,
@@ -146,7 +137,7 @@ WORK = (
         ".",
         (
             In(RULESET_DIR, "bazel test --config=source-engine-main //..."),
-            PATCHED_EDITOR,
+            PATCHED_ENGINE,
         ),
         android=True,
         profile=SOURCE_ENGINE,

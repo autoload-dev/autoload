@@ -234,101 +234,7 @@ godot_engines.engine(
     default = True,
     version = "4.7.2",
 )
-
-# The patched desktop engines of e2e/rules_godot/patched_engine and its source-built tests;
-# built only by the Source engine workflow, whose engines packages compose their recipes into
-# components. The snapshot of the 4.7 maintenance branch, a fork's stand-in: an immutable
-# commit archive whose version.py names 4.7.3-rc, with a reduced runtime and a fuller
-# editor; both have the bazel_probe module and the engine-name patch.
-_BAZEL_PROBE = {"//e2e/rules_godot/patched_engine/engines/patched/modules/bazel_probe": "bazel_probe"}
-
-_ENGINE_NAME_PATCH = ["//e2e/rules_godot/patched_engine/engines/patched/patches:engine-name.patch"]
-
-_REDUCED_RUNTIME = {
-    "vulkan": "no",
-    "metal": "no",
-    "opengl3": "no",
-    "disable_3d": "yes",
-    "disable_physics_2d": "yes",
-    "disable_navigation_2d": "yes",
-    "disable_navigation_3d": "yes",
-}
-
-godot_engines.engine(
-    name = "patched",
-    version = "4.7.3-rc1",
-)
-godot_engines.source(
-    engine = "patched",
-    sha256 = "90ef5ad9f4c59750004813813534527eb3f82f1975789fb5b79b609fe841beb8",
-    strip_prefix = "godot-2ea68c77c3157c95793987569dc44662fe4f83cf",
-    urls = ["https://github.com/godotengine/godot/archive/2ea68c77c3157c95793987569dc44662fe4f83cf.tar.gz"],
-    version = "4.7.3-rc",
-)
-godot_engines.build(
-    build_options = _REDUCED_RUNTIME,
-    custom_modules = _BAZEL_PROBE,
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "bazel_probe",
-    ],
-    engine = "patched",
-    patches = _ENGINE_NAME_PATCH,
-)
-
-# The fuller editor: without the runtime's template-only reductions, plus the font and SVG
-# support the editor itself uses. Metal and OpenGL stay; Vulkan would need the MoltenVK SDK
-# on the configuring host.
-godot_engines.editor(
-    build_options = {"vulkan": "no"},
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "svg",
-        "bazel_probe",
-    ],
-    engine = "patched",
-)
-
-# The same reduced runtime from the 4.8 beta's sources, whose version.py names the
-# unnumbered beta.
-godot_engines.engine(
-    name = "patched_beta",
-    version = "4.8.0-beta1",
-)
-godot_engines.build(
-    build_options = _REDUCED_RUNTIME,
-    custom_modules = _BAZEL_PROBE,
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "bazel_probe",
-    ],
-    engine = "patched_beta",
-    patches = _ENGINE_NAME_PATCH,
-)
-
-# A build profile with a build option, for the patched engines' runtime variants: every
-# runtime recipe of the patched engines declares the variant, and only the applications
-# whose build_profile names the file compile it.
-godot_engines.runtime_profile(
-    engine = "patched",
-    profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
-)
-godot_engines.runtime_profile(
-    engine = "patched_beta",
-    profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
-)
-use_repo(
-    godot_engines,
-    "godot",
-    "patched_beta_macos_arm64_template_release",
-    "patched_macos_arm64_editor",
-    "patched_macos_arm64_template_release",
-)
+use_repo(godot_engines, "godot")
 
 # ==== Supporting repositories =================================================
 
@@ -404,15 +310,7 @@ ios_templates(
     dev_dependency = True,
 )
 
-http_archive(
-    name = "godot_stock_source",
-    build_file = "//examples/engines/stock:source.BUILD.bazel",
-    dev_dependency = True,
-    sha256 = "e954996374cbd1cb5d72e0e3781cc537408e6ce73b010b12c6c2f308a820690a",
-    strip_prefix = "godot-4.7.2-stable",
-    type = "tar.gz",
-    urls = ["https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/4.7.2-stable"],
-)
+include("//:engines.MODULE.bazel")
 
 # Engine provenance used by the stock products and their SPDX reports.
 godot_licenses = use_repo_rule("@rules_godot//godot:licenses.bzl", "godot_licenses")

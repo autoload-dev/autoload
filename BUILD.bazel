@@ -36,6 +36,7 @@ filegroup(
         "MODULE.bazel",
         "addons.MODULE.bazel",
         "buildbuddy.bazelrc",
+        "engines.MODULE.bazel",
         "shared.bazelrc",
         "//third_party/maven:android_ide_common_30_1_3_install.json",
         "//third_party/maven:bazel_worker_maven_install.json",

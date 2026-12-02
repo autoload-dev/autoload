@@ -1,9 +1,23 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
+# Keep the fixture on explicit replacement declarations during the Gazelle cutover.
+# gazelle:godot_extension disabled
 
-package(default_visibility = ["//visibility:public"])
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor", "godot_pack", "godot_project")
 
-godot_resources(
+package(default_visibility = ["//e2e/rules_godot/patched_engine:__subpackages__"])
+
+_PLATFORM = [
+    "@platforms//cpu:aarch64",
+    "@platforms//os:osx",
+]
+
+exports_files([
+    "classes.gdbuild",
+    "no_advanced_gui.gdbuild",
+])
+
+godot_content(
     name = "main",
     srcs = [
         "main/main.gd",
@@ -13,42 +27,103 @@ godot_resources(
 
 godot_project(
     name = "patched_engine",
-    project_file = "project.godot",
+    config = "project.godot",
+    requires_capabilities = ["class:BazelProbe"],
+    deps = [":main"],
 )
 
 godot_pack(
     name = "pack",
-    preset_settings = {"script_export_mode": "0"},
     project = ":patched_engine",
-    deps = [":main"],
-)
-
-# The engines/stable and engines/beta packages register the patched source-built runtimes;
-# each run prioritizes one of them with --extra_toolchains. The 4.8 beta compiles its arm64
-# runtime for macOS 13.0, so the app's minimum must cover both runtimes.
-godot_app(
-    name = "app",
-    macos_minimum_os_version = "13.0",
-    pack = ":pack",
     tags = ["manual"],
 )
 
-# The same runtime without the classes a build profile disables; only the sources that
-# register classes compile again.
-godot_app(
-    name = "app_without_tree",
-    build_profile = "classes.gdbuild",
-    macos_minimum_os_version = "13.0",
-    pack = ":pack",
+godot_editor(
+    name = "edit",
+    editor = "//e2e/rules_godot/patched_engine/engines:editor",
+    project = ":patched_engine",
     tags = ["manual"],
+    target_compatible_with = _PLATFORM,
 )
 
-# A build option compiles a runtime variant: MODULE.bazel registers the profile, so the
-# engine's recipes declare the variant beside their own graph.
-godot_app(
-    name = "app_without_advanced_gui",
-    build_profile = "no_advanced_gui.gdbuild",
-    macos_minimum_os_version = "13.0",
-    pack = ":pack",
+genrule(
+    name = "pack_resource",
+    srcs = [":pack"],
+    outs = ["game.pck"],
+    cmd = "cp $< $@",
     tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+)
+
+# All products use the same test project and pack.
+godot_apple_link(
+    name = "stable_link",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    template = "//e2e/rules_godot/patched_engine/engines:stable_runtime",
+)
+
+macos_application(
+    name = "stable_app",
+    bundle_id = "org.example.rulesgodot.patched-engine",
+    executable_name = "game",
+    minimum_os_version = "13.0",
+    resources = [":pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    deps = [":stable_link"],
+)
+
+godot_apple_link(
+    name = "beta_link",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    template = "//e2e/rules_godot/patched_engine/engines:beta_runtime",
+)
+
+macos_application(
+    name = "beta_app",
+    bundle_id = "org.example.rulesgodot.patched-engine",
+    executable_name = "game",
+    minimum_os_version = "13.0",
+    resources = [":pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    deps = [":beta_link"],
+)
+
+godot_apple_link(
+    name = "without_tree_link",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    template = "//e2e/rules_godot/patched_engine/engines:runtime_without_tree",
+)
+
+macos_application(
+    name = "without_tree_app",
+    bundle_id = "org.example.rulesgodot.patched-engine",
+    executable_name = "game",
+    minimum_os_version = "13.0",
+    resources = [":pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    deps = [":without_tree_link"],
+)
+
+godot_apple_link(
+    name = "without_advanced_gui_link",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    template = "//e2e/rules_godot/patched_engine/engines:runtime_without_advanced_gui",
+)
+
+macos_application(
+    name = "without_advanced_gui_app",
+    bundle_id = "org.example.rulesgodot.patched-engine",
+    executable_name = "game",
+    minimum_os_version = "13.0",
+    resources = [":pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    deps = [":without_advanced_gui_link"],
 )

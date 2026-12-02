@@ -1,6 +1,4 @@
-# The bazel_probe engine module, which MODULE.bazel adds to the source recipes by this
-# target. The recipe configures with its config.py and SCsub, and its C++ code compiles
-# from these files.
+# Both pinned engines compile this Godot module through its SCons files.
 filegroup(
     name = "bazel_probe",
     srcs = glob(["**"]),

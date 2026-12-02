@@ -1,5 +1,4 @@
-# The engine patches of this project's source-built engines; MODULE.bazel passes them to
-# the recipes, whose pin targets in generated repositories name them.
+# The source archives apply this patch before Godot's source files enter a build.
 exports_files(
     ["engine-name.patch"],
     visibility = ["//visibility:public"],

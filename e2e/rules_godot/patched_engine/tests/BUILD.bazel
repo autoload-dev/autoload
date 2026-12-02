@@ -1,66 +1,68 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_test")
-load("@rules_python//python:defs.bzl", "py_test")
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
+load("@rules_godot//godot:defs.bzl", "godot_pack_test")
 
-# The application boots with the patched runtime that --extra_toolchains registers and
-# reports the custom module's answer and the patched engine name. The Source engine
-# workflow runs it with each registration set: engines/stable, engines/beta and engines/source, the
-# last with a fuller editor and a reduced runtime of one snapshot.
-filegroup(
-    name = "app_bundle",
-    srcs = ["//e2e/rules_godot/patched_engine:app"],
-    output_group = "bundle",
-    tags = ["manual"],
-)
+_PLATFORM = [
+    "@platforms//cpu:aarch64",
+    "@platforms//os:osx",
+]
 
-py_test(
-    name = "app_runs_patched_engine_test",
-    size = "small",
-    srcs = ["app_runs_patched_engine_test.py"],
-    args = ["$(rlocationpath :app_bundle)"],
-    data = [":app_bundle"],
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:macos"],
-)
+_TAGS = [
+    "godot_process",
+    "source_engine",
+]
 
-# A build profile leaves the Tree class out of the same runtime.
-filegroup(
-    name = "app_without_tree_bundle",
-    srcs = ["//e2e/rules_godot/patched_engine:app_without_tree"],
-    output_group = "bundle",
-    tags = ["manual"],
-)
+_EXTENDED = _TAGS + ["source_engine_extended"]
 
-# A registered runtime profile's build option leaves the advanced GUI out of a variant.
-filegroup(
-    name = "app_without_advanced_gui_bundle",
-    srcs = ["//e2e/rules_godot/patched_engine:app_without_advanced_gui"],
-    output_group = "bundle",
-    tags = ["manual"],
-)
+_PROJECT = "//e2e/rules_godot/patched_engine"
 
-py_test(
-    name = "app_build_profile_test",
-    size = "small",
-    srcs = ["app_build_profile_test.py"],
-    args = [
-        "$(rlocationpath :app_bundle)",
-        "$(rlocationpath :app_without_tree_bundle)",
-        "$(rlocationpath :app_without_advanced_gui_bundle)",
-    ],
-    data = [
-        ":app_bundle",
-        ":app_without_advanced_gui_bundle",
-        ":app_without_tree_bundle",
-    ],
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:macos"],
-)
-
-# The editor runs the same probe scene, so the module and patch exist in the editor role.
-godot_test(
+native_test(
     name = "source_built_editor_test",
-    project = "//e2e/rules_godot/patched_engine",
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:macos"],
-    deps = ["//e2e/rules_godot/patched_engine:main"],
+    size = "small",
+    src = _PROJECT + ":edit",
+    args = [
+        "--game",
+        "--headless",
+    ],
+    tags = _TAGS,
+    target_compatible_with = _PLATFORM,
+)
+
+godot_pack_test(
+    name = "stable_runtime_test",
+    size = "small",
+    app = _PROJECT + ":stable_app",
+    expect = "stable.json",
+    pack = _PROJECT + ":pack",
+    tags = _TAGS,
+    target_compatible_with = _PLATFORM,
+)
+
+godot_pack_test(
+    name = "beta_runtime_test",
+    size = "small",
+    app = _PROJECT + ":beta_app",
+    expect = "beta.json",
+    pack = _PROJECT + ":pack",
+    tags = _EXTENDED,
+    target_compatible_with = _PLATFORM,
+)
+
+godot_pack_test(
+    name = "without_tree_test",
+    size = "small",
+    app = _PROJECT + ":without_tree_app",
+    expect = "without_tree.json",
+    pack = _PROJECT + ":pack",
+    tags = _EXTENDED,
+    target_compatible_with = _PLATFORM,
+)
+
+godot_pack_test(
+    name = "without_advanced_gui_test",
+    size = "small",
+    app = _PROJECT + ":without_advanced_gui_app",
+    expect = "without_advanced_gui.json",
+    pack = _PROJECT + ":pack",
+    tags = _EXTENDED,
+    target_compatible_with = _PLATFORM,
 )
