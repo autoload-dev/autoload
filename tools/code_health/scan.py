@@ -66,8 +66,8 @@ BUILD_FILE = re.compile(
     r"(^|/)(BUILD|BUILD\.bazel|MODULE\.bazel|WORKSPACE(\.bazel)?)$|\.star$"
 )
 DEFAULT_EXCLUDES = [
-    # The temporary upstream source snapshot is reviewed when it joins Autoload.
-    "rules_godot_replacement/*",
+    # The tracked snapshot follows the upstream repository's review.
+    "rules_godot/*",
     "*/third_party/*",
     "*/vendor/*",
     "*/node_modules/*",

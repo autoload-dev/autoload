@@ -1,7 +1,7 @@
 # rules_godot examples
 
 These examples show how to consume rules_godot through its public rules. Build them from the repository root.
-[Project layout](../rules_godot/docs/public/project-layout.md) explains how its add-ons, demos and
+[Project layout](../docs/project-layout.md) explains how its add-ons, demos and
 tests are organized.
 
 Add-on demos:
@@ -47,7 +47,7 @@ Open the extracted macOS app or run the extracted Linux launcher to see
 **SQLite says: Hello from SQLite**.
 
 Follow the add-on README for its API and tests and the
-[platform guide](../rules_godot/docs/public/platforms.md) for Android/iOS SDK setup, source-built
+[platform guide](../rules_godot/examples/platforms/README.md) for Android/iOS SDK setup, source-built
 engines and release artifacts.
 
 ## Working on an example

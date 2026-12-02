@@ -1,2 +1,0 @@
-# Checkout-only override for consumers of this module name.
-common --override_module=autoload_rules_godot=../../../../rules_godot

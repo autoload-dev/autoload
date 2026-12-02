@@ -38,7 +38,7 @@ class CommandLabelsTest(RepositoryTest):
         self.assertEqual(
             [(3, "//projects/demo:run"), (4, "//:consumer_snippet"), (5, "//tools/ci")],
             command_labels("""
-load("@autoload_rules_godot//godot:defs.bzl", "godot_run")
+load("@rules_godot//godot:defs.bzl", "godot_run")
 `bazel run //projects/demo:run -- //application:argument`
 bazel build //path/to:target //docs/... //:consumer_snippet
 `bazel run //tools/ci`
@@ -71,7 +71,7 @@ bazel build //path/to:target //docs/... //:consumer_snippet
     def test_resolves_all_command_styles_in_their_owning_module(self) -> None:
         documents = {
             "README.md": "`bazel build //:consumer_template`\n"
-            "`bazel run @autoload_rules_godot//tools:driver`\n"
+            "`bazel run @rules_godot//tools:driver`\n"
             "`bazel run //addons/sqlite/demo:run`",
             "rules_godot/docs/public/project-layout.md": "cd examples\n"
             "bazel run //addons/sqlite/demo:all",
@@ -80,25 +80,6 @@ bazel build //path/to:target //docs/... //:consumer_snippet
             "examples/README.md": "`bazel test //:checks`",
         }
         self.assertEqual([], self.evaluate(documents, RECORDS))
-
-    def test_replacement_label_resolves_in_the_snapshot(self) -> None:
-        self.assertEqual(
-            [],
-            self.evaluate(
-                {"README.md": "`bazel run @rules_godot//tools:replacement`"},
-                [
-                    *RECORDS,
-                    {
-                        "name": "//tools:replacement",
-                        "path": "rules_godot_replacement/tools/BUILD.bazel",
-                    },
-                ],
-                (
-                    "rules_godot_replacement/MODULE.bazel",
-                    "rules_godot_replacement/tools/BUILD.bazel",
-                ),
-            ),
-        )
 
     def test_missing_targets_and_packages_are_reported_at_their_line(self) -> None:
         documents = {

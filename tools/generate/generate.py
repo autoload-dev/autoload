@@ -27,7 +27,6 @@ from tools.addons import declarations, new
 from tools.setup.modules import (
     ADDONS,
     CHECKOUT_RULESETS,
-    REPLACEMENT_RULESET,
     RULESET,
     module_paths,
 )
@@ -62,11 +61,10 @@ def locked_modules_shaped_by(paths: list[str]) -> list[str]:
     """
     The locked modules whose lock files the changed files can change: a module through
     its MODULE.bazel or segments, the root module through the add-on modules it declares,
-    the root through a snapshot refresh, and the still-present embedded ruleset and the
-    root through the embedded ruleset's code.
+    and the root through a ruleset snapshot refresh or changes to its rules.
     """
     shaped = {str(Path(path).parent) for path in paths if path.endswith("MODULE.bazel")}
-    snapshot_revision = (REPLACEMENT_RULESET / "UPSTREAM_REVISION").as_posix()
+    snapshot_revision = (RULESET / "UPSTREAM_REVISION").as_posix()
     if snapshot_revision in paths or any(map(is_addon_manifest, paths)):
         shaped.add(".")
     if any(map(is_ruleset_code, paths)):

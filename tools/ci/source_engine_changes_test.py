@@ -12,7 +12,7 @@ from tools.ci.source_engine_changes import (
     reaching,
     watched,
 )
-from tools.setup.modules import REPLACEMENT_RULESET
+from tools.setup.modules import RULESET
 
 # A Git that reads no user or system configuration, such as signing or hooks.
 GIT_ENVIRONMENT = {
@@ -40,9 +40,9 @@ class SourceEngineChangesTest(unittest.TestCase):
 
     def test_current_engine_sources_and_pins_reach_the_tests(self) -> None:
         changed = [
-            f"{REPLACEMENT_RULESET}/godot/private/engine.bzl",
-            f"{REPLACEMENT_RULESET}/tools/engine.py",
-            f"{REPLACEMENT_RULESET}/engine_support/scons.BUILD.bazel",
+            f"{RULESET}/godot/private/engine.bzl",
+            f"{RULESET}/tools/engine.py",
+            f"{RULESET}/engine_support/scons.BUILD.bazel",
             "examples/engines/simulation/BUILD.bazel",
             "engines.MODULE.bazel",
             "tools/ci/work.py",
@@ -57,16 +57,16 @@ class SourceEngineChangesTest(unittest.TestCase):
     def test_replacement_source_engine_inputs_reach_the_workflow(self) -> None:
         self.assertEqual(
             [
-                "rules_godot_replacement/godot/private/engine.bzl",
-                "rules_godot_replacement/tools/engine.py",
-                "rules_godot_replacement/engine_support/scons.BUILD.bazel",
+                "rules_godot/godot/private/engine.bzl",
+                "rules_godot/tools/engine.py",
+                "rules_godot/engine_support/scons.BUILD.bazel",
             ],
             reaching(
                 [
-                    "rules_godot_replacement/godot/private/engine.bzl",
-                    "rules_godot_replacement/tools/engine.py",
-                    "rules_godot_replacement/engine_support/scons.BUILD.bazel",
-                    "rules_godot_replacement/docs/editor.md",
+                    "rules_godot/godot/private/engine.bzl",
+                    "rules_godot/tools/engine.py",
+                    "rules_godot/engine_support/scons.BUILD.bazel",
+                    "rules_godot/docs/editor.md",
                 ],
                 watched(self.root),
             ),

@@ -75,18 +75,11 @@ uv.configure(version = "0.13.5")
 # repository they name is declared here. Shared pins equal those of the ruleset
 # (tools/setup/pins.py).
 
-bazel_dep(name = "autoload_rules_godot", version = "0.0.0", dev_dependency = True)
-local_path_override(
-    module_name = "autoload_rules_godot",
-    path = "rules_godot",
-)
-
-# Migrated consumers use the replacement snapshot while other consumers move off the
-# embedded ruleset above. The checkout already contains both module sources.
+# Autoload consumers and add-ons use the tracked upstream ruleset snapshot.
 bazel_dep(name = "rules_godot", version = "0.1.0", dev_dependency = True)
 local_path_override(
     module_name = "rules_godot",
-    path = "rules_godot_replacement",
+    path = "rules_godot",
 )
 
 stock = use_extension("@rules_godot//godot:stock.bzl", "stock", dev_dependency = True)
@@ -114,6 +107,9 @@ bazel_dep(name = "rules_cc", version = "0.2.28", dev_dependency = True)
 bazel_dep(name = "rules_swift", version = "4.3.0", dev_dependency = True)
 bazel_dep(name = "rules_jvm_external", version = "7.2", dev_dependency = True)
 
+# Keep the Kotlin toolchain version already used by the native Android build.
+bazel_dep(name = "rules_kotlin", version = "2.4.21", dev_dependency = True)
+
 maven = use_extension(
     "@rules_jvm_external//:extensions.bzl",
     "maven",
@@ -123,12 +119,16 @@ maven.install(
     name = "maven",
     aar_import_bzl_label = "@rules_android//rules:rules.bzl",
     artifacts = [
+        "androidx.annotation:annotation-jvm:1.8.1",
+        "androidx.core:core-splashscreen:1.0.1",
+        "androidx.documentfile:documentfile:1.1.0",
         "androidx.fragment:fragment:1.8.6",
+        "org.jetbrains:annotations:13.0",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.1.21",
     ],
     known_contributing_modules = [
         "autoload_app_auth",
         "autoload_firebase",
-        "autoload_rules_godot",
         "autoload_sentry",
         "protobuf",
     ],
@@ -138,11 +138,21 @@ maven.install(
         "https://dl.google.com/dl/android/maven2",
     ],
     # Gradle resolves as Android libraries are published for: highest version wins and
-    # Gradle module metadata applies, as in Godot's own Gradle export; rules_godot's
-    # requests are floors. It records the repositories that actually contain each
+    # Gradle module metadata applies, as in Godot's own Gradle export. The listed host
+    # dependencies are floors. The lock records the repositories that contain each
     # artifact, so AndroidX downloads never try Central.
     resolver = "gradle",
     use_starlark_android_rules = True,
+)
+
+# Protobuf's Guava request can otherwise replace the class with its empty placeholder
+# in Android applications that do not package Guava.
+maven.artifact(
+    name = "maven",
+    artifact = "listenablefuture",
+    force_version = True,
+    group = "com.google.guava",
+    version = "1.0",
 )
 use_repo(maven, "maven", "rules_android_maven")
 
@@ -225,37 +235,10 @@ android_ndk = use_extension(
 android_ndk.configure(api_level = 24)
 use_repo(android_ndk, "androidndk")
 
-# Remove the embedded hub when the remaining legacy artifact and engine scenarios move off
-# its explicit targets. Native Android builds select the installed NDK in .bazelrc.
-godot_android_toolchains = use_extension(
-    "@autoload_rules_godot//godot:extensions.bzl",
-    "godot_android_toolchains",
-    dev_dependency = True,
-)
-godot_android_toolchains.configure(ndk_api_level = 24)
-use_repo(godot_android_toolchains, "android_toolchains")
-
 register_toolchains(
     "@androidsdk//:all",
     dev_dependency = True,
 )
-
-godot_engines = use_extension(
-    "@autoload_rules_godot//godot:extensions.bzl",
-    "godot_engines",
-    dev_dependency = True,
-)
-
-# Godot's official 4.7.2, which targets that name no engine take. Its hub builds the runtimes
-# the official artifacts lack, such as the arm64 Simulator runtimes, and every runtime of an
-# application with a build profile from the release's sources, the first time a build
-# selects their slots.
-godot_engines.engine(
-    name = "godot",
-    default = True,
-    version = "4.7.2",
-)
-use_repo(godot_engines, "godot")
 
 # ==== Supporting repositories =================================================
 

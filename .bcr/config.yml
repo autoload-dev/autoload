@@ -2,4 +2,4 @@
 # release overrides them with its tag's module (publish.yaml), whose templates lie in
 # .bcr/<root>/. Use the standalone ruleset as the default release root.
 moduleRoots:
-  - "rules_godot_replacement"
+  - "rules_godot"

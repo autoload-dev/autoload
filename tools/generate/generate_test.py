@@ -9,17 +9,13 @@ from unittest import mock
 
 from tools.generate import generate
 
-RULESET_MODULES = ("rules_godot",)
-
 
 class GenerateTest(unittest.TestCase):
     def runs(self, call: str, *args: object) -> list[tuple[str, ...]]:
         """The Bazel commands one call of generate runs, each as (module, *arguments)."""
         with (
             mock.patch.object(generate, "bazel", return_value=0) as bazel,
-            mock.patch.object(
-                generate, "locked_modules", return_value=(".", *RULESET_MODULES)
-            ),
+            mock.patch.object(generate, "locked_modules", return_value=(".",)),
             mock.patch.object(generate.declarations, "write"),
             mock.patch.object(generate.new, "stale_shared_files", return_value={}),
             mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
@@ -30,17 +26,15 @@ class GenerateTest(unittest.TestCase):
     def test_the_snapshot_and_add_on_modules_are_not_locked(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".bazelignore").write_text(
-                "rules_godot\nrules_godot_replacement\naddons\n"
-            )
-            for name in ("rules_godot", "rules_godot_replacement", "addons/widget"):
+            (root / ".bazelignore").write_text("rules_godot\naddons\n")
+            for name in ("rules_godot", "addons/widget"):
                 module = root / name
                 module.mkdir(parents=True)
                 (module / "MODULE.bazel").touch()
-            (root / "rules_godot_replacement/UPSTREAM_REVISION").touch()
-            self.assertEqual((".", "rules_godot"), generate.locked_modules(root))
-            (root / "rules_godot/MODULE.bazel").unlink()
+            (root / "rules_godot/UPSTREAM_REVISION").touch()
             self.assertEqual((".",), generate.locked_modules(root))
+            (root / "rules_godot/UPSTREAM_REVISION").unlink()
+            self.assertEqual((".", "rules_godot"), generate.locked_modules(root))
 
     def test_python_and_test_changes_regenerate_nothing(self) -> None:
         paths = ["tools/ci/work.py", "rules_godot/godot/private/tests/pack_tests.bzl"]
@@ -60,14 +54,14 @@ class GenerateTest(unittest.TestCase):
 
     def test_ruleset_code_regenerates_the_locks_of_its_consumers(self) -> None:
         self.assertEqual(
-            [(m, "mod", "deps", "--lockfile_mode=update") for m in (".", "rules_godot")],
+            [(".", "mod", "deps", "--lockfile_mode=update")],
             self.runs("regenerate", ["rules_godot/godot/defs.bzl"]),
         )
 
     def test_a_snapshot_refresh_regenerates_only_the_root_lock_file(self) -> None:
         self.assertEqual(
             [(".", "mod", "deps", "--lockfile_mode=update")],
-            self.runs("regenerate", ["rules_godot_replacement/UPSTREAM_REVISION"]),
+            self.runs("regenerate", ["rules_godot/UPSTREAM_REVISION"]),
         )
 
     def shared(
@@ -110,7 +104,7 @@ class GenerateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "LICENSE").write_text("license\n")
-            modules = ("rules_godot", "rules_godot_replacement")
+            modules = ("rules_godot",)
             for name in modules:
                 (root / name).mkdir()
                 (root / name / "MODULE.bazel").touch()

@@ -135,7 +135,7 @@ To test your own game's use of `AppAuthLogin` and `AppAuthResult` with GdUnit su
 the [GdUnit add-on](../gdunit/README.md#setup).
 
 The parts table at the top maps the repository. The
-[extension guide](../../rules_godot/docs/public/gdextension.md#platform-libraries) and the
-[platform guide](../../rules_godot/docs/public/platforms.md#add-on-platform-libraries) own the rules for
-platform libraries; [project layout](../../rules_godot/docs/public/project-layout.md) owns where demo and
+[extension guide](../../rules_godot/docs/api.md#c-bindings) and the
+[platform guide](../../rules_godot/examples/platforms/README.md) own the rules for
+platform libraries; [project layout](../../docs/project-layout.md) owns where demo and
 test projects live.

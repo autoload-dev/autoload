@@ -15,7 +15,7 @@ bazel run //tools/gazelle:check       # fail with the difference where one is st
 The run `//tools/gazelle:root` covers `examples/` and `e2e/` of the root module. The root
 [BUILD file](../../BUILD.bazel) holds its directives.
 
-## Projects using the replacement ruleset
+## Project, content and import targets
 
 Gazelle generates this API by default. For projects with assets that Godot imports,
 put the editor label in the BUILD file beside `project.godot`. Subpackages inherit it.
@@ -45,13 +45,7 @@ them. Preserve additional pack entries, such as license files, with explicit pro
 content dependencies and `# keep`. Run Gazelle once to write the declarations, then use
 `//tools/gazelle:root_check` to check the result.
 
-## What it declares for embedded-ruleset projects
-
-Projects that still use the embedded module select it explicitly at their root:
-
-```starlark
-# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
-```
+## Package discovery
 
 **Packages.** The language works inside Godot projects only: below a directory that holds a
 `project.godot`, without the directories Godot skips (those with a `.gdignore`, hidden ones and
@@ -59,7 +53,7 @@ nested projects, which are projects of their own). A project's directory always 
 package. Every other directory is a package only when it holds a BUILD file: the language never
 creates one there, and the files of a directory without one belong to the nearest package
 above. Adding an empty `BUILD.bazel` draws a
-[package boundary](../../rules_godot/docs/public/project-layout.md#build-files-and-package-boundaries);
+[package boundary](../project-layout.md#build-files-and-package-boundaries);
 the next run fills it.
 
 **Resources.** A file is a resource when its format is one Godot loads (scenes, scripts,
@@ -110,7 +104,7 @@ stay undetected and are declared by hand.
 
 Gazelle's [scanner](../../tools/gazelle/godot/scanner.py) reads source files for dependency
 inference. The embedded ruleset also checks the declarations at build time
-([detected references](../../rules_godot/docs/public/resources.md#detected-references)).
+([detected references](../../rules_godot/docs/api.md#content-dependencies-between-packages)).
 
 A target provides the `res://` paths and UIDs of its files and the global classes their
 `class_name` declares. An extension provides its `resource_path` and the classes that the C++

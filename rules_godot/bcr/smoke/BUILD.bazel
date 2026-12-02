@@ -1,28 +1,20 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@bazel_skylib//rules:build_test.bzl", "build_test")
-
-# The smallest consumer of the ruleset: a GDScript scene exported as a PCK with the
-# registered prebuilt engine. It builds on every host the engine supports.
-godot_resources(
-    name = "main",
-    srcs = [
-        "main/main.gd",
-        "main/main.tscn",
-    ],
-)
+load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 godot_project(
     name = "smoke",
-    project_file = "project.godot",
+    srcs = ["main.gd"],
 )
 
 godot_pack(
     name = "pack",
     project = ":smoke",
-    deps = [":main"],
 )
 
-build_test(
-    name = "pack_build_test",
-    targets = [":pack"],
+sh_test(
+    name = "pack_smoke_test",
+    size = "small",
+    srcs = ["pack_smoke_test.sh"],
+    args = ["$(rootpath :pack)"],
+    data = [":pack"],
 )

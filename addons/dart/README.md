@@ -134,5 +134,5 @@ bazel run //examples/addons/dart:edit
 bazel build //examples/addons/dart:pack
 ```
 
-The [project layout guide](../../rules_godot/docs/public/project-layout.md) explains the separate
+The [project layout guide](../../docs/project-layout.md) explains the separate
 add-on, demo and test packages.

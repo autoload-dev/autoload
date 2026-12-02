@@ -20,17 +20,17 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from tools.setup.modules import REPLACEMENT_RULESET
+from tools.setup.modules import RULESET
 
 # A directory ends with a slash so it also selects changes below it.
-_REPLACEMENT = REPLACEMENT_RULESET.as_posix()
+_RULESET = RULESET.as_posix()
 ENGINE_PATHS = (
-    f"{_REPLACEMENT}/engine_support/",
-    f"{_REPLACEMENT}/godot/private/engine.bzl",
-    f"{_REPLACEMENT}/tools/engine.py",
-    f"{_REPLACEMENT}/tools/driver.py",
-    f"{_REPLACEMENT}/tools/driver_guard.py",
-    f"{_REPLACEMENT}/MODULE.bazel",
+    f"{_RULESET}/engine_support/",
+    f"{_RULESET}/godot/private/engine.bzl",
+    f"{_RULESET}/tools/engine.py",
+    f"{_RULESET}/tools/driver.py",
+    f"{_RULESET}/tools/driver_guard.py",
+    f"{_RULESET}/MODULE.bazel",
     "engines.MODULE.bazel",
     "examples/engines/",
     "e2e/rules_godot/patched_engine/",

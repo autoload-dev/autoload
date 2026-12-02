@@ -10,7 +10,6 @@ The [verification policy](verification.md) determines when evidence is needed, a
 - Platform Paths operating-system integration:
   [runtime acceptance](#platform-paths-runtime-acceptance).
 - Offloading work and tests to BuildBuddy: [remote execution](#remote-execution-with-buildbuddy).
-- Selecting an engine in a ruleset test: [engines in ruleset tests](#engines-in-ruleset-tests).
 - Finding an existing ruleset regression: [fixture catalogue](#regression-fixtures).
 
 ## Toolchains
@@ -75,29 +74,21 @@ the critical path and action timings. Keep these files only for the investigatio
 
 ## API documentation
 
-For API source changes, build the registry's documentation metadata in `rules_godot/`:
-`bazel build //:bcr_docs`, which the fast test `//godot/tests:bcr_docs_test` also builds.
-Buildifier's docstring warnings in the lint check cover module and function docstrings; the
-documentation of rules, attributes and provider fields needs review. See
-[API documentation maintenance](../../rules_godot/docs/internal/api-reference.md) for the metadata.
+Update the public Starlark definitions and [inventory](../../rules_godot/docs/api-index.md)
+together. From `rules_godot/`, run `bazel test //tests/api:contract_test`.
 
 ## Generated BUILD declarations
 
-[Gazelle](../../tools/gazelle/BUILD.bazel) generates the ruleset's `bzl_library` targets,
-one per Starlark module outside its `tests` packages, named after the file. Their
-directives, including where an external load's library lives, are in the ruleset's root
-[BUILD file](../../rules_godot/BUILD.bazel). Its Godot language declares the Godot projects,
-resources and GdUnit tests of `examples/` and `e2e/` ([Gazelle for Godot](gazelle.md)). After
-adding, moving or removing a Starlark module of the ruleset or a file of a Godot project,
-regenerate them from the repository root:
+Gazelle generates Autoload's project, content and import targets. Keep hand-written
+product or extension graphs in their owning packages and regenerate changed project
+declarations from the repository root.
 
 ```sh
-bazel run //tools/gazelle:update
+bazel run //tools/gazelle:root
+bazel run //tools/gazelle:root_check
 ```
 
-`bazel run //tools/gazelle:check` prints the difference and fails where a BUILD file is
-stale. Gazelle reads every directory, so the check is no Bazel test: `aspect check`, which
-the pre-push hook runs, and the Linux job run it beside the conventions tool.
+See [Gazelle for Godot](gazelle.md) for package discovery and directives.
 
 ## The file lint
 
@@ -166,9 +157,7 @@ desktop and mobile work keep theirs, [tools/bazel](../../tools/bazel) runs each 
 output base and server of its own. `AUTOLOAD_BAZEL_PROFILE` names the profile; without it,
 Bazel uses the workspace's own output base, the `default` profile. The named work sets the
 profile of the source-engine work, `source-engine` ([tools/ci/work.py](../../tools/ci/work.py)),
-so the pre-push hook and the desktop work stay warm in `default`. The mobile release builds and smoke tests need no
-profile: their applications carry their configuration (`godot_configured_app`,
-[examples/releases.bzl](../../examples/releases.bzl)):
+so the pre-push hook and the desktop work stay warm in `default`. Mobile and desktop tests can select their own product configurations.
 
 ```sh
 AUTOLOAD_BAZEL_PROFILE=source-engine aspect exec -- bazel test //examples/petri/...
@@ -285,62 +274,14 @@ chosen environment. Both operating systems should show useful category-specific 
 while preserving unaffected rows. Build/package inspection complements these runtime checks;
 no mobile automation framework or Store deployment is required.
 
-## Engines in ruleset tests
-
-A ruleset test selects its engine and toolchains as a consumer would. The contract
-docstring of [toolchains.bzl](../../rules_godot/godot/private/tests/toolchains.bzl) owns the details.
-
-| The test needs | It uses |
-| --- | --- |
-| The default engine `@godot` or the Android SDK and NDK | Nothing: MODULE.bazel registers them and their toolchains. |
-| Another complete development engine, such as the beta engine | The engine's name: the `engine` attribute of `configured_outputs` or `engine_test`. |
-| A few slots of its own, a source-built hub, or registration order as its subject | `--extra_toolchains`: `own_toolchains` in an analysis test, the `extra_toolchains` attribute of `configured_outputs` in a build-output test. |
-
 ## Regression fixtures
 
-The projects below are controlled inputs for rules_godot regressions, separate from each
-example's own tests. Most are fixtures of the ruleset's white-box tests; `script_run` and the
-smoke and `patched_engine` scenarios are consumer scenarios in `e2e/rules_godot/` of the root
-module ([test-area map](../../e2e/rules_godot/AGENTS.md)). Run `//e2e/...` labels from the
-repository root and the ruleset's own labels (`//godot/...`, `//tools/...`) from `rules_godot/`.
-
-Use these project cases to find a concrete behavior:
-
-| Case | Behavior and useful test labels |
-|---|---|
-| `editor_view` | Editor writeback, sidecars and disabled extensions: `//godot/private/tests/editor_view` |
-| `script_run` | Direct script execution, imports and command-line arguments: `//e2e/rules_godot/script_run` |
-| `adapter_test` | A fake test adapter's cases, filtering, sharding and exit code: `//godot/testing/tests/adapter`; GdUnit's pass/fail/empty/skipped runs, filtering, sharding and JUnit, including a failed assertion's details, are autoload_gdunit's end-to-end tests: `bazel test //e2e/addons/gdunit/...` from the repository root |
-| `content_validation` | Per-unit validation: parse and type errors, failing base scripts, dependents against their dependencies' interfaces, undeclared global classes, warning settings and the add-on exemption, no project code, autoloads and the class cache: `//godot/private/tests/validation` |
-| `import_context_runs` | Composed settings and autoloads applied at runtime, an import input's own kept private: `//godot/private/tests/import_context_runs`; sidecars, import units, path and collision failures and metadata policies are analysis tests in `//godot/private/tests` |
-| `gltf_external_buffer` | External glTF buffer available during import but absent from the pack: `//godot/private/tests/gltf_import` |
-| `import_export_plugins` | Import plugins, that no export runs an add-on's export plugin, the configuration of each purpose and the icons and splash images Godot's exporters render: `//godot/private/tests/import_export_plugins` |
-| `resource_graph_resolution` | Real graph action over generated source declarations: `//godot/private/tests/resource_graph` |
-| `extension_staging` | The extensions a pack carries and lists, and actual extension library loading: `//godot/extension/tests/staging` |
-| `export_settings` | Godot's exported Android/iOS facts, bridge files, exporter facts, release settings and shell files: `//godot/platforms/private/tests/export_settings` and `//tools/platforms/tests:godot_shell_test` |
-
-The export-settings cases intentionally include incomplete engine inputs to inspect
-generated metadata. They are not runnable game examples. The desktop smoke scenarios
-below boot a real packaged application. Multiple assertions share each useful
-project context; the directory layout does not require a project per assertion or a
-BUILD file per source directory.
-
-Focused tests such as `//tools/staging/tests:project_test`,
-`//tools/source_run/tests:execution_test`, `//tools/checkout/tests:editor_view_test` and
-`//godot/private/tests:versions_test_suite` live in a `tests/` subpackage of the package they test, such as `tools/pack/tests/`. `//godot/private/engine/tests:pinned_godot_sources_match_the_reviewed_android_shell_test` checks the pinned
-Godot sources against the [reviewed Android shell](../../rules_godot/docs/internal/android-shell.md#review-a-godot-version). They are not additional checked-in Godot
-projects. Pack-membership assertions live in `//godot/private/tests/pack_membership`.
-
-### Extension loading and engine compatibility
-
-```sh
-bazel build //godot/extension/tests/fixtures/c_abi:hello
-bazel test //godot/extension/tests/...
-```
-
-`//godot/extension/tests/compatibility` runs a
-godot-cpp extension in the stable and the beta engine and checks that the engine is no input
-of the extension's native actions.
+The standalone ruleset exercises its API, build driver and native product fixtures in
+[`rules_godot/tests/`](../../rules_godot/tests) and
+[`rules_godot/examples/`](../../rules_godot/examples).
+Use the [verification results](../../rules_godot/docs/verification.md) to choose a focused
+test. Autoload's real-project scenarios in [`e2e/rules_godot/`](../../e2e/rules_godot)
+run from the repository root.
 
 ### A project's own add-on
 
@@ -362,7 +303,7 @@ bazel test //e2e/addons/gdunit/...
 
 The mobile smoke paths `smoke/android` and `smoke/ios` package their own copy of the add-on.
 From the repository root, run
-`aspect exec -- bazel test --test_tag_filters=android //e2e/rules_godot/...`, or `ios` for iOS.
+`aspect exec -- bazel test --config=android --test_tag_filters=android //e2e/rules_godot/...`, or `ios` for iOS.
 
 ### Source-built engine applications
 
@@ -411,24 +352,11 @@ CI's host jobs run them.
 
 ### Mobile artifact checks
 
-The ruleset's Android and iOS build-output tests live in the `tests` packages beside the
-code they test, such as `//godot/platforms/private/tests/library_composition`,
-`//godot/platforms/private/tests/app_platform_selection` and
-`//godot/platforms/private/tests/engine_probe`. Each builds its fixture application through a
-test-only transition that selects the platform, CPUs, format, variant or release settings it
-needs, so they run without `--config` in CI's host jobs, which
-provision the Android SDK and NDK. Android tests are skipped where rules_android finds no
-SDK; iOS tests need macOS with Xcode. Release tests compare Android Build IDs and DWARF and
-iOS executable/dSYM UUIDs. The platform-library cases check delivered classes, resources,
-permissions, symbols and Info.plist fragments. The prebuilt beta engine's tests inspect their
-declared application, engine and tool inputs; `official_beta_ios_link_links_selected_engine_test`
-checks an unsigned device executable, which is not a signed device IPA.
-
 The consumer mobile smoke tests use native packaging rules with stock Godot templates.
 The tests select the required Android CPU or Simulator architecture:
 
 ```sh
-aspect exec -- bazel test //e2e/rules_godot/smoke/android:bundle_packages_extension_and_pack_test
+aspect exec -- bazel test --config=android //e2e/rules_godot/smoke/android:bundle_packages_extension_and_pack_test
 bazel test //e2e/rules_godot/smoke/ios:static_app_links_extension_test
 ```
 
@@ -450,13 +378,6 @@ Use `--test_env=CHROME_BIN=/path/to/chromium` to select a Chromium binary explic
 
 ### Cache reuse and invalidation
 
-Analysis tests assert which inputs and arguments each action declares: a relevant edit is an
-input of the action that must rerun, an unrelated one is not, and a configuration that must
-not matter leaves actions unchanged. They are the `*_inputs_tests.bzl` and
-`configuration_invariance_tests.bzl` suites of `godot/private/tests`,
-`godot/platforms/private/tests`, `godot/extension/tests` and `godot/engine/private/tests`,
-and run with the ruleset's other tests.
-`//godot/private/tests:import_and_pack_outputs_are_reproducible_test` imports and exports a
-project twice and compares the bytes. For the actions one change actually ran, compare the
-execution logs of two invocations as the [verification
-architecture](verification-architecture.md#verifications-without-precedent) describes.
+Use the standalone ruleset's [graph and reproducibility checks](../../rules_godot/docs/verification.md#api-graph-and-reproducibility)
+to verify which inputs invalidate a target. Compare execution logs when the task needs the
+list of actions an edit reran. See the [verification architecture](verification-architecture.md#verifications-without-precedent).

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# Adapted from autoload-dev/autoload, rules_godot/godot/private.
 """
 The libraries Godot bundles, as its COPYRIGHT.txt lists them.
 

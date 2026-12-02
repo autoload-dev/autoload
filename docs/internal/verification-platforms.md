@@ -7,8 +7,8 @@ verification tooling. The [verification policy](verification.md) owns timing, TD
 ## Supported verification matrix
 
 This is the maintained representative verification set, not a Cartesian product. Product
-support and acquisition availability remain in [platform setup](../../rules_godot/docs/public/platforms.md),
-[versions](../../rules_godot/docs/public/versions.md) and [engines](../../rules_godot/docs/public/engine.md). A missing matrix cell
+support and acquisition availability remain in [platform setup](../../rules_godot/examples/platforms/README.md),
+[versions](../../rules_godot/docs/verification.md) and [engines](../../rules_godot/README.md). A missing matrix cell
 creates no automatic obligation to add it. Do not infer that all CPUs or upstream
 Godot features are covered from one passing cell.
 
@@ -66,14 +66,12 @@ each host's tests by tag: the configs `ci-linux` and `ci-macos` of
 [shared.bazelrc](../../shared.bazelrc) run every test with `--build_tests_only` but those
 tagged `source_engine` and those of the other host's mobile operating system. A test that
 needs Linux's Android toolchains is tagged `android`, one that needs macOS's iOS toolchains
-`ios`; a mobile release build is such a test through its `<name>.build_test`
-([examples/releases.bzl](../../examples/releases.bzl)). Tests without either run on both
-hosts, compatibility permitting, such as the `<app>_build_test` of each example's desktop
-`godot_app` ([examples/AGENTS.md](../../examples/AGENTS.md)).
+`ios`. Their tests can inspect the shipped archive. Tests without either tag run on both
+hosts where compatible. See the [mobile artifact checks](verification-recipes.md#mobile-artifact-checks).
 The root module and the
 ruleset each run one `bazel test`, one after the other, the root module's over its add-on
 modules too: two servers that fetch the same repository at once can fail to move it into the
-shared repository contents cache. During the cutover, both hosts also run the replacement's
+shared repository contents cache. Both hosts also run the standalone ruleset's
 fixture-independent API, pack, native descriptor and editor tests in its own workspace
 (`aspect work replacement:fast`). The replacement's editor and engine examples depend on
 separately prepared fixtures. On Linux the formatter, the checks that are no Bazel

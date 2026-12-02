@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tools.addons.modules import ROOT
-from tools.setup.modules import REPLACEMENT_RULESET, RULESET
+from tools.setup.modules import RULESET
 
 RULESET_DIR = RULESET.as_posix()
 
@@ -72,10 +72,10 @@ SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
 # (.aspect/develop.axl); the checks are tasks of their own.
 WORK = (
     # The upstream snapshot's fixture-independent tests. The main host jobs also run
-    # the root's real consumers. Keep the legacy coverage until its consumers are gone.
+    # the root's real consumers.
     Work(
-        "replacement:fast",
-        REPLACEMENT_RULESET.as_posix(),
+        "ruleset:fast",
+        RULESET_DIR,
         (
             "bazel test //tests/api:contract_test //tests/pack:pack_test"
             " //tests/native_symbols:descriptor_test //tools:editor_unit_test",
@@ -111,24 +111,6 @@ WORK = (
     # and as the release workflow tests a release (tools/ci/release_archive.py). Each module
     # is a Bazel workspace of its own, so it runs only when named.
     Work("release:archives", ".", ("python3 -m tools.ci.release_archive",)),
-    # The smoke applications' Android and iOS artifacts, inspected on macOS. They must be built
-    # with --config=android and --config=official first, as the recipe builds them
-    # (docs/internal/verification-recipes.md).
-    Work(
-        "inspect:mobile",
-        RULESET_DIR,
-        (
-            (
-                "bazel run //tools/platforms:validate_artifacts --"
-                ' --android-sdk "$ANDROID_HOME" --android-ndk "$ANDROID_NDK_HOME"'
-                ' --android-api-level "$(cd .. && python3 -m tools.android.requirements'
-                ' --api-level)"'
-                ' --java "${JAVA_HOME:-$(python3 ../tools/android/java.py)}/bin/java"'
-                ' --build-tools "$ANDROID_BUILD_TOOLS"'
-            ),
-        ),
-        android=True,
-    ),
 )
 
 KNOWN = {work.name: work for work in WORK}

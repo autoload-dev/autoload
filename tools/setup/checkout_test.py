@@ -14,16 +14,16 @@ class CheckoutTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = checkout.copy(Path(directory.name))
 
-    def test_checkout_contains_the_replacement_and_add_on_manifests(self) -> None:
+    def test_checkout_contains_the_ruleset_and_add_on_manifests(self) -> None:
         overrides = dict(checkout.overrides(self.root))
-        self.assertEqual("rules_godot_replacement", overrides["rules_godot"])
+        self.assertEqual("rules_godot", overrides["rules_godot"])
         self.assertEqual("addons/gdunit", overrides["autoload_gdunit"])
-        snapshot = self.root / "rules_godot_replacement"
+        snapshot = self.root / "rules_godot"
         self.assertTrue((snapshot / "UPSTREAM_REVISION").is_file())
         self.assertTrue((snapshot / "bcr/smoke/MODULE.bazel").is_file())
         self.assertIn("addons/gdunit", module_paths(self.root))
         self.assertIn("addons/gdunit/bcr/smoke", registry_test_modules(self.root))
-        self.assertNotIn("rules_godot_replacement", module_paths(self.root))
+        self.assertNotIn("rules_godot", module_paths(self.root))
 
     def test_a_file_no_test_declares_is_missing(self) -> None:
         with self.assertRaises(FileNotFoundError):

@@ -1,13 +1,8 @@
 # Documentation
 
-`rules_godot/docs/public/` serves ruleset consumers; `docs/internal/` and
-`rules_godot/docs/internal/` serve contributors and agents. Root and example READMEs are
-public-facing. Long-lived reference material belongs in the internal areas; plans for
-individual changes do not. This file provides navigation and shared authoring guidance.
-
-Read [public guidance](../rules_godot/docs/public/AGENTS.md) for consumer pages and every user-facing README;
-read [internal guidance](internal/AGENTS.md) for architecture, research and maintainer material,
-both the repository's in `docs/internal/` and the ruleset's in `rules_godot/docs/internal/`.
+The [ruleset guide](../rules_godot/README.md) serves ruleset consumers.
+Root and example READMEs are public-facing. Write usage guides with copyable commands and
+visible outcomes. Keep long-lived maintainer material in the [internal reference](internal/AGENTS.md).
 
 Give each fact one owning page and link to the relevant section. Keep commands copyable;
 use explicit placeholders such as `//path/to:target` when a user must supply a label.

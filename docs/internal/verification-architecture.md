@@ -7,7 +7,7 @@ surveyed Bazel rulesets do not have. Read it when you add a test or review the t
 change. The [verification policy](verification.md) owns when to verify, the test-driven
 cycle and evidence reuse. [Host jobs and execution](verification-platforms.md#host-jobs-and-execution) owns which
 host job runs what. Tests inside a user's own project follow
-[test ownership](../../rules_godot/docs/public/project-layout.md#test-ownership).
+[test ownership](../project-layout.md#test-ownership).
 
 ## Choosing a test kind
 
@@ -152,7 +152,7 @@ code.
 
 - **Location**: `examples/`, in the example that owns the behavior.
 - **Form**: The example's own tests, placed by
-  [test ownership](../../rules_godot/docs/public/project-layout.md#test-ownership).
+  [test ownership](../project-layout.md#test-ownership).
 - **Allowed dependencies**: The public API only.
 - **May prove**: The example's own behavior.
 - **May not claim**: Ruleset coverage. Examples demonstrate the ruleset and are not a
@@ -248,14 +248,14 @@ The public rules of `@autoload_<module>`, such as `gdunit_test`, are tested from
 `e2e/addons/<module>/` like any other end-to-end claim: an add-on module runs no Godot
 ([no-godot-in-addon-modules](conventions.md#no-godot-in-addon-modules)).
 
-This keeps [design principle V](../../rules_godot/docs/internal/principles.md#v-examples-demonstrate-test-projects-isolate): examples stay focused demonstrations, and ruleset tests
+This keeps [design principle V](../project-layout.md#test-ownership): examples stay focused demonstrations, and ruleset tests
 stay out of them with a small scope.
 
 ## Boundary rules
 
 | Rule | Statement | Enforcement | Exceptions |
 |---|---|---|---|
-| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/internal/api-reference.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
+| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/api-index.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
 | B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Bazel visibility: `//godot:__subpackages__`, `//tools:__subpackages__` or load visibility | None |
 | B3 | No module but the ruleset loads one of its `private` modules. | There are no such loads: the only private modules with public load visibility are those generated repositories load. Review keeps it so. | None |
 | C1 | No two consumer scenarios make the same claim. A smoke path exists once per platform. | Review. The claim is semantic, so no checker can compare it. | None |
@@ -394,7 +394,7 @@ recognizable by its place (registry-test-module-in-bcr). The `test_` prefix is w
 ## Verifications without precedent
 
 **Rule P1**: A verification that no surveyed ruleset has is removed. It stays only if a MUST
-of the [design principles](../../rules_godot/docs/internal/principles.md) requires it and no kind on this page can satisfy that MUST. A removal
+of the [design principles](verification-architecture.md) requires it and no kind on this page can satisfy that MUST. A removal
 names the kind that carries its claim, or says that none does.
 
 | Verification | Decision | Replacement | Reason |

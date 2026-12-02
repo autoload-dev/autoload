@@ -1,122 +1,95 @@
 # rules_godot
 
-[![CI](https://github.com/autoload-dev/autoload/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/autoload-dev/autoload/actions/workflows/ci.yml)
-[![BCR](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fbcr.bazel.build%2Fmodules%2Fautoload_rules_godot%2Fmetadata.json&query=%24.versions%5B-1%3A%5D&label=BCR&color=43a047)](https://registry.bazel.build/modules/autoload_rules_godot)
-[![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](../LICENSE)
+Build Godot projects as Bazel targets. Content producers name resources under
+`res://`. A base pack, an editor workspace, a framework test and each native
+product can consume the same project. An engine label selects a stock binary
+or a source build with project-specific modules.
 
-Bazel rules for building, testing and packaging [Godot](https://godotengine.org) games.
+## Build a first pack
 
-rules_godot turns a Godot project into Bazel targets: assets import independently, native
-code compiles one object at a time, and the results are cached and reused across the editor,
-tests and every application package.
-
-## Features
-
-- **Incremental imports:** each resource target imports once per project and platform and
-  is shared by packs, tests and the editor.
-- **GDExtensions:** build C ABI and godot-cpp extensions from source, or consume prebuilt
-  libraries.
-- **Applications:** package Linux, macOS, Android and iOS applications, including debug
-  symbols, App Bundles and signing.
-- **Engines:** use Godot's prebuilt engines or build one from source with only the modules
-  your game needs.
-- **Tests:** run GDScript tests as Bazel tests, and
-  [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) suites with the add-on module
-  [`autoload_gdunit`](../addons/gdunit/README.md).
-- **Hermetic:** Bazel downloads the editor and export templates; no globally installed Godot
-  is needed.
-- **Bill of materials:** the ruleset, its engines and godot-cpp declare package metadata, so
-  SBOM and license tools list them for an application
-  ([platforms](docs/public/platforms.md#bill-of-materials-and-licenses)).
-
-## Requirements
-
-- Bazel 9 or later
-- Godot >=4.7.2 and <5.0.0
-- A Linux or macOS host with a C/C++ toolchain
-
-## Quick start
-
-1. Add rules_godot and an engine to your `MODULE.bazel`, with the latest version from the
-   [Bazel Central Registry](https://registry.bazel.build/modules/autoload_rules_godot) or the
-   [releases](https://github.com/autoload-dev/autoload/releases) in place of `<version>`:
-
-   ```starlark
-   bazel_dep(name = "autoload_rules_godot", version = "<version>")
-
-   godot_engines = use_extension("@autoload_rules_godot//godot:extensions.bzl", "godot_engines")
-   godot_engines.engine(name = "godot", default = True, version = "4.7.2")
-   ```
-
-2. Add these options to your `.bazelrc`; [Installation](docs/public/installation.md)
-   explains them:
-
-   ```text
-   build --incompatible_exclude_starlark_flags_from_exec_config
-   common --experimental_output_paths=strip
-   common --modify_execution_info=(?!Godot).*=-supports-path-mapping
-   ```
-
-3. Add a `BUILD.bazel` beside your `project.godot`:
-
-   ```starlark
-   load(
-       "@autoload_rules_godot//godot:defs.bzl",
-       "godot_run",
-       "godot_editor",
-       "godot_pack",
-       "godot_project",
-       "godot_resources",
-   )
-
-   godot_resources(name = "main", srcs = ["main.gd", "main.tscn"])
-   godot_resources(name = "logo", srcs = ["textures/logo.svg"])
-
-   godot_project(name = "game", project_file = "project.godot")
-
-   godot_pack(name = "content", project = ":game", deps = [":logo", ":main"])
-   godot_run(name = "play", pack = ":content", headless = False)
-   godot_editor(name = "edit", project = ":game", deps = [":logo", ":main"])
-   ```
-
-   Give each independent asset or connected asset group its own `godot_resources` target:
-   each is one import unit. [Projects and resources](docs/public/resources.md) covers
-   dependencies, generated files and stable `res://` paths.
-
-4. Run `bazel run :play` from that package. Your game opens in its window.
-   `bazel run :edit` opens the project in the Godot editor, once `.godot-editor` is in your
-   `.bazelignore`; see [editor views](docs/public/development.md#editor-view).
-
-## Example
-
-Lichtpost is a small one-button courier game that uses tests, an editor view and
-application packaging. `./bootstrap.sh` installs [Bazelisk](https://github.com/bazelbuild/bazelisk)
-and the [Aspect CLI](https://docs.aspect.build/cli):
+The [independent consumer](examples/consumer/README.md) loads the rules with a
+local Bzlmod override. Its pack build needs Bazel 9.3.3 and the module
+dependencies. It exercises a generated asset tree, a cross-package remap,
+and two paths to one resource.
 
 ```sh
-git clone https://github.com/autoload-dev/autoload.git
-cd autoload
-./bootstrap.sh --hooks=false --android=false
-aspect exec -- bazel run //examples/lichtpost:desktop_app
+cd examples/consumer
+bazel build //game:base //game:inventory
+python3 check.py bazel-bin/game/base.pck bazel-bin/game/base.inventory.json
 ```
 
-Choose **Let's go**, then press Space to jump over gaps and pipes. The
-[Lichtpost guide](../examples/lichtpost/README.md) walks through the project; the
-[examples](../examples/README.md) list the other projects and add-ons.
+A project owns `project.godot`. The default resolves in the calling BUILD
+package. The following two targets produce a standalone PCK and its inventory.
 
-## Documentation
+```starlark
+load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
 
-The [guides](docs/public/README.md) cover installation, project layout, resources, testing,
-application platforms, extensions, engines and versions. The API reference is on the
-[Bazel Central Registry](https://registry.bazel.build/modules/autoload_rules_godot).
+godot_project(name = "game", srcs = ["main.gd", "main.gd.uid", "main.tscn"])
+godot_pack(name = "base", project = ":game")
+```
 
-## Contributing
+A normal file dependency on `:base` sees one PCK. A typed consumer can read
+`GodotPackInfo`. A `filegroup(output_group = "inventory")` exposes the release
+inventory to other tools.
 
-Issues and pull requests are welcome. See the [repository instructions](../AGENTS.md) for
-working conventions and verification.
+## Build and test the stock macOS application
 
-## License
+The desktop and editor examples use Godot 4.7.2. From the repository root on
+macOS, point the preparation script at the official macOS universal editor
+ZIP and the export templates TPZ. It verifies the editor archive, preserves
+its signed app bundle and verifies the extracted release executable.
 
-rules_godot is licensed under the [Mozilla Public License 2.0](../LICENSE). You can use it to
-build commercial and closed-source games; changes to rules_godot's own files that you
-distribute must stay under the MPL-2.0.
+```sh
+python3 examples/stock/prepare.py /path/to/Godot_v4.7.2-stable_macos.universal.zip /path/to/export_templates.tpz
+bazel build //examples/stock:desktop
+bazel test //examples/stock:startup_test //examples/stock:dlc_test
+bazel build //examples/stock:base --output_groups=+inventory
+```
+
+The startup test extracts the signed ZIP from `macos_application`, verifies
+the PCK in the bundle and runs the archive executable in a fresh user directory. It
+checks the scene's JSON result. The DLC test also verifies the installed
+base digest, mounts the download, resolves its UID and global class, and
+checks a resource already loaded from the base. The manual
+`//examples/stock:missing_greeting_test` exercises the missing-resource case.
+
+[Stock macOS signing and Launch Services](examples/stock/README.md) · [Official Godot 4.7.2 artifacts](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) · [Linux x86_64 stock product](examples/linux/README.md)
+
+## Choose an entry point
+
+| Task | Example and contract |
+| --- | --- |
+| Compose content, qualify DLC or consume provider fields | [Public API](docs/api.md), [stock BUILD](examples/stock/BUILD.bazel) |
+| Fetch an official editor without building from source | [Bzlmod setup](docs/stock-editors.md) |
+| Import with a plugin, run an export hook, edit the project or run GdUnit4/GUT | [Editor and test contracts](docs/editor.md), [editor BUILD](examples/editor/BUILD.bazel) |
+| Compile a module into a custom Godot runtime | [Source engines and incremental NativeLink build](examples/engine/README.md) |
+| Bind a desktop GDExtension | [Shared library drawn from a native target](examples/desktop_extension/README.md) |
+| Build an iOS application, Android APK/AAB or Web distribution | [Platform products and installation checks](examples/platforms/README.md) |
+| Use a source template with a native host | [Web, Android and iOS source builds](examples/engine/ports/README.md) |
+| Supply a build toolchain | [Driver protocol and conformance fixture](docs/driver.md) |
+| Inspect the evidence and its limits | [Acceptance results](docs/verification.md) |
+
+`godot_linux_distribution` exposes one release TAR.GZ per ABI. Linux
+products support `bazel run` and their startup tests unpack the archive.
+Both macOS product paths use `macos_application`. Stock uses the pre-signing
+hook and custom engines supply native link inputs through `godot_apple_link`.
+
+Native application rules own SDK dependencies, manifests, signing and final
+packaging. Platform inputs can be prepared independently. For Android,
+`--config=android` selects the local SDK/NDK toolchains for those builds.
+
+## Inspect configured boundaries
+
+```sh
+bazel query 'deps(//examples/stock:desktop, 2)'
+bazel cquery //examples/stock:base --output=files
+bazel cquery //examples/stock:released_inventory --output=files
+bazel aquery 'mnemonic("GodotPack", deps(//examples/stock:desktop))'
+bazel test //tests/api:contract_test
+```
+
+A pack propagates its profile to its project or DLC inputs. The host → pack
+edge uses the consumer's ordinary target configuration. A `select()` below
+that edge may change the content when building for another target platform.
+Use the inventory digest to compare bytes, configured targets and actions
+to compare build graphs, and an execution log to establish actual cache hits.

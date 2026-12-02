@@ -33,12 +33,7 @@ BCR = "bcr"
 SELFTEST = "selftest"
 # The ruleset's directory: its module, and below .bcr/ its registry templates.
 RULESET = Path("rules_godot")
-# Remove the split checkout mapping once the replacement owns the released ruleset directory.
-REPLACEMENT_RULESET = Path("rules_godot_replacement")
-CHECKOUT_RULESETS = {
-    "autoload_rules_godot": RULESET,
-    "rules_godot": REPLACEMENT_RULESET,
-}
+CHECKOUT_RULESETS = {"rules_godot": RULESET}
 # The root module's name; the released modules are named autoload_<directory>.
 ROOT_MODULE = "autoload_dev"
 RELEASED_PREFIX = "autoload_"

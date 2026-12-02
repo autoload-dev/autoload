@@ -35,7 +35,7 @@ ATTRIBUTES = {
 MAVEN = "maven.install"
 # Each consumer module overrides the ruleset with its checkout, so its version is no pin.
 # An add-on module declares the release it needs instead.
-UNPINNED = {"bazel_dep:autoload_rules_godot"}
+UNPINNED = {"bazel_dep:rules_godot"}
 # The Maven installations of tools that the root module pins as the ruleset does. Their
 # lock files must agree; they cannot be one file, since repinning writes the copy in the
 # module that runs it.

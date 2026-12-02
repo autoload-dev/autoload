@@ -1,6 +1,5 @@
 {
   "integrity": "**leave this alone**",
-  "strip_prefix": "autoload_rules_godot-{VERSION}",
-  "docs_url": "https://github.com/{OWNER}/{REPO}/releases/download/{TAG}/autoload_rules_godot-{VERSION}.docs.tar.gz",
-  "url": "https://github.com/{OWNER}/{REPO}/releases/download/{TAG}/autoload_rules_godot-{VERSION}.tar.gz"
+  "strip_prefix": "rules_godot-{VERSION}",
+  "url": "https://github.com/{OWNER}/{REPO}/releases/download/{TAG}/rules_godot-{VERSION}.tar.gz"
 }

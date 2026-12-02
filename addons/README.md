@@ -36,7 +36,7 @@ archive_override(
 )
 ```
 
-The add-ons need a rules_godot that matches them: use an override for `autoload_rules_godot`
+The add-ons need a rules_godot that matches them: use an override for `rules_godot`
 at the same commit until a release has what they need.
 
 Every module and the third-party libraries it builds in declare their identity (PURL) and

@@ -94,9 +94,7 @@ android_bundle_test = rule(
     outputs.
 
     The inspection runs on the execution platform with the host JDK, so a bundle built
-    for an Android platform is inspected on the machine running the test. Build the
-    bundle with `--@autoload_rules_godot//godot:android_format=aab`; see
-    [App Bundles](../../platforms.md#app-bundles-for-store-upload).
+    for an Android platform is inspected on the machine running the test.
 
     Example:
     ```starlark
@@ -116,7 +114,7 @@ android_bundle_test = rule(
     implementation = _android_bundle_test_impl,
     attrs = {
         "bundle": attr.label(
-            doc = "The App Bundle to test: a godot_app built with the aab Android format, or another target providing rules_android's AndroidBundleInfo.",
+            doc = "The App Bundle to test: a target providing rules_android's AndroidBundleInfo.",
             mandatory = True,
             providers = [AndroidBundleInfo],
             cfg = _android_product,

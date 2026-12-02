@@ -10,15 +10,14 @@ from tools.setup.modules import (
     ADDON_EXAMPLES,
     ADDONS,
     EXAMPLES,
-    REPLACEMENT_RULESET,
     RULESET,
     is_registry_test_module,
 )
 
 # The ruleset's module and documentation; the root and the ruleset are no consumer modules.
 RULESET_MODULE = RULESET
-DOCS = ("docs/", f"{RULESET_MODULE}/docs/", f"{REPLACEMENT_RULESET}/docs/")
-NON_CONSUMER_MODULES = frozenset({Path("."), RULESET_MODULE, REPLACEMENT_RULESET})
+DOCS = ("docs/", f"{RULESET_MODULE}/docs/")
+NON_CONSUMER_MODULES = frozenset({Path("."), RULESET_MODULE})
 # The consumers in the root module: its examples, each application a project directly in
 # examples/, and the ruleset's consumer scenarios with their smoke paths.
 EXAMPLES_ROOT = EXAMPLES

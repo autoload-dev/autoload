@@ -6,10 +6,10 @@ description: Document and maintain rules_godot's Bazel APIs and the registry's d
 # Bazel API documentation
 
 Treat the Starlark definitions as the API documentation's source of truth: the
-Bazel Central Registry renders it from their extracted docstrings. Write English
+API inventory points to their extracted contracts. Write English
 documentation using Bazel's `.bzl` style and Stardoc conventions. Read
 [upstream practices](references/upstream.md) when changing this standard or
-its tooling; use [the maintenance guide](../../../rules_godot/docs/internal/api-reference.md)
+its tooling; use [the maintenance guide](../../../rules_godot/docs/api-index.md)
 for public entrypoints and metadata details, and the
 [API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
 for its checks.
@@ -20,18 +20,14 @@ for its checks.
   APIs in `godot:defs.bzl`; use dedicated extension, platform, engine,
   toolchain, repository and provider modules for those tasks. Keep platform
   dependency boundaries rather than forcing every API into one facade.
-- List each public entrypoint in `_BCR_DOCS` of `rules_godot/BUILD.bazel`; the
-  registry documents every symbol it exports, so an entrypoint exports only its
-  public symbols. Every other `rules_godot/godot/**/*.bzl` module is
-  implementation. A public name does not become private merely because it is
-  absent from the facade.
+- List public entrypoints in the [API inventory](../../../rules_godot/docs/api-index.md).
 - Give each symbol exactly one public load path, also under another name.
   Re-export private implementations only through their intended entrypoint.
 - Keep implementation modules under `private/` and restrict their actual
   Starlark load visibility. Directory names and BUILD source visibility alone
   do not enforce Starlark load visibility.
 - Helpers loaded by generated repositories are implementation details, not
-  consumer APIs: keep them out of `_BCR_DOCS`. Keep useful
+  consumer APIs: omit them from the public inventory. Keep useful
   implementation explanations in source comments and docstrings. Never export
   them through public consumer entrypoints, even under a different name.
 - Generated repositories can have caller-chosen names. Their implementation
@@ -39,7 +35,7 @@ for its checks.
   loads, despite being outside the supported public API. Preserve this
   technical access when changing them.
 - Document repository configuration and the library targets consumers actually
-  use. For godot-cpp, keep `godot_cpp_bindings` and the generated
+  use. For godot-cpp, document the `cpp` module extension and the generated
   `@godot_cpp//:godot_cpp` dependency of an extension's `cc_library` documented; its
   binding-generation rule is an implementation detail.
 - Breaking changes are fine (root `AGENTS.md`): when moving an API, update all
@@ -132,22 +128,12 @@ Keep guides for setup, composition, architecture and troubleshooting. Link from
 the reference instead of duplicating long explanations. Use plain prose and
 small tables/examples; use diagrams only for relationships that need them.
 
-## Extract the registry's metadata
+## Verify the API contract
 
-1. Update definitions and their documentation together. Regenerate the
-   `bzl_library` targets of new modules with Gazelle
-   (`bazel run //tools/gazelle:update`). Choose the sole entrypoint of each
-   new public symbol, list a new entrypoint in `_BCR_DOCS`, and update guides
-   and examples to use that load path.
-2. Bazel's built-in `starlark_doc_extract` extracts the metadata from the
-   declared `bzl_library` dependencies: `bazel build //:bcr_docs` in
-   `rules_godot/`. Do not replace Bazel evaluation with regexes or a Python
-   Starlark emulator.
-3. Follow the [API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
-   for checking, and the [verification policy](../../../docs/internal/verification.md)
-   for completion evidence.
-4. For a BCR documentation archive, use only `//:bcr_docs` of the ruleset's
-   module. Archive publication is a separate release integration.
+Update the public inventory, maintained examples and API tests with the Starlark definitions.
+In `rules_godot/`, run `bazel test //tests/api:contract_test`. See the
+[API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
+and [verification policy](../../../docs/internal/verification.md) for the corresponding checks.
 
 Buildifier's docstring warnings check only module and function docstrings, and
 exempt short functions. The documentation of rules, macros, aspects, attributes,

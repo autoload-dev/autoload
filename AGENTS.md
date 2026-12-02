@@ -11,15 +11,11 @@ ruleset's consumer scenarios in `e2e/rules_godot/`. A component's builds never l
 the root module; the components reach its linters, and the ruleset's tests its artifact test
 rules (`tools/artifact_tests/`), only through a development dependency.
 
-In `rules_godot/`, `godot/` owns the rules and `tools/` the build tools, each with white-box
-tests in `tests/` subpackages. `examples/` and `e2e/rules_godot/` build as consumers do, through
-public `@autoload_rules_godot` labels only; run them from the repository root. Where a test goes and which form it takes is owned by the
-[verification architecture](docs/internal/verification-architecture.md). Public guides are in
-`rules_godot/docs/public/`. Maintainer references that cover the whole repository, such as
-verification, conventions, releasing and the glossary, are in [docs/internal/](docs/internal/README.md);
-those of the ruleset alone, such as its architecture and the
-[design principles](rules_godot/docs/internal/principles.md), are in
-[rules_godot/docs/internal/](rules_godot/docs/internal/README.md).
+The tracked `rules_godot/` snapshot owns the Bazel rules, build driver and standalone
+fixtures. Its `UPSTREAM_REVISION` records the source revision. Autoload consumers in
+`examples/` and `e2e/` build against public `@rules_godot` labels from the repository root.
+Use the [public ruleset guide](rules_godot/README.md) for its API and
+[Autoload's internal reference](docs/internal/README.md) for repository maintenance.
 
 Read linked sections when their stated condition applies; links are not a request to load
 every referenced document. For examples, read [example guidance](examples/AGENTS.md).
@@ -55,8 +51,8 @@ bazel build --config=lint -- //...        # lint Python, in the root module (wit
 bazel run //tools/lint:files              # lint the changed files without targets: GDScript, Markdown, shell, per-file conventions (-- --scope=all for every file)
 aspect lint --fix                         # apply Ruff's fixes in the current module, an add-on module's in its directory
 aspect generate                           # regenerate MODULE.bazel.lock, the add-on declarations and shared module files
-bazel run //tools/gazelle:update          # regenerate the ruleset's bzl_library targets and the Godot declarations
-(cd rules_godot && bazel build //:bcr_docs)  # after changing the ruleset's public API: the registry's documentation metadata
+bazel run //tools/gazelle:root             # regenerate the root module's Godot declarations
+bash tools/setup/check_cutover.sh         # check the local ruleset graph and focused setup tests
 aspect code-health                        # Code Health of the change since origin/main
 aspect code-health --survey               # Code Health of the whole checkout, to find refactoring targets
 AUTOLOAD_BAZEL_FLAGS=--config=buildbuddy aspect work <name>  # offload a large task to BuildBuddy
@@ -94,9 +90,9 @@ When weighing design options, look at how mature Bazel rulesets solve the proble
 those of aspect-build, and read their code rather than guessing.
 
 When adding or moving packages, targets or Godot tests, use the relevant
-[layout section](rules_godot/docs/public/project-layout.md): [package boundaries](rules_godot/docs/public/project-layout.md#build-files-and-package-boundaries),
-[target ownership](rules_godot/docs/public/project-layout.md#target-ownership-and-project-context) or
-[test ownership](rules_godot/docs/public/project-layout.md#test-ownership). Choose boundaries for meaningful
+[layout section](docs/project-layout.md): [package boundaries](docs/project-layout.md#build-files-and-package-boundaries),
+[target ownership](docs/project-layout.md#target-ownership-and-project-context) or
+[test ownership](docs/project-layout.md#test-ownership). Choose boundaries for meaningful
 responsibilities, dependencies, reuse or visibility; neither directory count nor coverage
 counts are design goals. Naming/layout checks do not make those choices for you.
 
@@ -142,10 +138,7 @@ For generated documents, keep `*.tpl` files beside their generator. Use Bazel te
 or replace the same `{NAME}` placeholders in a build-time tool. Short optional/repeated blocks
 may be produced in code; a placeholder alone on its line stands for such a block.
 
-When changing exporters, obtain export options, defaults and project settings from Godot's
-shell probe (`rules_godot/tools/editor_action/plugin/shell.gd`), not copies in Starlark or Python. Keep
-remaining per-minor tables and constants in `rules_godot/godot/private/engine/profiles.bzl`
-and pass them to build tools as data.
+Use the [build driver protocol](rules_godot/docs/driver.md) when changing how actions invoke Godot.
 
 # Code Health (CodeScene)
 

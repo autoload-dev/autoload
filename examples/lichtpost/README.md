@@ -41,20 +41,20 @@ of the production project.
 
 ## Android
 
-1. Set up the [Android prerequisites](../../rules_godot/docs/public/platforms.md).
+1. Set up the [Android prerequisites](../../rules_godot/examples/platforms/README.md).
 2. Build the APK for a local arm64 device, or build the unsigned release AAB and its
    debug-symbol sidecar for arm64-v8a and x86_64.
 
    ```sh
-   aspect exec -- bazel build //examples/lichtpost/mobile/android:apk \
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:apk --config=android \
      --android_platforms=@rules_android//:arm64-v8a
-   aspect exec -- bazel build //examples/lichtpost/mobile/android:release \
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:release --config=android \
      //examples/lichtpost/mobile/android:release_debug_symbols
    ```
 
 3. Find `apk.apk` and `lichtpost_debug_symbols.zip` under
    `bazel-bin/examples/lichtpost/mobile/android/`. To locate the configured release
-   AAB, run `aspect exec -- bazel cquery //examples/lichtpost/mobile/android:release --output=files`.
+   AAB, run `aspect exec -- bazel cquery //examples/lichtpost/mobile/android:release --config=android --output=files`.
    The symbol ZIP is empty because Lichtpost uses the stripped stock Godot AAR
    and has no native extensions. The `android_release_test` in
    `//examples/lichtpost/tests` verifies the shipped PCK and the two ELF build IDs.

@@ -1,1 +1,0 @@
-build:android --extra_toolchains=@androidsdk//:all,@androidndk//:all

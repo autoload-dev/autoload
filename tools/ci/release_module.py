@@ -2,7 +2,7 @@
 Print the module that a release tag `<module>-v<version>` releases, one `key=value` per line.
 
 - name and version: from the tag;
-- root: `rules_godot_replacement` for rules_godot, `rules_godot` for autoload_rules_godot,
+- root: `rules_godot` for the ruleset,
   or `addons/<directory>` for the add-on module `autoload_<directory>`;
 - bcr: whether the Bazel Central Registry gets the release, which its templates in
   .bcr/<root>/ decide;

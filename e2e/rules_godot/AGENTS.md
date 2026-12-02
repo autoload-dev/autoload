@@ -26,7 +26,7 @@ bazel test //e2e/rules_godot/...
 The Android and iOS tests are tagged `android` and `ios`, and CI's Linux and macOS jobs
 select them by tag (`--config=ci-linux`, `--config=ci-macos`); to run them alone, pass
 `--test_tag_filters=android` or `--test_tag_filters=ios`. Their applications carry their
-configuration (`godot_configured_app`), so they run without `--config`. The [fixture
+configuration, so they run without `--config`. The [fixture
 catalogue](../../docs/internal/verification-recipes.md#mobile-artifact-checks) lists them.
 
 For a reproducer or existing fixture, use the relevant entry in the
@@ -38,8 +38,7 @@ evidence.
 
 To inspect a built Android App Bundle or iOS application, load `android_bundle_test` or
 `ios_app_test` from `//tools/artifact_tests`, the root module's artifact test rules, and build
-a mobile application under its own configuration with `godot_configured_app` from
-`@autoload_rules_godot//godot:app.bzl`. A scenario loads nothing from a `private` package of the
+a mobile application with native Android or Apple rules. A scenario loads nothing from a `private` package of the
 ruleset ([B3](../../docs/internal/verification-architecture.md#boundary-rules)). The ruleset offers no other test labels: a scenario owns its project files,
 native fixtures and inspectors.
 

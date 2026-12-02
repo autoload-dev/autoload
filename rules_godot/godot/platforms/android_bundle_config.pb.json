@@ -1,5 +1,0 @@
-{
-  "compression": {
-    "uncompressedGlob": ["assets/**.pck"]
-  }
-}

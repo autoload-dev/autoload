@@ -94,7 +94,7 @@ exports_files(
 # The ruleset's registry metadata template, which the add-on generator's tests start from.
 filegroup(
     name = "bcr_metadata",
-    srcs = [".bcr/rules_godot_replacement/metadata.template.json"],
+    srcs = [".bcr/rules_godot/metadata.template.json"],
     visibility = ["//tools/addons:__pkg__"],
 )
 

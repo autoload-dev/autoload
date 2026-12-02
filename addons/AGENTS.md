@@ -72,15 +72,13 @@ The conventions check enforces it (the add-on module rules of
   [`third_party/`](../docs/internal/glossary.md#modules-and-tests), `tests/`, `bcr/` and
   packages that other packages load by label, such as Firebase's `config/`, which its
   examples load as `@autoload_firebase//config`.
-- Each add-on `<module>/<addon>/` is a `godot_addon` whose extension's `cc_library` selects one
+- Each native add-on declares its descriptor and an extension binding. Its `cc_library`
+  selects one
   backend per platform below `native/`, which holds the platform-independent API:
-  `native/backends/android` (C++ over JNI to a Godot Android plugin in Java, carried in
-  `platform_deps`), `native/backends/apple` (Objective-C++ against the Apple SDK) and
+  `native/backends/android` (C++ over JNI to a Godot Android plugin in Java), `native/backends/apple` (Objective-C++ against the Apple SDK) and
   `native/backends/unsupported` for the editor and desktop platforms. Editor builds never
   fetch an SDK.
-- A Java plugin compiles against Godot's classes through
-  `@autoload_rules_godot//godot/platforms:android_plugin_api`, the shell library of the engine
-  the application ships, so a module registers no engine of its own.
+- An Android host passes Godot's Java API and Maven dependencies to a plugin.
 - Header libraries set `include_prefix = "<module>"` and `strip_include_prefix = "/"`, so
   includes read `<module>/<addon>/native/...`.
 - Every extension target has a name unique across all add-ons and applications: on iOS the
@@ -120,12 +118,8 @@ bazel run //e2e/addons/<module>:update
 The module's README names only the example's commands
 (no-end-to-end-tests-in-public-documentation, [conventions.md](../docs/internal/conventions.md)).
 
-Each example project with an `app` declares its release builds, `android_release`
-and `ios_release` ([examples/releases.bzl](../examples/releases.bzl)), which carry their
-configuration; their `<name>.build_test` is tagged `android` or `ios`, so only the Linux or the
-macOS job runs it. A test of a mobile application, such as an `ios_app_test` of `ios_release`
-(`e2e/rules_godot/AGENTS.md`, "Artifact test rules"), carries its tag too. Where a
-test lives follows how it runs, by the
+Mobile product tests carry the `android` or `ios` tag so CI selects the host with the
+required SDK. Where a test lives follows how it runs, by the
 [add-on module tests](../docs/internal/verification-architecture.md#add-on-module-tests).
 For a module, that means:
 

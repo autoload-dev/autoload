@@ -17,9 +17,7 @@ class ReleaseModuleTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         (self.root / "rules_godot").mkdir()
-        (self.root / "rules_godot/MODULE.bazel").write_text(
-            module("autoload_rules_godot")
-        )
+        (self.root / "rules_godot/MODULE.bazel").write_text(module("rules_godot"))
         (self.root / ".bcr/rules_godot").mkdir(parents=True)
         (self.root / ".bcr/rules_godot/metadata.template.json").write_text("{}")
         for directory, name in (
@@ -35,31 +33,13 @@ class ReleaseModuleTest(unittest.TestCase):
         self,
     ) -> None:
         self.assertEqual(
-            describe("autoload_rules_godot-v0.2.0", self.root),
+            describe("rules_godot-v0.2.0", self.root),
             {
-                "name": "autoload_rules_godot",
+                "name": "rules_godot",
                 "version": "0.2.0",
                 "root": "rules_godot",
                 "bcr": "true",
                 "test": "python3 -m tools.ci.release_archive --registry rules_godot",
-            },
-        )
-
-    def test_the_replacement_uses_its_own_release_name_and_templates(self) -> None:
-        snapshot = self.root / "rules_godot_replacement"
-        snapshot.mkdir()
-        (snapshot / "MODULE.bazel").write_text(module("rules_godot"))
-        templates = self.root / ".bcr/rules_godot_replacement"
-        templates.mkdir()
-        (templates / "metadata.template.json").write_text("{}")
-        self.assertEqual(
-            describe("rules_godot-v0.1.0", self.root),
-            {
-                "name": "rules_godot",
-                "version": "0.1.0",
-                "root": "rules_godot_replacement",
-                "bcr": "true",
-                "test": "python3 -m tools.ci.release_archive --registry rules_godot_replacement",
             },
         )
 

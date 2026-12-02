@@ -1,3 +1,0 @@
-# This consumer is checked against the archive or checkout supplied by its parent.
-common --lockfile_mode=off
-test --test_output=errors

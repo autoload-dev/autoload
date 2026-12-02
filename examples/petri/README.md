@@ -61,7 +61,7 @@ The native mobile products use the same `:pack` and `simulation:runtime` targets
    wrapper distribution and its Maven dependencies when building offline.
 
    ```sh
-   aspect exec -- bazel build //examples/petri/mobile/android:apk \
+   aspect exec -- bazel build //examples/petri/mobile/android:apk --config=android \
      --android_platforms=@rules_android//:arm64-v8a \
      --java_language_version=17 --tool_java_language_version=17 \
      --java_runtime_version=remotejdk_17 --tool_java_runtime_version=remotejdk_17 \
@@ -72,7 +72,7 @@ The native mobile products use the same `:pack` and `simulation:runtime` targets
    Install the APK on an arm64 device or emulator with
    `adb install -r bazel-bin/examples/petri/mobile/android/apk.apk`.
    To produce an unsigned App Bundle, build `//examples/petri/mobile/android:bundle` with
-   `--android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64` and look for
+   `--config=android --android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64` and look for
    `bundle_unsigned.aab` in the same directory.
 
 2. For the iOS Simulator on an Apple silicon Mac with Xcode, build the app and unpack its IPA.
@@ -118,4 +118,4 @@ each call with a fixed palette, so a script only updates an `ImageTexture`.
   The editor and native products declare those files as build inputs.
   See the [simulation engine setup](../engines/simulation/README.md).
 - Add a preset in `main/dish/dish.gd`; the HUD builds its chips from that list.
-- For target placement, read the [project layout guide](../../rules_godot/docs/public/project-layout.md).
+- For target placement, read the [project layout guide](../../docs/project-layout.md).
