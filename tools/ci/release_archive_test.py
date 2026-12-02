@@ -43,6 +43,20 @@ class ReleaseArchiveTest(unittest.TestCase):
                         command("addons/widget", base, root),
                     )
 
+    def test_an_add_on_archive_can_resolve_both_checkout_rulesets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            modules = {
+                "autoload_rules_godot": root / "rules_godot",
+                "rules_godot": root / "rules_godot_replacement",
+            }
+            for name, path in modules.items():
+                path.mkdir()
+                (path / "MODULE.bazel").write_text(f'module(name = "{name}")')
+            args = command("addons/widget", Path("/tmp/base"), root)
+            for name, path in modules.items():
+                self.assertIn(f"--override_module={name}={path}", args)
+
     def test_the_archive_is_the_release_archive(self) -> None:
         # The arguments of .github/workflows/release_prep.sh.
         self.assertEqual(

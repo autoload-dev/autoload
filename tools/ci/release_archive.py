@@ -12,8 +12,8 @@ checkout instead, with the rules beside it, and leaves its Bazel server up for t
 the archive leaves out only files of development, such as the modules' own tests, which no
 registry test module reads.
 
-An add-on module's archive resolves autoload_rules_godot from the registry. In this
-repository it uses the ruleset of this checkout instead, since an add-on may need rules that
+An add-on module's archive resolves its ruleset dependency from the registry. In this
+repository both rulesets are available during the cutover, since an add-on may need rules that
 are not released yet; `--registry`, as the release workflow passes it, keeps the version
 the module declares, which its consumers get. Each module of a checkout extracts to the
 same directory every time, with its Bazel output base beside it.
@@ -66,6 +66,22 @@ def extract(directory: str, destination: Path, root: Path = ROOT) -> Path:
     return destination / PREFIX
 
 
+def checkout_ruleset_overrides(root: Path) -> list[str]:
+    """Resolve the embedded and temporary replacement rulesets from the checkout."""
+    rulesets = [root / RULESET]
+    replacement = root / "rules_godot_replacement"
+    if replacement.is_dir():
+        rulesets.append(replacement)
+    overrides = []
+    for ruleset in rulesets:
+        manifest = ruleset / "MODULE.bazel"
+        name = declared_name(manifest.read_text())
+        if not name:
+            raise ValueError(f"{manifest}: missing module name for the archive test")
+        overrides.append(f"--override_module={name}={ruleset}")
+    return overrides
+
+
 def command(
     directory: str, output_base: Path, root: Path = ROOT, registry: bool = False
 ) -> list[str]:
@@ -75,12 +91,7 @@ def command(
     """
     overrides = []
     if not registry and directory != RULESET.as_posix():
-        ruleset = root / RULESET
-        manifest = ruleset / "MODULE.bazel"
-        name = declared_name(manifest.read_text())
-        if not name:
-            raise ValueError(f"{manifest}: missing module name for the archive test")
-        overrides.append(f"--override_module={name}={ruleset}")
+        overrides = checkout_ruleset_overrides(root)
     return ["bazel", f"--output_base={output_base}", "test", *overrides, "//..."]
 
 
@@ -125,7 +136,7 @@ def main() -> int:
     mode.add_argument(
         "--registry",
         action="store_true",
-        help="resolve autoload_rules_godot as the module declares it, as a release does",
+        help="resolve the ruleset as the module declares it, as a release does",
     )
     mode.add_argument(
         "--in-place",

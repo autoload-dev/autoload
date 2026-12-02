@@ -3,5 +3,6 @@
 # check and manual runs need. Each test module try-imports this file, which no release
 # archive contains; tools/ci/release_archive.py passes the same override itself.
 common --override_module=autoload_rules_godot=../../../../rules_godot
+common --override_module=rules_godot=../../../../rules_godot_replacement
 
 import %workspace%/../../../../shared.bazelrc
