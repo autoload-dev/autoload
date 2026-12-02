@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import queue
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 
@@ -43,6 +44,7 @@ def main():
             url = f"http://127.0.0.1:{server.server_port}/index.html"
             with subprocess.Popen([
                 args.chromium, "--headless", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+                *(["--use-mock-keychain"] if sys.platform == "darwin" else []),
                 "--disable-background-networking", "--autoplay-policy=no-user-gesture-required",
                 f"--user-data-dir={work}", url,
             ]) as browser:

@@ -54,6 +54,29 @@ uses `godot_export_pack` and a matching editor preset. A controlled base pack
 exposes profile feature tags to the game through `OS.has_feature()`. The
 writer checks pre-existing custom feature declarations for consistency.
 
+## Use one pack with several engines
+
+Declare the portable content once. The platform example defines
+`//examples/platforms:base` with `godot_pack(project = ":project")`. Each
+product chooses a runtime when it packages that pack.
+
+| Product | Pack input | Engine selection |
+|---|---|---|
+| Android | `godot_android_assets(name = "game_assets", pack = "//examples/platforms:base")` | `godot_android_runtime(name = "runtime", template = ":engine", …)` supplies the runtime to the Android host. |
+| Web with the official template | `godot_web_distribution(name = "game", pack = "//examples/platforms:base", …)` | `template = ":web_template"` selects the prebuilt Web runtime. |
+| Web with a custom engine | The `source_game` distribution takes the same `//examples/platforms:base`. | `template = "//examples/engine/ports:web_runtime"` selects the source-built runtime and the distribution supplies its matching extension binding. |
+
+Build the product label for the variant you want. Give a separate pack a
+name when its content actually differs, for example when it uses a different
+content profile. If content generation runs Godot, select the compatible
+editor on `godot_import` or `godot_export_pack`. A platform `select()` in
+content dependencies can still change the bytes produced by one pack label.
+The stock Android and Web examples shipped byte-identical copies.
+[Shared project and pack](../examples/platforms/BUILD.bazel) ·
+[Android host](../examples/platforms/android/BUILD.bazel) ·
+[Web variants](../examples/platforms/web/BUILD.bazel) ·
+[Recorded artifact digests](verification.md)
+
 ## Resource names and product files
 
 - `srcs` maps ordinary source and generated files in the current package
