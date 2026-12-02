@@ -181,6 +181,17 @@ the remote or disk cache that `~/.bazelrc` sets, such as the macos-ci host's Baz
 server, and path mapping share their results across profiles. Profiles belong to the root module: the ruleset and the add-on modules keep their
 own server, also for the commands that root-module work starts there.
 
+## Check the standalone ruleset cutover
+
+After the final consumers switch to `@rules_godot`, drop the root's embedded ruleset
+`bazel_dep`, `local_path_override`, and its old module extensions and toolchain
+registrations in `MODULE.bazel`. Remove `//examples:android_distribution` and its
+legacy load once the last release target that names it has moved. Then run
+`bash tools/setup/check_cutover.sh`. It checks the
+resolved root module graph, loads the root and every add-on's targets, and runs the
+focused setup, scaffold, convention, and license tests. The engine workflows and native
+product smoke tests have their own verification entry points.
+
 ## Remote execution with BuildBuddy
 
 Every module imports [buildbuddy.bazelrc](../../buildbuddy.bazelrc). Its configs need a
@@ -241,12 +252,11 @@ formatters that `bazel run` starts here. Adding `--config=host-execution` from
 [shared.bazelrc](../../shared.bazelrc) after the remote config names this host again; the
 remote cache still applies.
 
-Android builds of `examples/` and `e2e/` run their actions on BuildBuddy's
-executors: the root module registers the toolchains of
-[`godot_android_toolchains`](../../rules_godot/docs/public/platforms.md#remote-execution-of-android-builds), which
-add the pinned Linux SDK and NDK for Linux executors. Its pins in
-[android_linux_toolchains.json](../../rules_godot/godot/platforms/private/android_linux_toolchains.json) follow the
-Android versions of [sdk.json](../../tools/android/sdk.json), which `//tools/android:requirements_test` checks.
+Native Android targets use the SDK and NDK installed on the Bazel host. Run
+`aspect work android:setup` to install the versions in [sdk.json](../../tools/android/sdk.json),
+and run native Android commands through `aspect exec --` to set the SDK and NDK paths.
+With a macOS SDK and NDK, add `--config=host-execution` after `--config=buildbuddy` to run
+those actions on macOS and still use the remote cache.
 
 For settings on every invocation, such as `common --config=buildbuddy`, create
 `user.bazelrc` at the repository root. Every module imports it, and git ignores it.
