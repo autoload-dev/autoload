@@ -314,7 +314,7 @@ def _env(home, isolated=True):
     return env
 
 
-def _editor_proc(editor, args, home, *, check_errors=True, extra_env=None):
+def _editor_proc(editor, args, home, *, extra_env=None):
     home.mkdir(parents=True, exist_ok=True)
     result = subprocess.run([str(editor), *args], env=dict(_env(home), **(extra_env or {})), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -325,9 +325,8 @@ def _editor_proc(editor, args, home, *, check_errors=True, extra_env=None):
     checked = re.sub(r'(?m)^ERROR: Condition "ret != noErr" is true\. Returning: ""\n'
                      r'[^\S\n]*at: get_system_ca_certificates \(platform/macos/os_macos\.mm:\d+\)\n',
                      "", result.stdout)
-    if result.returncode or (check_errors and re.search(r"(?m)^(?:SCRIPT ERROR|ERROR):", checked)):
+    if result.returncode or re.search(r"(?m)^(?:SCRIPT ERROR|ERROR):", checked):
         raise ValueError(f"Godot editor command failed (status {result.returncode}): {' '.join(args)}")
-    return result.stdout
 
 
 def _identity_versions(request, resolve):
@@ -342,7 +341,11 @@ def _identity_versions(request, resolve):
 
 
 def _verify_version(editor, home, request, resolve):
-    actual = _editor_proc(editor, ["--version"], home, check_errors=False).strip()
+    # Godot may report optional system libraries on stderr before writing its version.
+    actual = subprocess.run(
+        [str(editor), "--version"], env=_env(home), stdout=subprocess.PIPE,
+        text=True, check=True,
+    ).stdout.strip()
     for version in _identity_versions(request, resolve):
         if version and actual != version and not actual.startswith(version + "."):
             raise ValueError(f"Godot editor version mismatch: expected {version}, got {actual}")
