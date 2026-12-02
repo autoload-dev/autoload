@@ -1,3 +1,6 @@
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
+
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_godot//godot:defs.bzl", "godot_content", "godot_gdextension", "godot_import", "godot_pack", "godot_pack_test", "godot_project")

@@ -1,3 +1,6 @@
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
+
 # gazelle:exclude native/counter.gdextension
 
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")

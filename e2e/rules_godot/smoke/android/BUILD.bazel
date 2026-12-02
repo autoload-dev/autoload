@@ -1,3 +1,6 @@
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
+
 load("@autoload_app_auth//app_auth/native/backends/android:plugin.bzl", "app_auth_android_plugin")
 load("@rules_android//rules:rules.bzl", "android_application", "android_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
