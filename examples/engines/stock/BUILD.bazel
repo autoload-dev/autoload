@@ -165,3 +165,60 @@ godot_engine(
     variant = "template_release",
     visibility = ["//examples/lichtpost/mobile/ios:__pkg__"],
 )
+
+# The native browser smoke serves these upstream loader files directly.
+_WEB_FILES = [
+    "godot.js",
+    "godot.wasm",
+    "godot.audio.position.worklet.js",
+    "godot.audio.worklet.js",
+]
+
+[
+    genrule(
+        name = flavor + "_files",
+        srcs = ["@godot_stock_templates//:%s.zip" % archive],
+        outs = [flavor + "/" + file for file in files],
+        cmd = """
+          set -eu
+          out="$(RULEDIR)/%s"
+          mkdir -p "$$out"
+          for member in %s; do
+            unzip -p "$<" "$$member" > "$$out/$$member"
+          done
+        """ % (
+            flavor,
+            " ".join(files),
+        ),
+        tags = ["manual"],
+    )
+    for flavor, archive, files in [
+        ("web", "web_nothreads_release", _WEB_FILES),
+        (
+            "web_dlink",
+            "web_dlink_nothreads_release",
+            _WEB_FILES + ["godot.side.wasm"],
+        ),
+    ]
+]
+
+[
+    godot_prebuilt_engine(
+        name = flavor + "_template",
+        artifact = ":" + flavor + "/godot.js",
+        capabilities = capabilities,
+        data = [":" + flavor + "/" + file for file in files if file != "godot.js"],
+        tags = ["manual"],
+        variant = "template_release",
+        version = "4.7.2",
+        visibility = ["//visibility:public"],
+    )
+    for flavor, capabilities, files in [
+        ("web", [], _WEB_FILES),
+        (
+            "web_dlink",
+            ["web:dlink"],
+            _WEB_FILES + ["godot.side.wasm"],
+        ),
+    ]
+]

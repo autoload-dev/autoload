@@ -5,4 +5,6 @@ exports_files([
     "linux_release.x86_32",
     "linux_release.x86_64",
     "macos.zip",
+    "web_dlink_nothreads_release.zip",
+    "web_nothreads_release.zip",
 ])

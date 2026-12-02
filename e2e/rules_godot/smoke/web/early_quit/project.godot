@@ -7,3 +7,6 @@ config_version=5
 
 config/name="Web Early Quit"
 run/main_scene="res://main/main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

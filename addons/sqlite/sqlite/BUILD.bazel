@@ -91,3 +91,24 @@ godot_extension_binding(
     target_compatible_with = ["@platforms//os:ios"],
     visibility = _PUBLIC,
 )
+
+cc_binary(
+    name = "libsqlite.wasm",
+    features = ["godot_web_entry_only"],
+    linkopts = ["-sEXPORTED_FUNCTIONS=_" + _ENTRY_SYMBOL],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:emscripten"],
+    deps = [":sqlite_code"],
+)
+
+godot_extension_binding(
+    name = "web_binding",
+    extension = ":content",
+    mode = "wasm_side_module",
+    native = ":libsqlite.wasm",
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:emscripten"],
+    visibility = _PUBLIC,
+)
