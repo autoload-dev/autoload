@@ -1,9 +1,9 @@
-load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-lichtpost_resources(
-    name = "palette",
+godot_content(
+    name = "palette_content",
     srcs = [
         "coral.tres",
         "earth.tres",
@@ -17,6 +17,5 @@ lichtpost_resources(
         "rock.tres",
         "teal.tres",
     ],
-    content_name = "palette_content",
     prefix = "main/shared/palette",
 )

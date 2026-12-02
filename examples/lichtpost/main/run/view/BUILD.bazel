@@ -1,26 +1,25 @@
-load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-lichtpost_resources(
-    name = "view",
+godot_content(
+    name = "view_content",
     srcs = [
         "run_view.gd",
         "run_view.gd.uid",
         "run_view.tscn",
     ],
-    content_name = "view_content",
     prefix = "main/run/view",
     deps = [
-        "//examples/lichtpost/main/components:courier",
-        "//examples/lichtpost/main/components:effects",
-        "//examples/lichtpost/main/components:greenhouse",
-        "//examples/lichtpost/main/components:light",
-        "//examples/lichtpost/main/components:parallax",
-        "//examples/lichtpost/main/components:pipe",
-        "//examples/lichtpost/main/components:platform",
-        "//examples/lichtpost/main/rules:route",
-        "//examples/lichtpost/main/run:definitions",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/components:courier_content",
+        "//examples/lichtpost/main/components:effects_content",
+        "//examples/lichtpost/main/components:greenhouse_content",
+        "//examples/lichtpost/main/components:light_content",
+        "//examples/lichtpost/main/components:parallax_content",
+        "//examples/lichtpost/main/components:pipe_content",
+        "//examples/lichtpost/main/components:platform_content",
+        "//examples/lichtpost/main/rules:route_content",
+        "//examples/lichtpost/main/run:definitions_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )

@@ -1,19 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
-load("@rules_godot//godot:defs.bzl", "godot_import")
-load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
 _SKY_FILE = "sky.png"
-
-godot_resources(
-    name = "sky",
-    srcs = [
-        _SKY_FILE,
-        _SKY_FILE + ".import",
-    ],
-    prefix = "main/levels/level_01",
-)
 
 godot_import(
     name = "sky_content",
@@ -25,15 +14,6 @@ godot_import(
 
 _GARDENS_FAR_FILE = "gardens-far.png"
 
-godot_resources(
-    name = "gardens_far",
-    srcs = [
-        _GARDENS_FAR_FILE,
-        _GARDENS_FAR_FILE + ".import",
-    ],
-    prefix = "main/levels/level_01",
-)
-
 godot_import(
     name = "gardens_far_content",
     srcs = [_GARDENS_FAR_FILE],
@@ -44,15 +24,6 @@ godot_import(
 
 _GARDENS_NEAR_FILE = "gardens-near.png"
 
-godot_resources(
-    name = "gardens_near",
-    srcs = [
-        _GARDENS_NEAR_FILE,
-        _GARDENS_NEAR_FILE + ".import",
-    ],
-    prefix = "main/levels/level_01",
-)
-
 godot_import(
     name = "gardens_near_content",
     srcs = [_GARDENS_NEAR_FILE],
@@ -61,28 +32,26 @@ godot_import(
     prefix = "main/levels/level_01",
 )
 
-lichtpost_resources(
-    name = "environment",
+godot_content(
+    name = "environment_content",
     srcs = [
         "garden_environment.tres",
     ],
-    content_name = "environment_content",
     prefix = "main/levels/level_01",
 )
 
-lichtpost_resources(
-    name = "level_01",
+godot_content(
+    name = "level_01_content",
     srcs = [
         "level_01.tres",
     ],
-    content_name = "level_01_content",
     prefix = "main/levels/level_01",
     deps = [
-        ":environment",
-        ":gardens_far",
-        ":gardens_near",
-        ":sky",
-        "//examples/lichtpost/main/run:definitions",
-        "//examples/lichtpost/main/shared/palette",
+        ":environment_content",
+        ":gardens_far_content",
+        ":gardens_near_content",
+        ":sky_content",
+        "//examples/lichtpost/main/run:definitions_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )

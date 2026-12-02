@@ -1,115 +1,107 @@
-load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-lichtpost_resources(
-    name = "courier",
+godot_content(
+    name = "courier_content",
     srcs = [
         "courier/courier.gd",
         "courier/courier.gd.uid",
         "courier/courier.tscn",
     ],
-    content_name = "courier_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/shared",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared:shared_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )
 
-lichtpost_resources(
-    name = "effects",
+godot_content(
+    name = "effects_content",
     srcs = [
         "effects/effects.gd",
         "effects/effects.gd.uid",
         "effects/effects.tscn",
     ],
-    content_name = "effects_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/shared",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared:shared_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )
 
-lichtpost_resources(
-    name = "greenhouse",
+godot_content(
+    name = "greenhouse_content",
     srcs = [
         "greenhouse/greenhouse.gd",
         "greenhouse/greenhouse.gd.uid",
         "greenhouse/greenhouse.tscn",
     ],
-    content_name = "greenhouse_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/shared",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared:shared_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )
 
-lichtpost_resources(
-    name = "light",
+godot_content(
+    name = "light_content",
     srcs = [
         "light/light.gd",
         "light/light.gd.uid",
         "light/light.tscn",
         "light/light_material.tres",
     ],
-    content_name = "light_content",
     prefix = "main/components",
 )
 
-lichtpost_resources(
-    name = "parallax",
+godot_content(
+    name = "parallax_content",
     srcs = [
         "parallax/parallax.gd",
         "parallax/parallax.gd.uid",
         "parallax/parallax.tscn",
     ],
-    content_name = "parallax_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/run:definitions",
+        "//examples/lichtpost/main/run:definitions_content",
     ],
 )
 
-lichtpost_resources(
-    name = "pipe",
+godot_content(
+    name = "pipe_content",
     srcs = [
         "pipe/pipe.gd",
         "pipe/pipe.gd.uid",
         "pipe/pipe.tscn",
     ],
-    content_name = "pipe_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/shared",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared:shared_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )
 
-lichtpost_resources(
-    name = "platform",
+godot_content(
+    name = "platform_content",
     srcs = [
         "platform/platform.gd",
         "platform/platform.gd.uid",
         "platform/platform.tscn",
     ],
-    content_name = "platform_content",
     prefix = "main/components",
     deps = [
-        "//examples/lichtpost/main/shared",
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared:shared_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )
 
-lichtpost_resources(
-    name = "sound",
+godot_content(
+    name = "sound_content",
     srcs = [
         "sound/sound.gd",
         "sound/sound.gd.uid",
         "sound/sound.tscn",
     ],
-    content_name = "sound_content",
     prefix = "main/components",
 )

@@ -122,7 +122,7 @@ declaration order:
 | An add-on's end-to-end test project | Project `<name>` | `//e2e/addons/<name>` |
 | Its suites of one topic | Executable `<topic>` | `//e2e/addons/<name>/<topic>` |
 | Lichtpost | Production project `lichtpost` | `//examples/lichtpost` |
-| Lichtpost scene content | Resources `main` | `//examples/lichtpost/main` |
+| Lichtpost scene content | Content `main_content` | `//examples/lichtpost/main:main_content` |
 | Lichtpost gameplay suites | Executable `tests` | `//examples/lichtpost/tests` |
 
 Keep meaningful secondary names: `edit`, `update`, `run`, `pack`, `suites`,

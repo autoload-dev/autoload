@@ -1,20 +1,19 @@
-load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-lichtpost_resources(
-    name = "main",
+godot_content(
+    name = "main_content",
     srcs = [
         "game.gd",
         "game.gd.uid",
         "game.tscn",
     ],
-    content_name = "main_content",
     prefix = "main",
     deps = [
-        "//examples/lichtpost/main/levels/level_01",
-        "//examples/lichtpost/main/run",
-        "//examples/lichtpost/main/run:definitions",
-        "//examples/lichtpost/main/ui",
+        "//examples/lichtpost/main/levels/level_01:level_01_content",
+        "//examples/lichtpost/main/run:definitions_content",
+        "//examples/lichtpost/main/run:run_content",
+        "//examples/lichtpost/main/ui:ui_content",
     ],
 )

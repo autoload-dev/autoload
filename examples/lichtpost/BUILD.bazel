@@ -1,35 +1,27 @@
-# Gazelle manages embedded ruleset declarations. Re-enable its Godot generation
-# when it supports the replacement declarations in this project.
+# Lichtpost keeps its authored content grouped by scene responsibility.
 # gazelle:godot_extension disabled
 
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_pack",
-    "godot_project",
-)
 load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
     "@rules_godot//godot:defs.bzl",
+    "godot_editor",
     "godot_engine",
     "godot_linux_distribution",
-    product_editor = "godot_editor",
-    product_pack = "godot_pack",
-    product_project = "godot_project",
+    "godot_pack",
+    "godot_project",
 )
-load("//examples:releases.bzl", "android_release", "ios_release")
 
 package(default_visibility = ["//visibility:public"])
 
-product_project(
+godot_project(
     name = "lichtpost",
     config = "project.godot",
     deps = ["//examples/lichtpost/main:main_content"],
 )
 
-product_editor(
+godot_editor(
     name = "edit",
     editor = "@godot_stock//:editor",
     project = ":lichtpost",
@@ -47,7 +39,7 @@ native_test(
     tags = ["godot_process"],
 )
 
-product_pack(
+godot_pack(
     name = "pack",
     project = ":lichtpost",
 )
@@ -145,29 +137,7 @@ alias(
     tags = ["manual"],
 )
 
-# Mobile releases still use the embedded ruleset.
-
 godot_project(
-    name = "legacy_project",
-    main_scene = "main/game.tscn",
-    project_file = "project.godot",
-    visibility = ["//visibility:private"],
-)
-
-godot_pack(
-    name = "legacy_pack",
-    project = ":legacy_project",
-    visibility = ["//visibility:private"],
-    deps = ["//examples/lichtpost/main"],
-)
-
-godot_app(
-    name = "app",
-    application_id = "org.example.rulesgodot.lichtpost",
-    pack = ":legacy_pack",
-)
-
-product_project(
     name = "test_project",
     testonly = True,
     config = "project.godot",
@@ -179,7 +149,7 @@ product_project(
     ],
 )
 
-product_editor(
+godot_editor(
     name = "test_edit",
     testonly = True,
     editor = "@godot_stock//:editor",
@@ -197,14 +167,4 @@ native_test(
         "check",
     ],
     tags = ["godot_process"],
-)
-
-android_release(
-    name = "android_release",
-    app = ":app",
-)
-
-ios_release(
-    name = "ios_release",
-    app = ":app",
 )
