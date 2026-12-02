@@ -122,12 +122,12 @@ func (*godotLang) ApparentLoads(moduleToApparentName func(string) string) []rule
 	}
 	return []rule.LoadInfo{
 		{
-			Name:    "@" + repository(legacyGodotModule) + rulesGodotDefs,
-			Symbols: []string{projectKind, resourcesKind},
+			Name:    "@" + repository(rulesGodotModule) + rulesGodotDefs,
+			Symbols: []string{projectKind, contentKind, importKind},
 		},
 		{
-			Name:    "@" + repository(rulesGodotModule) + rulesGodotDefs,
-			Symbols: []string{contentKind, importKind},
+			Name:    "@" + repository(legacyGodotModule) + rulesGodotDefs,
+			Symbols: []string{resourcesKind},
 		},
 		{
 			Name:    "@" + repository(gdunitModule) + "//gdunit:defs.bzl",
@@ -191,7 +191,9 @@ func (*godotLang) Configure(c *config.Config, rel string, f *rule.File) {
 	gc := *getConfig(c)
 	gc.rel, gc.repo = rel, c.RepoName
 	mapping := c.KindMap[projectKind]
-	gc.replacement = mapping.KindName == projectKind && mapping.KindLoad == "@"+rulesGodotModule+rulesGodotDefs
+	// New projects generate the public rules_godot API. An explicit mapping can
+	// still select the embedded API during a staged consumer migration.
+	gc.replacement = !(mapping.KindName == projectKind && mapping.KindLoad == "@"+legacyGodotModule+rulesGodotDefs)
 	if f != nil {
 		gc.applyDirectives(f.Directives)
 	}

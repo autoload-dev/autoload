@@ -1,2 +1,3 @@
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:resolve godot class GdUnitTestSuite @gdunit//gdunit
 # gazelle:godot_format_dep .dart //addons/dart_lang

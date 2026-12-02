@@ -17,11 +17,10 @@ The run `//tools/gazelle:root` covers `examples/` and `e2e/` of the root module.
 
 ## Projects using the replacement ruleset
 
-Put these directives in the BUILD file beside `project.godot`. The project and its
-subpackages inherit them. The editor label names the editor the project uses to import assets.
+Gazelle generates this API by default. For projects with assets that Godot imports,
+put the editor label in the BUILD file beside `project.godot`. Subpackages inherit it.
 
 ```starlark
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 # gazelle:godot_import_editor @godot_stock//:editor
 ```
 
@@ -47,6 +46,12 @@ content dependencies and `# keep`. Run Gazelle once to write the declarations, t
 `//tools/gazelle:root_check` to check the result.
 
 ## What it declares for embedded-ruleset projects
+
+Projects that still use the embedded module select it explicitly at their root:
+
+```starlark
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
+```
 
 **Packages.** The language works inside Godot projects only: below a directory that holds a
 `project.godot`, without the directories Godot skips (those with a `.gdignore`, hidden ones and
