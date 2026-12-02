@@ -14,7 +14,7 @@ def _quote(value):
     return "'" + value.replace("'", "'\\''") + "'"
 
 def _android_bundle_test_impl(ctx):
-    bundle = ctx.attr.bundle[AndroidBundleInfo].unsigned_aab
+    bundle = ctx.attr.bundle[0][AndroidBundleInfo].unsigned_aab
     runtime = ctx.attr._jdk[java_common.JavaRuntimeInfo]
     inspector = ctx.attr._inspector[DefaultInfo].files_to_run.executable
     java_home = runtime.java_home_runfiles_path
@@ -27,6 +27,10 @@ def _android_bundle_test_impl(ctx):
     if ctx.attr.debug_symbols:
         args.append(("--debug-symbols", ctx.file.debug_symbols.short_path))
         files.append(ctx.file.debug_symbols)
+    if ctx.attr.native_activity:
+        args_native = ["--activity " + _quote(ctx.attr.native_activity), "--pack-layout native"]
+    else:
+        args_native = []
     launcher = ctx.actions.declare_file(ctx.label.name)
     arguments = [
         '%s "$runfiles/%s"' % (flag, _runfile_key(ctx, path))
@@ -40,7 +44,7 @@ def _android_bundle_test_impl(ctx):
     ] + [
         "--pck-file " + _quote(path)
         for path in ctx.attr.pck_files
-    ] + (["--debug-info"] if ctx.attr.debug_info else [])
+    ] + args_native + (["--debug-info"] if ctx.attr.debug_info else [])
     ctx.actions.expand_template(
         template = ctx.file._launcher_template,
         output = launcher,
@@ -55,15 +59,35 @@ def _android_bundle_test_impl(ctx):
     runfiles = runfiles.merge(ctx.attr._inspector[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = launcher, runfiles = runfiles)]
 
+def _android_configuration(settings, attr):
+    if not attr.android_platform:
+        return settings
+    platform = str(attr.android_platform)
+    return {
+        "//command_line_option:platforms": [platform],
+        "//command_line_option:android_platforms": [platform],
+    }
+
+_ANDROID_OPTIONS = [
+    "//command_line_option:platforms",
+    "//command_line_option:android_platforms",
+]
+
+_android_product = transition(
+    implementation = _android_configuration,
+    inputs = _ANDROID_OPTIONS,
+    outputs = _ANDROID_OPTIONS,
+)
+
 android_bundle_test = rule(
     doc = """
     Test an Android App Bundle the way Google Play delivers it, without a device.
 
     The test validates the bundle with bundletool, generates its universal APK and
-    checks that the APK stores `assets/main.pck` uncompressed and carries the export's
-    command line, that the base manifest declares `application_id` and Godot's
-    activity, and every listed manifest entry, native library, Java class and PCK
-    resource. With `debug_symbols`, each library of the application's symbol ZIP must
+    checks the uncompressed PCK, application ID, launch activity, and requested
+    manifest entries, native libraries, Java classes and PCK resources. The native
+    Android host uses assets/assets.sparsepck. The Godot export layout uses
+    assets/main.pck and the export command line. With `debug_symbols`, each library of the application's symbol ZIP must
     match the stripped library the APK packages by GNU build ID and keep its symbol
     table. The test fails with the list of what is missing. It writes the evidence,
     such as the PCK's resource paths, to `bundle.json` among the test's undeclared
@@ -95,7 +119,15 @@ android_bundle_test = rule(
             doc = "The App Bundle to test: a godot_app built with the aab Android format, or another target providing rules_android's AndroidBundleInfo.",
             mandatory = True,
             providers = [AndroidBundleInfo],
+            cfg = _android_product,
         ),
+        "android_platform": attr.label(
+            doc = "Android target platform for the bundle. Unset, the bundle inherits the invocation's configuration.",
+        ),
+        "native_activity": attr.string(
+            doc = "Activity declared by a native Android host. Selects the assets.sparsepck layout used by godot_android_assets.",
+        ),
+        "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
         "bundletool": attr.label(
             doc = "The bundletool-all .jar that validates the bundle and generates its APK; it carries aapt2. Pin it by checksum.",
             mandatory = True,

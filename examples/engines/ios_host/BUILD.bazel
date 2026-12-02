@@ -1,5 +1,7 @@
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 
+exports_files(["Info.plist"])
+
 # The Godot archive contains Swift code. Select the matching Xcode compatibility libraries.
 _SWIFT_LIBRARIES = "-L__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/"
 
@@ -42,6 +44,8 @@ objc_library(
     ],
     tags = ["manual"],
     visibility = [
+        "//e2e/rules_godot/smoke/ios:__pkg__",
+        "//examples/addons:__subpackages__",
         "//examples/lichtpost/mobile/ios:__pkg__",
         "//examples/petri/mobile/ios:__pkg__",
     ],

@@ -9,7 +9,7 @@ def _runfile_key(ctx, short_path):
     return ctx.workspace_name + "/" + short_path
 
 def _ios_app_test_impl(ctx):
-    bundle = ctx.attr.app[AppleBundleInfo].archive
+    bundle = ctx.attr.app[0][AppleBundleInfo].archive
     inspector = ctx.attr._inspector[DefaultInfo].files_to_run.executable
     flags = [("--symbol", value) for value in ctx.attr.symbols]
     flags += [("--file", value) for value in ctx.attr.files]
@@ -44,6 +44,16 @@ def _ios_app_test_impl(ctx):
     runfiles = runfiles.merge(ctx.attr._inspector[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = launcher, runfiles = runfiles)]
 
+def _ios_configuration(settings, attr):
+    option = "//command_line_option:ios_multi_cpus"
+    return {option: attr.ios_cpus or settings[option]}
+
+_ios_product = transition(
+    implementation = _ios_configuration,
+    inputs = ["//command_line_option:ios_multi_cpus"],
+    outputs = ["//command_line_option:ios_multi_cpus"],
+)
+
 ios_app_test = rule(
     doc = """
     Test what an iOS application contains, without a simulator or device.
@@ -75,7 +85,12 @@ ios_app_test = rule(
             doc = "The iOS application to test: a godot_app built for an iOS export platform, or another target providing rules_apple's AppleBundleInfo.",
             mandatory = True,
             providers = [AppleBundleInfo],
+            cfg = _ios_product,
         ),
+        "ios_cpus": attr.string_list(
+            doc = "iOS CPUs to configure on the application. An empty list inherits the invocation's setting.",
+        ),
+        "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
         "symbols": attr.string_list(
             doc = "C symbol names the executable must define, without the leading underscore of Mach-O symbols, such as `native_counter_init`.",
         ),

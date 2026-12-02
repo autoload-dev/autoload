@@ -396,7 +396,7 @@ bazel test //e2e/rules_godot/smoke/linux/... //e2e/rules_godot/smoke/macos/...
 `app_boots_with_extensions_test` inspects the desktop archive and boots the exported
 application, requiring both extensions to load and register their Godot class and the
 imported texture to load from the pack. On macOS, `app_is_adhoc_signed_test` verifies the
-archived bundle's ad hoc signature, of the application `godot_configured_app` signs ad hoc.
+archived bundle's ad hoc signature from `macos_application`.
 CI's host jobs run them.
 
 ### Mobile artifact checks
@@ -414,31 +414,29 @@ permissions, symbols and Info.plist fragments. The prebuilt beta engine's tests 
 declared application, engine and tool inputs; `official_beta_ios_link_links_selected_engine_test`
 checks an unsigned device executable, which is not a signed device IPA.
 
-The scenarios' mobile smoke tests are tagged `android` or `ios`: the fast tier leaves them
-out, and each CI job runs its host's (`ci-linux`, `ci-macos` in shared.bazelrc). Their
-applications carry their configuration (`godot_configured_app`); the tag selects them:
+The consumer mobile smoke tests use native packaging rules with stock Godot templates.
+The tests select the required Android CPU or Simulator architecture:
 
 ```sh
-aspect exec -- bazel test --test_tag_filters=android //e2e/rules_godot/...
-bazel test --test_tag_filters=ios //e2e/rules_godot/...
+aspect exec -- bazel test //e2e/rules_godot/smoke/android:bundle_packages_extension_and_pack_test
+bazel test //e2e/rules_godot/smoke/ios:static_app_links_extension_test
 ```
 
 | Tag | Application | Checks |
 | --- | --- | --- |
-| `android` | an arm64 App Bundle | the Android smoke bundle: engine, extension library and pack |
-| `ios` | x86_64 Simulator applications of the official templates | the iOS smoke apps' embedded extension framework and statically linked extension entry |
+| `android` | arm64 App Bundle | Java Activity and AppAuth plugin, Maven classes, manifest, native libraries and uncompressed PCK |
+| `ios` | stock x86_64 Simulator application | statically linked entry point, packaged PCK and privacy manifest |
 
-CI's host jobs run these tests. To record artifact-level evidence
-of the smoke applications, build them, then inspect them:
+### Browser application
+
+The Web smoke tests serve a stock distribution in installed Chromium, with an isolated
+profile and a loopback listener for the engine exit event. Run from the repository root:
 
 ```sh
-aspect exec -- bazel build //e2e/rules_godot/smoke/android:app --config=android
-bazel build //e2e/rules_godot/smoke/ios:static_app --config=official
-aspect work inspect:mobile
+bazel test //e2e/rules_godot/smoke/web/...
 ```
 
-The inspector resolves each artifact with its own Bazel configuration through
-`cquery`; the module's `bazel-bin` symlink only names the most recent configuration.
+Use `--test_env=CHROME_BIN=/path/to/chromium` to select a Chromium binary explicitly.
 
 ### Cache reuse and invalidation
 
