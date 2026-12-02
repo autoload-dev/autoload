@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from editor import _apply_edits, _check_report, _digest, _sections, _set_settings, _snapshot_edits, _stage, editor_test
+from editor import _apply_edits, _check_report, _digest, _generated_sidecars, _sections, _set_settings, _snapshot_edits, _stage, editor_test
 
 
 class EditorDriverTest(unittest.TestCase):
@@ -41,6 +41,25 @@ class EditorDriverTest(unittest.TestCase):
         self.assertEqual((workspace / "source.gd").read_bytes(), b"after")
         self.assertEqual((workspace / "source.gd.uid").read_bytes(), b"uid://abcd\n")
         self.assertFalse((workspace / "new.gd").exists())
+
+    def test_generated_sidecars_follow_the_source_mapping_and_preserve_existing_settings(self):
+        project = self.base / "project"
+        project.mkdir()
+        workspace = self.base / "checkout"
+        workspace.mkdir()
+        editable = {"icon.png": {"file": "original.png", "sha256": _digest(b"source")}}
+        sidecar = project / "icon.png.import"
+        sidecar.write_bytes(b"generated settings")
+        (workspace / "original.png").write_bytes(b"source")
+        with self.assertRaisesRegex(ValueError, "original.png.import"):
+            _generated_sidecars(project, {}, editable, None)
+        _generated_sidecars(project, {}, editable, workspace)
+        destination = workspace / "original.png.import"
+        self.assertEqual(destination.read_bytes(), sidecar.read_bytes())
+        destination.write_bytes(b"authored settings")
+        _generated_sidecars(project, {}, editable, workspace)
+        self.assertEqual(destination.read_bytes(), b"authored settings")
+        _generated_sidecars(project, {"res://icon.png.import": True}, editable, None)
 
     def test_multiline_godot_variant_rewrite(self):
         file = self.base / "project.godot"

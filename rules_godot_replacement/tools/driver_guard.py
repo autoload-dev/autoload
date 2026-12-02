@@ -57,7 +57,7 @@ def main():
     required = required_capabilities(operation, request)
     if required:
         negotiate(driver, path, required, env)
-    return subprocess.call([driver, operation, "--request", path], env=env)
+    os.execvpe(driver, [driver, operation, "--request", str(path)], env)
 
 
 if __name__ == "__main__":

@@ -113,7 +113,7 @@ def _build_env(staging):
     temp = staging / "tmp"
     temp.mkdir()
     environment.update(
-        HOME=str(home), TMPDIR=str(temp), XDG_CACHE_HOME=str(home / ".cache"),
+        HOME=str(home), TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp), XDG_CACHE_HOME=str(home / ".cache"),
         PYTHONDONTWRITEBYTECODE="1", LC_ALL="C", TZ="UTC", ZERO_AR_DATE="1",
     )
     return environment
@@ -283,7 +283,7 @@ def build(request):
         options["build_profile"] = Path(request["profile"]).absolute()
     if request["platform"] == "ios":
         options["simulator"] = "yes" if request["simulator"] else "no"
-    with tempfile.TemporaryDirectory(prefix="godot-engine-") as directory:
+    with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)
         source = _bundle(request["source"], staging / "source", "SConstruct")
@@ -327,7 +327,7 @@ def editor_api(request):
     """Record the selected editor's version and API identity."""
     executable = Path(request["binary"]).absolute()
     expected = request.get("version")
-    with tempfile.TemporaryDirectory(prefix="godot-editor-api-") as directory:
+    with tempfile.TemporaryDirectory(prefix="godot-editor-api-", dir=Path.cwd()) as directory:
         staging = Path(directory)
         env = _build_env(staging)
         version = subprocess.run(

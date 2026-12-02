@@ -178,14 +178,14 @@ def _host_identity():
     return os_tag, arch
 
 
-def _editor_precision(request, resolve):
+def _editor_precision(request, resolve, staging):
     if path := request.get("api"):
         identity = json.loads(resolve(path).read_text(encoding="utf-8"))
         if identity.get("precision") in ("single", "double"):
             return identity["precision"]
     # Original schema-1 inspectors do not publish precision. Query the actual
     # editor in an isolated directory before choosing a binding.
-    with tempfile.TemporaryDirectory(prefix="godot-precision-") as work:
+    with tempfile.TemporaryDirectory(prefix="godot-precision-", dir=staging) as work:
         home = Path(work)
         subprocess.run(
             [resolve(request["editor"]).absolute(), "--headless", "--dump-extension-api"],
@@ -252,7 +252,7 @@ def _view(root, request, resolve, mode, *, sandbox_roots=None):
             raise ValueError(f"missing explicit editor bindings for {sorted(descriptors - observed)}")
         if specs:
             from bindings import install_bindings, native_features
-            tags = native_features(host, abi, "editor", precision=_editor_precision(request, resolve))
+            tags = native_features(host, abi, "editor", precision=_editor_precision(request, resolve, root.parent))
             if abi == "arm32" and platform.machine() == "armv7l":
                 tags.extend(["armv7", "armv7a"])
             install_bindings(root, [dict(b, version=version) for b in specs], tags)
@@ -675,6 +675,42 @@ def _workspace_path(workspace, rel):
     return path
 
 
+def _generated_sidecars(root, installed, editable, workspace):
+    missing = []
+    for logical, spec in sorted(editable.items()):
+        for suffix in (".uid", ".import"):
+            sidecar = logical + suffix
+            staged = root / sidecar
+            if "res://" + sidecar in installed or not staged.is_file():
+                continue
+            if staged.resolve() != root.resolve() / sidecar:
+                raise ValueError(f"generated sidecar is not a regular project file: {sidecar}")
+            relative = spec["file"] + suffix
+            missing.append(relative)
+            if workspace is None:
+                continue
+            source = _workspace_path(workspace, spec["file"])
+            if _file_state(source) != spec["sha256"]:
+                raise ValueError(f"source changed since staging: {source}")
+            destination = _workspace_path(workspace, relative)
+            if destination.exists():
+                print(f"declare existing sidecar {relative} beside {spec['file']}")
+                continue
+            # link() installs the completed file only if no other writer created it.
+            with tempfile.NamedTemporaryFile(dir=destination.parent) as temp:
+                temp.write(staged.read_bytes())
+                temp.flush()
+                os.chmod(temp.name, 0o644)
+                try:
+                    os.link(temp.name, destination)
+                except FileExistsError:
+                    pass
+            print(f"declare sidecar {relative} beside {spec['file']}")
+    if missing and workspace is None:
+        raise ValueError("declare generated sidecars in the owning content targets: " + ", ".join(missing)
+                         + ". Run the editor target with --sidecars write to create missing checkout files.")
+
+
 def _snapshot_edits(workspace, root, editable):
     tracked = dict(editable)
     for logical, spec in editable.items():
@@ -736,6 +772,7 @@ def editor_run(request, argv):
     parser.add_argument("--game", action="store_true")
     parser.add_argument("--view", type=Path)
     parser.add_argument("--apply-edits", type=Path)
+    parser.add_argument("--sidecars", choices=["check", "write"])
     # Godot reserved -- separates the game's user arguments. Never parse those.
     if "--" in argv:
         split = argv.index("--")
@@ -744,7 +781,10 @@ def editor_run(request, argv):
         options, app_args = argv, []
     opts, forwarded = parser.parse_known_args(options)
     forwarded += app_args
-    if opts.view or opts.apply_edits:
+    if opts.sidecars and (opts.view or opts.apply_edits or opts.game or forwarded):
+        raise ValueError("--sidecars takes only check or write")
+    workspace = None
+    if opts.view or opts.apply_edits or opts.sidecars == "write":
         if not os.environ.get("BUILD_WORKSPACE_DIRECTORY"):
             raise ValueError("source editing requires bazel run in the owning workspace")
         workspace = Path(os.environ["BUILD_WORKSPACE_DIRECTORY"]).resolve()
@@ -760,11 +800,14 @@ def editor_run(request, argv):
 
     def launch(view, persistent):
         root = view / "project"
-        _, editable = _view(root, request, _runfile, "run")
+        installed, editable = _view(root, request, _runfile, "run")
         if persistent:
             _snapshot_edits(workspace, root, editable)
             print(f"Retaining editor project view at {view}", flush=True)
         _prepare(editor, root, view / "home", request, _runfile)
+        if opts.sidecars:
+            _generated_sidecars(root, installed, editable, workspace)
+            return 0
         args = [] if opts.game else ["--editor"]
         return subprocess.run([str(editor), "--path", str(root), *args, *forwarded],
                               env=_env(view / "home", isolated=not persistent)).returncode

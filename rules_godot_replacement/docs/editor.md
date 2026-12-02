@@ -122,6 +122,25 @@ explicit workspace operation. Apply only after closing the editor and while
 other processes are not modifying those source files. A successful apply
 updates the view's snapshot for subsequent edits.
 
+### Keep import settings and UIDs in version control
+
+Run the editor target in its normal project configuration. Godot prepares
+the same staged project, including enabled plugins and native bindings.
+
+```sh
+bazel run //game:edit -- --sidecars write
+bazel run //game:edit -- --sidecars check
+```
+
+`write` creates missing `.uid` and `.import` files beside their owned
+checkout sources and prints the paths to declare in the corresponding
+content or import targets. Existing checkout files retain their contents.
+`check` exits with an error if Godot generated a sidecar missing from
+the declared inputs. A package that enforces this in CI can wrap the editor
+target in Skylib's `native_test` with `args = ["--sidecars", "check"]`.
+Use the check when introducing assets or changing import settings. The
+generated files carry the UIDs and import settings that Godot used.
+
 ## Framework adapter protocol v1
 
 The framework-free core stages `project` plus `suites` into an isolated
