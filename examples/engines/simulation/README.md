@@ -2,12 +2,13 @@
 
 The engine `simulation`: Godot 4.7.2 from its release sources with the
 `reaction_diffusion` module, whose `GrayScottField` class steps a Gray-Scott
-reaction-diffusion field. [Petri](../../petri/README.md) runs on it. The desktop targets name the `:editor` and `:runtime` labels in
-[`BUILD.bazel`](BUILD.bazel). Both build the module from the pinned release
-sources in [`MODULE.bazel`](../../../MODULE.bazel).
+reaction-diffusion field. [Petri](../../petri/README.md) runs on it. The native
+products use the `:runtime` target in [`BUILD.bazel`](BUILD.bazel). The `:editor`
+and `:runtime` targets build the module from the pinned release sources in
+[`MODULE.bazel`](../../../MODULE.bazel).
 
-The embedded ruleset still provides Petri's mobile runtimes, metadata sync
-and GdUnit suites through the `simulation` engine extension in `MODULE.bazel`.
+The embedded ruleset still provides Petri's legacy app, packaged run, metadata
+sync and GdUnit suites through the `simulation` engine extension in `MODULE.bazel`.
 
 | Part | Where | Role |
 | --- | --- | --- |

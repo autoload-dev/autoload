@@ -17,11 +17,11 @@ build_test(
     targets = ["@simulation//:pinned"],
 )
 
-_DESKTOP = select({
+_DESKTOP = {
     "@platforms//os:linux": [],
     "@platforms//os:osx": [],
     "//conditions:default": ["@platforms//:incompatible"],
-})
+}
 
 _SIMULATION_OPTIONS = {
     "module_freetype_enabled": "yes",
@@ -49,19 +49,28 @@ godot_engine(
     modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
     source = "@simulation_godot_source//:sources",
     tags = ["manual"],
-    target_compatible_with = _DESKTOP,
+    target_compatible_with = select(_DESKTOP),
     variant = "editor",
     visibility = ["//examples/petri:__subpackages__"],
 )
 
 godot_engine(
     name = "runtime",
-    build_options = _SIMULATION_OPTIONS,
+    build_options = select({
+        "@platforms//os:ios": dict(
+            _SIMULATION_OPTIONS,
+            metal = "no",
+        ),
+        "//conditions:default": _SIMULATION_OPTIONS,
+    }),
     capabilities = ["class:GrayScottField"],
     modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
     source = "@simulation_godot_source//:sources",
     tags = ["manual"],
-    target_compatible_with = _DESKTOP,
+    target_compatible_with = select(_DESKTOP | {
+        "@platforms//os:android": [],
+        "@platforms//os:ios": [],
+    }),
     variant = "template_release",
     visibility = ["//examples/petri:__subpackages__"],
 )

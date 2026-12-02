@@ -46,7 +46,44 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
    through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
 
 `:app`, `:run`, `:update`, `:test_edit` and `:test_update` use the embedded ruleset.
-The mobile platform configurations continue to select the product through `:app`.
+
+## Build for Android and iOS
+
+The native mobile products use the same `:pack` and `simulation:runtime` targets as the desktop products.
+
+1. For Android, set `JAVA_HOME` to a JDK 17. The source engine uses Android SDK 36, NDK
+   29.0.14206865 and the Gradle wrapper from Godot. Set `GRADLE_USER_HOME` to a cache with the
+   wrapper distribution and its Maven dependencies when building offline.
+
+   ```sh
+   aspect exec -- bazel build //examples/petri/mobile/android:apk \
+     --android_platforms=@rules_android//:arm64-v8a \
+     --java_language_version=17 --tool_java_language_version=17 \
+     --java_runtime_version=remotejdk_17 --tool_java_runtime_version=remotejdk_17 \
+     --action_env=ANDROID_HOME --action_env=ANDROID_NDK_ROOT \
+     --action_env=JAVA_HOME --action_env=GRADLE_USER_HOME
+   ```
+
+   Install the APK on an arm64 device or emulator with
+   `adb install -r bazel-bin/examples/petri/mobile/android/apk.apk`.
+   To produce an unsigned App Bundle, build `//examples/petri/mobile/android:bundle` with
+   `--android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64` and look for
+   `bundle_unsigned.aab` in the same directory.
+
+2. For the iOS Simulator on an Apple silicon Mac with Xcode, build the app and unpack its IPA.
+   Boot a simulator before running the install and launch commands.
+
+   ```sh
+   bazel build //examples/petri/mobile/ios:app --ios_multi_cpus=sim_arm64
+   petri_sim_dir=$(mktemp -d)
+   unzip -q bazel-bin/examples/petri/mobile/ios/app.ipa -d "$petri_sim_dir"
+   xcrun simctl install booted "$petri_sim_dir/Payload/Petri.app"
+   xcrun simctl launch booted org.example.rulesgodot.petri
+   ```
+
+   The native iOS rule requires a provisioning profile for a physical device.
+
+3. Open Petri and tap the dish to see the culture grow.
 
 ## How the parts connect
 
@@ -56,6 +93,7 @@ The mobile platform configurations continue to select the product through `:app`
 | Engine | [`examples/engines/simulation/BUILD.bazel`](../engines/simulation/BUILD.bazel) | Separate `godot_engine` targets for the editor and release runtime compile the same C++ module. |
 | Project and pack | [`BUILD.bazel`](BUILD.bazel) | The project requires `class:GrayScottField`. The pack includes the two HUD fonts through an explicit `godot_import` target. |
 | Desktop product | [`BUILD.bazel`](BUILD.bazel) | `desktop_app` selects a native `macos_application` with `godot_apple_link`, or a `godot_linux_distribution`. |
+| Mobile products | [Android](mobile/android/BUILD.bazel) and [iOS](mobile/ios/BUILD.bazel) | Native APK, App Bundle and Simulator app targets package the simulation runtime with the main PCK. |
 | Dish | `main/dish/` | The only scripts that name the module's class: steps the field, maps taps into it, paints the texture |
 | HUD | `main/hud/` | Chips, buttons and stats inside the display's safe area |
 | Tests | `tests/` | GdUnit suites for the field, the dish, the layout and the composed scene |
@@ -72,7 +110,7 @@ each call with a fixed palette, so a script only updates an `ImageTexture`.
 - `main/petri.tscn` composes the dish, the scrims that keep the HUD legible over a
   full dish, and the HUD; `main/petri.gd` wires the HUD's requests to the dish.
 - Change the module's code under `examples/engines/simulation/modules/reaction_diffusion/`.
-  The editor and desktop runtime declare those files as build inputs. The embedded
+  The editor and native products declare those files as build inputs. The embedded
   ruleset still requires a repin when the build configuration or source list changes.
   See the [simulation engine setup](../engines/simulation/README.md).
 - Add a preset in `main/dish/dish.gd`; the HUD builds its chips from that list.

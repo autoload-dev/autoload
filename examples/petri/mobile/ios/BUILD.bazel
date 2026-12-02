@@ -1,0 +1,79 @@
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("@rules_godot//apple:defs.bzl", "godot_apple_link")
+
+# The Godot archive contains Swift code. Select the matching Xcode compatibility libraries.
+_SWIFT_LIBRARIES = "-L__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/"
+
+godot_apple_link(
+    name = "runtime",
+    tags = ["manual"],
+    template = "//examples/engines/simulation:runtime",
+)
+
+objc_library(
+    name = "host",
+    srcs = ["host.mm"],
+    linkopts = select({
+        "@rules_apple//apple:ios_sim_arm64": [_SWIFT_LIBRARIES + "iphonesimulator"],
+        "@rules_apple//apple:ios_x86_64": [_SWIFT_LIBRARIES + "iphonesimulator"],
+        "//conditions:default": [_SWIFT_LIBRARIES + "iphoneos"],
+    }),
+    sdk_dylibs = [
+        "libc++",
+        "libiconv",
+        "libz",
+    ],
+    sdk_frameworks = [
+        "AVFoundation",
+        "AudioToolbox",
+        "CoreAudio",
+        "CoreBluetooth",
+        "CoreGraphics",
+        "CoreHaptics",
+        "CoreMedia",
+        "CoreMotion",
+        "CoreText",
+        "CoreVideo",
+        "Foundation",
+        "GameController",
+        "GameKit",
+        "ImageIO",
+        "IOSurface",
+        "Metal",
+        "OpenGLES",
+        "QuartzCore",
+        "Security",
+        "StoreKit",
+        "SystemConfiguration",
+        "UIKit",
+    ],
+    tags = ["manual"],
+)
+
+# Godot opens the pack named after the bundle executable.
+genrule(
+    name = "pack_resource",
+    srcs = ["//examples/petri:pack"],
+    outs = ["Petri.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+)
+
+ios_application(
+    name = "app",
+    bundle_id = "org.example.rulesgodot.petri",
+    bundle_name = "Petri",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "15.0",
+    resources = [":pack_resource"],
+    tags = ["manual"],
+    deps = [
+        ":host",
+        ":runtime",
+    ],
+)
