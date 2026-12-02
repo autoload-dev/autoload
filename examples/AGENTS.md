@@ -6,6 +6,9 @@ projects directly in it; `addons/<module>/` holds the example application of eac
 module in `addons/`, whose Godot tests live in `e2e/addons/<module>/`.
 Each example's README owns its setup, commands and visible success criteria.
 
+During the local cutover, Petri's desktop targets also use public `@rules_godot` labels.
+Remove this exception when the root consumer module completes the switch to `@rules_godot`.
+
 ## Common workflows
 
 From the repository root, select the example you are changing:
