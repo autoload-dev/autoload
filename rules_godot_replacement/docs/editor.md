@@ -144,7 +144,10 @@ generated files carry the UIDs and import settings that Godot used.
 ## Framework adapter protocol v1
 
 The framework-free core stages `project` plus `suites` into an isolated
-writable directory. `editor`, the launcher and `adapter` are configured on
+writable directory. For a suite that exercises a native extension, include
+its descriptor in the project or suite content and pass its shared binding
+in `extensions`. The binding is selected for the machine that runs the test.
+`editor`, the launcher and `adapter` are configured on
 Bazel's **test execution group**. The core verifies the editor version and
 invokes the public executable (with Bazel runfiles available) from the staged
 project directory:

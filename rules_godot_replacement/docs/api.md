@@ -23,7 +23,7 @@ consumer.
 | `godot_pack_test` | **`app`**, **`expect`**, `data`, `pack` | TestResult |
 | `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
 | `godot_project` | `config`, `deps`, `requires_capabilities`, `srcs` | GodotProjectInfo |
-| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `adapter_manages_selection` | TestResult |
+| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `extensions`, `adapter_manages_selection` | TestResult |
 | `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
 
 Load from `@rules_godot//apple:defs.bzl`.
@@ -174,3 +174,23 @@ version string. An editor exposes its API identity in `editor_api`.
 The machine-readable contract lists attribute types, defaults and output
 roles. Its accompanying test compares the exported API to the reviewed design.
 [Contract snapshot](../tests/api/contract.json) · [API check](../tests/api/compare.py)
+
+## C++ bindings
+
+Each module that compiles a GDExtension can contribute the Godot classes its C++
+code references. All modules in a Bzlmod graph use the same generated repository.
+The pin selects the Godot 4.7 API with single-precision bindings.
+
+```starlark
+# MODULE.bazel
+cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp")
+cpp.require(classes = ["Engine", "RefCounted"])
+use_repo(cpp, "godot_cpp")
+```
+
+Add `@godot_cpp//:godot_cpp` to the extension's `cc_library.deps`. Export only
+the entry symbol from each shared GDExtension so each binary keeps its own
+godot-cpp state. Independently registered extensions can use one generated
+library in separate shared binaries. Statically linking those extensions into
+one executable requires a separate plan for their initialization and library
+identity.

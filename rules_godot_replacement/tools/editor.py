@@ -233,8 +233,13 @@ def _view(root, request, resolve, mode, *, sandbox_roots=None):
             "textures/vram_compression/import_s3tc_bptc": str(desktop).lower(),
             "textures/vram_compression/import_etc2_astc": str(mobile).lower(),
         }})
-    specs = [dict(b, descriptor=str(resolve(b["descriptor"])), native=str(resolve(b["native"]))) for b in request["bindings"]]
-    if mode != "test":
+    specs = [dict(
+        binding,
+        companions={str(resolve(file)): dest for file, dest in binding.get("companions", {}).items()},
+        descriptor=str(resolve(binding["descriptor"])),
+        native=str(resolve(binding["native"])),
+    ) for binding in request["bindings"]]
+    if mode != "test" or specs:
         host, abi = _host_identity()
         identities = _identity_versions(request, resolve)
         version = next((v for v in identities if v), None)
@@ -256,6 +261,10 @@ def _view(root, request, resolve, mode, *, sandbox_roots=None):
             if abi == "arm32" and platform.machine() == "armv7l":
                 tags.extend(["armv7", "armv7a"])
             install_bindings(root, [dict(b, version=version) for b in specs], tags)
+            # Load native classes at startup, before Godot scans scripts and plugins.
+            cache = root / ".godot"
+            cache.mkdir(exist_ok=True)
+            (cache / "extension_list.cfg").write_text("\n".join(sorted(descriptors)) + "\n", encoding="utf-8")
     return installed, editable
 
 

@@ -444,6 +444,10 @@
           "label",
           "Pflicht"
         ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
         "project": [
           "label",
           "Pflicht"

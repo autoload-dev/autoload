@@ -3,3 +3,8 @@ filegroup(
     srcs = glob(["*.bzl"]),
     visibility = ["//tests/api:__pkg__"],
 )
+
+exports_files(
+    ["cpp.BUILD.tpl"],
+    visibility = ["//godot:__pkg__"],
+)

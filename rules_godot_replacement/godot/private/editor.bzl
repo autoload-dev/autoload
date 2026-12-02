@@ -78,6 +78,7 @@ def _binding_spec(bindings, file_path):
             fail("the editor host requires a shared binding for %s, got %s" % (b.extension.path, b.mode))
         native = single(b.native)
         result.append(dict(
+            companions = {file_path(f): dest for f, dest in b.companions.items()},
             descriptor = file_path(b.extension.descriptor),
             path = b.extension.path,
             entry_symbol = b.extension.entry_symbol,
@@ -85,7 +86,7 @@ def _binding_spec(bindings, file_path):
             native = file_path(native),
             target_abi = b.target_abi,
         ))
-        files.extend([b.extension.descriptor, native])
+        files.extend([b.extension.descriptor, native] + b.companions.keys())
     return result, files
 
 def _exec_path(f):
@@ -272,7 +273,12 @@ def _runpaths(ctx, c, editor, bindings, adapter):
         spec,
         entries = [dict(e, file = physical[e["file"]]) for e in spec["entries"]],
         manifests = [dict(m, tree = physical[m["tree"]], manifest = physical[m["manifest"]]) for m in spec["manifests"]],
-        bindings = [dict(b, descriptor = physical[b["descriptor"]], native = physical[b["native"]]) for b in native],
+        bindings = [dict(
+            b,
+            companions = {physical[f]: dest for f, dest in b["companions"].items()},
+            descriptor = physical[b["descriptor"]],
+            native = physical[b["native"]],
+        ) for b in native],
         editor = physical[editor.tool.executable.path],
         adapter = physical[a.path] if a else None,
         version = identity["version"],
@@ -302,6 +308,7 @@ godot_editor = rule(implementation = _project_editor, executable = True, attrs =
 godot_test = rule(implementation = _test, test = True, attrs = dict(
     project = _project,
     editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _test_exec),
+    extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _test_exec),
     adapter = attr.label(mandatory = True, executable = True, cfg = _test_exec),
     adapter_manages_selection = attr.bool(
         doc = """

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from editor import _apply_edits, _check_report, _digest, _generated_sidecars, _sections, _set_settings, _snapshot_edits, _stage, editor_test
+from editor import _apply_edits, _check_report, _digest, _generated_sidecars, _sections, _set_settings, _snapshot_edits, _stage, _view, editor_test
 
 
 class EditorDriverTest(unittest.TestCase):
@@ -118,6 +118,37 @@ class EditorDriverTest(unittest.TestCase):
                     else:
                         self.assertEqual(editor_test(request, []), expected)
                 self.assertEqual(bool(launched), opted_in)
+
+    def test_shared_extension_companion_is_installed_beside_library(self):
+        descriptor = self.base / "extension.gdextension"
+        descriptor.write_text('[configuration]\nentry_symbol = "init"\ncompatibility_minimum = "4.7"\n'
+                              '[libraries]\nlinux = "libdemo.so"\n')
+        library = self.base / "build.so"
+        library.write_bytes(b"native")
+        companion = self.base / "snapshot.so"
+        companion.write_bytes(b"snapshot")
+        root = self.base / "view"
+        request = {
+            "entries": [{"path": "res://addons/demo/demo.gdextension", "file": str(descriptor), "owner": "//:demo"}],
+            "manifests": [],
+            "plugins": [],
+            "bindings": [{
+                "descriptor": str(descriptor),
+                "path": "res://addons/demo/demo.gdextension",
+                "entry_symbol": "init",
+                "mode": "shared",
+                "native": str(library),
+                "target_abi": "x86_64",
+                "companions": {str(companion): "addons/demo/libsnapshot.so"},
+            }],
+        }
+        with (
+            patch("editor._host_identity", return_value=("linux", "x86_64")),
+            patch("editor._editor_precision", return_value="single"),
+            patch("bindings.verify_library"),
+        ):
+            _view(root, request, Path, "import")
+        self.assertEqual((root / "addons/demo/libsnapshot.so").read_bytes(), b"snapshot")
 
     def test_stage_rejects_manifest_escape(self):
         root = self.base / "stage"

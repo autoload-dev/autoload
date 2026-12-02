@@ -1,4 +1,5 @@
 exports_files([
+    "cpp.bzl",
     "defs.bzl",
     "providers.bzl",
     "stock.bzl",

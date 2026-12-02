@@ -194,3 +194,10 @@ def install_bindings(root, specs, tags):
             raise ValueError(f"binding destination already populated: {dest}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(binary, dest)
+
+        for source, path in spec.get("companions", {}).items():
+            companion = Path(root) / _relative(path)
+            if companion.exists():
+                raise ValueError(f"companion destination already populated: {companion}")
+            companion.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, companion)

@@ -1,18 +1,22 @@
 # Public API release check
 
-The authored API rows in the canonical design SQLite database are the source
-of `contract.json`. The exporter reads `design_rule`, `design_public_attr`,
-`design_provider`, and `design_public_target` in a deterministic order.
-Bazel's own common attributes are outside this authored snapshot.
+`contract.json` records the reviewed public API. Change it in the same commit
+as an intentional change to a rule, macro or provider. The original snapshot
+came from the design study's SQLite database. To compare that historical
+design with the current API, export it separately:
 
 ```sh
-python3 tests/api/export_contract.py /path/to/godot-bazel.sqlite --check
-bazel test //tests/api:contract_test
-python3 tests/api/check_mutations.py
+python3 tests/api/export_contract.py /path/to/godot-bazel.sqlite --output /tmp/godot-design-contract.json
+diff -u /tmp/godot-design-contract.json tests/api/contract.json
 ```
 
-Omit `--check` to regenerate the snapshot after an agreed design change.
-The test compares the exported rule and macro names, explicit attribute names
+Check the current contract with:
+
+```sh
+bazel test //tests/api:contract_test
+```
+
+The test compares the reviewed rule and macro names, explicit attribute names
 and defaults, types, and provider fields with the actual entry points.
 Stardoc supplies the rule types and defaults and the macro signatures.
 The test checks the attribute declarations backing untyped macro parameters.
@@ -36,7 +40,7 @@ Prepare the [stock](../../examples/stock/README.md),
 python3 tests/api/check_analysis.py
 ```
 
-The current snapshot covers 21 entry points, 91 attributes, 10 providers
+The original release check covered 21 entry points, 91 attributes, 10 providers
 and four support labels. The actual configured targets matched all return
 roles and support labels. The mutation test changed `script_mode` from
 `text` to `bytecode` and removed `GodotDesktopInfo.distribution` in separate
