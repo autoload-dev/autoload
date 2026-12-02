@@ -273,8 +273,8 @@ bazel test //path/to:metadata.test
 ```
 
 Replace `path/to` with the package declaring the snippet above. For a runnable
-example, from `examples/`, `bazel run //examples/lichtpost:update` writes
-Lichtpost's missing metadata, and `bazel test //examples/lichtpost:update.test` checks its
+example, from `examples/`, `bazel run //examples/addons/sqlite:update` writes
+the SQLite example's missing metadata, and `bazel test //examples/addons/sqlite:update.test` checks its
 sidecars are declared.
 
 The first command writes each missing sidecar beside its file and names the

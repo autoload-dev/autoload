@@ -8,6 +8,7 @@ load(
     "godot_metadata_sync",
     "godot_project",
 )
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
@@ -40,6 +41,20 @@ product_editor(
     editor = _SIMULATION_EDITOR,
     project = ":petri",
     tags = ["manual"],
+)
+
+native_test(
+    name = "sidecars_test",
+    size = "small",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
 )
 
 product_pack(
@@ -94,26 +109,13 @@ alias(
     tags = ["manual"],
 )
 
-# The embedded ruleset still supplies metadata sync and GdUnit.
+# The embedded ruleset still supplies the GdUnit test workflows.
 
 godot_project(
     name = "legacy_project",
     main_scene = "main/petri.tscn",
     project_file = "project.godot",
     visibility = ["//examples/petri/tests:__pkg__"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    engine = "simulation",
-    project = ":legacy_project",
-    tags = [
-        "godot_process",
-        # Its editor and engine are built from source: the Source engine workflow runs it.
-        "source_engine",
-    ],
-    deps = ["//examples/petri/main"],
 )
 
 godot_project(

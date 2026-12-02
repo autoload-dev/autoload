@@ -9,8 +9,8 @@ load(
     "godot_metadata_sync",
     "godot_pack",
     "godot_project",
-    "godot_runtime_profile",
 )
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
@@ -36,6 +36,17 @@ product_editor(
     editor = "@godot_stock//:editor",
     project = ":lichtpost",
     tags = ["manual"],
+)
+
+native_test(
+    name = "sidecars_test",
+    size = "small",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = ["godot_process"],
 )
 
 product_pack(
@@ -143,25 +154,6 @@ godot_project(
     main_scene = "main/game.tscn",
     project_file = "project.godot",
     visibility = ["//examples/lichtpost/tests:__pkg__"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":legacy_project",
-    tags = ["godot_process"],
-    deps = ["//examples/lichtpost/main"],
-)
-
-# The classes and build options a smaller runtime leaves out, as Godot's detection finds them
-# in the game; `bazel run :update_profile` writes the file, `:update_profile.test` checks it.
-godot_runtime_profile(
-    name = "update_profile",
-    size = "small",
-    profile = "runtime.gdbuild",
-    project = ":legacy_project",
-    tags = ["godot_process"],
-    deps = ["//examples/lichtpost/main"],
 )
 
 godot_pack(

@@ -46,7 +46,10 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
 5. `bazel test //examples/petri/tests:tests` runs the field, dish, layout and scene suites
    through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
 
-`:update`, `:test_edit` and `:test_update` use the embedded ruleset.
+Use `bazel run //examples/petri:edit -- --sidecars write` to create missing
+`.uid` and `.import` files. Declare the new files in the BUILD packages that
+own their sources. `bazel test //examples/petri:sidecars_test` checks the
+production project. `:test_edit` and `:test_update` use the embedded ruleset.
 
 ## Build for Android and iOS
 

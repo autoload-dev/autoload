@@ -16,9 +16,10 @@ Run these commands from the repository root on macOS or Linux:
 1. `bazel run //examples/lichtpost:edit -- --game` opens the game. Choose **Let's go** to play.
 2. `bazel run //examples/lichtpost:edit` opens the project in Godot for editing.
    Use `bazel run //examples/lichtpost:test_edit` for the test context with GdUnit and suites.
-3. `bazel run //examples/lichtpost:update` writes missing metadata into the checkout:
-   sidecars beside their source files, node IDs and resource UIDs into scenes. Use `bazel run //examples/lichtpost:test_update`
-   for the test sources in `tests/`.
+3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing
+   `.uid` and `.import` files. Declare them in the BUILD packages that own
+   their sources. `bazel test //examples/lichtpost:sidecars_test` checks the
+   production project.
 4. `bazel test //examples/lichtpost/tests` validates the production and test GDScript the
    suites use and runs the gameplay and input suites. All should pass.
 5. `bazel build //examples/lichtpost:pack` builds the production PCK with the
@@ -28,16 +29,16 @@ Run these commands from the repository root on macOS or Linux:
    `bazel run //examples/lichtpost:desktop_app` opens the packaged game.
 7. `bazel build //examples/lichtpost:slim_app` builds the same desktop app with a runtime
    cut to what the game uses. The `slim_runtime` target compiles Godot's release sources
-   with [`runtime.gdbuild`](runtime.gdbuild). `bazel run //examples/lichtpost:update_profile`
-   derives that file from the project again after the game changes;
-   `update_profile.test` fails until it does.
+   with the checked-in [`runtime.gdbuild`](runtime.gdbuild). Use Godot's
+   Build Profile editor for intentional size reviews and commit the updated
+   file. After a profile change, start the packaged game and play a route.
 
 The host workflow needs no mobile SDK. The macOS app is ad-hoc signed for local
 use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-The embedded ruleset still provides mobile products, metadata tools and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
+The embedded ruleset still provides mobile products and the GdUnit test workflows. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
 and run from the repository root:
 
 - `bazel build //examples/lichtpost:app --config=android --config=aab`
