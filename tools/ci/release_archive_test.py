@@ -31,10 +31,17 @@ class ReleaseArchiveTest(unittest.TestCase):
             command("rules_godot", base, root),
             ["bazel", "--output_base=/tmp/base", "test", "//..."],
         )
-        self.assertIn(
-            "--override_module=autoload_rules_godot=/repo/rules_godot",
-            command("addons/widget", base, root),
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ruleset = root / "rules_godot"
+            ruleset.mkdir()
+            for name in ("autoload_rules_godot", "rules_godot"):
+                with self.subTest(name=name):
+                    (ruleset / "MODULE.bazel").write_text(f'module(name = "{name}")')
+                    self.assertIn(
+                        f"--override_module={name}={ruleset}",
+                        command("addons/widget", base, root),
+                    )
 
     def test_the_archive_is_the_release_archive(self) -> None:
         # The arguments of .github/workflows/release_prep.sh.

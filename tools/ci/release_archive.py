@@ -29,7 +29,7 @@ from pathlib import Path
 
 from tools.addons.modules import ROOT
 from tools.addons.registry import presubmit, registry_test_module
-from tools.setup.modules import RULESET, is_released, module_paths
+from tools.setup.modules import RULESET, declared_name, is_released, module_paths
 
 # Where the archives are extracted, one directory per module.
 ARCHIVES = Path(tempfile.gettempdir()) / "autoload-release-archives"
@@ -73,10 +73,14 @@ def command(
     The registry's test command; an add-on module uses this checkout's ruleset unless the
     registry's is asked for.
     """
-    local = not registry and directory != RULESET.as_posix()
-    overrides = (
-        [f"--override_module=autoload_rules_godot={root / RULESET}"] if local else []
-    )
+    overrides = []
+    if not registry and directory != RULESET.as_posix():
+        ruleset = root / RULESET
+        manifest = ruleset / "MODULE.bazel"
+        name = declared_name(manifest.read_text())
+        if not name:
+            raise ValueError(f"{manifest}: missing module name for the archive test")
+        overrides.append(f"--override_module={name}={ruleset}")
     return ["bazel", f"--output_base={output_base}", "test", *overrides, "//..."]
 
 
