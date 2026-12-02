@@ -1,0 +1,18 @@
+load("//godot:defs.bzl", "godot_engine")
+load(":defs.bzl", "make_tree")
+
+make_tree(
+    name = "source_tree",
+    srcs = glob(["src/**"]),
+)
+
+godot_engine(
+    name = "from_tree",
+    source = ":source_tree",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:osx",
+    ],
+    variant = "editor",
+)

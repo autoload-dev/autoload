@@ -1,0 +1,8 @@
+config_version=5
+
+[application]
+config/name="Rules Godot Custom Editor Import"
+run/main_scene="res://import_probe/game/main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

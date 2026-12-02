@@ -1,0 +1,70 @@
+load("@rules_godot//godot:defs.bzl", "godot_linux_distribution", "godot_pack_test", "godot_prebuilt_engine")
+
+exports_files(["expected.json"])
+
+_LINUX = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+]
+
+platform(
+    name = "linux_x86_64",
+    constraint_values = _LINUX,
+)
+
+godot_prebuilt_engine(
+    name = "stock_template",
+    artifact = "inputs/godot",
+    data = [
+        "//examples/stock:released_inventory",
+        "//examples/stock:winter_inventory",
+    ],
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+godot_linux_distribution(
+    name = "game",
+    downloads = {"//examples/stock:winter": "packs/winter.pck"},
+    pack = "//examples/stock:base",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    template = ":stock_template",
+    visibility = ["//visibility:public"],
+)
+
+godot_pack_test(
+    name = "startup_test",
+    app = ":game",
+    args = ["--check-dlc"],
+    exec_compatible_with = _LINUX,
+    expect = "expected.json",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+)
+
+platform(
+    name = "linux_arm64",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+godot_prebuilt_engine(
+    name = "arm64_template",
+    artifact = "inputs/godot_arm64",
+    tags = ["manual"],
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+godot_linux_distribution(
+    name = "arm64_game",
+    pack = "//examples/stock:base",
+    tags = ["manual"],
+    template = ":arm64_template",
+)

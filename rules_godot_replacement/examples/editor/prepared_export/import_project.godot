@@ -1,0 +1,7 @@
+config_version=5
+
+[application]
+config/name="Prepared Import Build"
+
+[prepared]
+multiplier=3

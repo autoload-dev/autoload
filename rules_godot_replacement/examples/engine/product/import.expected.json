@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "marker": "user://startup.json",
+  "equals": {
+    "source": "custom engine module",
+    "editor_revision": 1
+  }
+}

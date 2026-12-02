@@ -1,0 +1,1 @@
+#define PROBE_RESULT 42

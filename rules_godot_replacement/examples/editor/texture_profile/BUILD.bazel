@@ -1,0 +1,94 @@
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_content_profile", "godot_import", "godot_pack", "godot_pack_test", "godot_project")
+
+godot_import(
+    name = "portable_image",
+    srcs = ["picture.png"],
+    editor = "//examples/stock:editor",
+)
+
+godot_import(
+    name = "vram_image",
+    srcs = ["vram.png"],
+    editor = "//examples/stock:editor",
+    inputs = ["vram.png.import"],
+)
+
+[
+    godot_project(
+        name = name + "_game",
+        srcs = [
+            "main.gd",
+            "main.tscn",
+        ],
+        deps = [":" + name + "_image"],
+    )
+    for name in [
+        "portable",
+        "vram",
+    ]
+]
+
+[
+    godot_content_profile(
+        name = name + "_profile",
+        texture_formats = [name],
+    )
+    for name in [
+        "s3tc",
+        "etc2",
+    ]
+]
+
+[
+    godot_pack(
+        name = name + "_pack",
+        profile = profile,
+        project = ":" + game + "_game",
+        tags = [] if name in [
+            "portable",
+            "s3tc",
+        ] else ["manual"],
+    )
+    for name, game, profile in [
+        ("portable", "portable", "//profiles:portable"),
+        ("s3tc", "vram", ":s3tc_profile"),
+        ("portable_vram", "vram", "//profiles:portable"),
+        ("etc2_vram", "vram", ":etc2_profile"),
+    ]
+]
+
+[
+    stock_macos_product(
+        name = name + "_app",
+        pack = ":" + name + "_pack",
+    )
+    for name in [
+        "portable",
+        "s3tc",
+    ]
+]
+
+[
+    godot_pack_test(
+        name = name + "_test",
+        app = ":" + name + "_app",
+        args = ["--compressed"] if name == "s3tc" else [],
+        expect = name + ".json",
+        pack = ":" + name + "_pack",
+        target_compatible_with = MACOS,
+    )
+    for name in [
+        "portable",
+        "s3tc",
+    ]
+]
+
+godot_pack_test(
+    name = "wrong_runtime_format_test",
+    app = ":portable_app",
+    expect = "s3tc.json",
+    pack = ":portable_pack",
+    tags = ["manual"],
+    target_compatible_with = MACOS,
+)

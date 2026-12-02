@@ -1,0 +1,13 @@
+load("//godot:defs.bzl", "godot_content_profile")
+
+package(default_visibility = ["//visibility:public"])
+
+godot_content_profile(name = "portable")
+
+filegroup(name = "unset")
+
+label_flag(
+    name = "inherited",
+    build_setting_default = ":unset",
+    scope = "target",
+)

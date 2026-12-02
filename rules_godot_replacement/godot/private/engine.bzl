@@ -1,0 +1,500 @@
+"""Engine variants and native GDExtension bindings."""
+
+load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
+load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//godot:providers.bzl", "GodotBindingInfo", "GodotEditorInfo", "GodotExtensionInfo", "GodotTemplateInfo")
+load(":content.bzl", "DRIVER", "action", "content", "driver_command", "entry", "local", "path", "single")
+load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi")
+
+LinuxTemplateDataInfo = provider(fields = {"files": "Explicit runtime files from godot_prebuilt_engine.data."})
+
+_VARIANTS = ["editor", "template_debug", "template_release"]
+
+_OPERATING_SYSTEMS = {
+    "android": "android",
+    "emscripten": "web",
+    "ios": "ios",
+    "linux": "linux",
+    "osx": "macos",
+    "tvos": "tvos",
+    "visionos": "visionos",
+    "windows": "windows",
+}
+
+def _platform(ctx):
+    for constraint, platform in _OPERATING_SYSTEMS.items():
+        if ctx.target_platform_has_constraint(getattr(ctx.attr, "_os_" + constraint)[platform_common.ConstraintValueInfo]):
+            return platform
+    if target_abi(ctx) in ["wasm32", "wasm64"]:
+        return "web"
+    fail("%s: unsupported Godot target platform" % ctx.label)
+
+def _runfiles(ctx, direct, targets = []):
+    return ctx.runfiles(files = direct, transitive_files = depset(transitive = [target.files for target in targets])).merge_all([
+        target[DefaultInfo].default_runfiles
+        for target in targets
+    ])
+
+def _editor_facade(ctx):
+    runner = ctx.attr.tool[DefaultInfo]
+    tool = runner.files_to_run
+    executable = ctx.actions.declare_file(ctx.label.name + (".exe" if tool.executable.extension == "exe" else ""))
+    ctx.actions.symlink(output = executable, target_file = tool.executable, is_executable = True)
+    identity = ctx.actions.declare_file(ctx.label.name + ".api.json")
+    version = ctx.attr.version or None
+    action(
+        ctx,
+        "inspect",
+        dict(binary = tool.executable.path, version = version, capabilities = ctx.attr.capabilities, output = identity.path),
+        [identity],
+        depset(),
+        tools = [tool],
+    )
+    return [
+        DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [tool.executable], [ctx.attr.tool])),
+        GodotEditorInfo(version = version, capabilities = ctx.attr.capabilities, tool = tool, api_digest = identity),
+        OutputGroupInfo(editor_api = depset([identity]), engine_version = getattr(ctx.attr.tool[OutputGroupInfo], "engine_version", depset())),
+    ]
+
+_editor_rule = rule(
+    implementation = _editor_facade,
+    executable = True,
+    attrs = {
+        "tool": attr.label(executable = True, cfg = "target", mandatory = True),
+        "version": attr.string(),
+        "capabilities": attr.string_list(),
+    },
+    toolchains = [DRIVER],
+)
+
+def _make_editor(implementation, name, variant, version = "", **kwargs):
+    runner = name + "__tool"
+    implementation(name = runner, variant = variant, **dict(kwargs, visibility = ["//visibility:private"]))
+
+    # The configured tool provides FilesToRunProvider to the public facade.
+    facade_attrs = [
+        "capabilities",
+        "compatible_with",
+        "deprecation",
+        "exec_compatible_with",
+        "exec_properties",
+        "restricted_to",
+        "tags",
+        "target_compatible_with",
+        "testonly",
+        "visibility",
+    ]
+    _editor_rule(
+        name = name,
+        tool = ":" + runner,
+        version = version,
+        **{key: kwargs[key] for key in facade_attrs if key in kwargs}
+    )
+
+def _prebuilt_editor(ctx):
+    target = ctx.attr.deps
+    binary = target[DefaultInfo].files_to_run.executable or single(target)
+    executable = ctx.actions.declare_file(ctx.label.name + (".exe" if _platform(ctx) == "windows" else ""))
+    ctx.actions.symlink(output = executable, target_file = binary, is_executable = True)
+    return [
+        DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [binary], [target] + ctx.attr.data)),
+        OutputGroupInfo(),
+    ]
+
+def _template_result(ctx, artifacts, platform, abi, version, runfiles, link_info = None, capabilities = None):
+    return [
+        DefaultInfo(files = depset(artifacts.values()), runfiles = runfiles),
+        GodotTemplateInfo(
+            version = version,
+            variant = ctx.attr.variant,
+            platform = platform,
+            capabilities = capabilities if capabilities != None else ctx.attr.capabilities,
+            abi = abi,
+            artifacts = artifacts,
+            link_info = link_info,
+        ),
+    ]
+
+def _web_artifacts(primary, siblings):
+    if primary.extension not in ["js", "wasm"] or primary.basename.endswith(".side.wasm"):
+        fail("Web artifact must be the main loader .js or main .wasm")
+    stem = primary.basename.removesuffix("." + primary.extension)
+    roles = {stem + ".js": "loader_js", stem + ".wasm": "wasm"}
+    artifacts = {}
+    for file in [primary] + siblings:
+        role = roles.get(file.basename, file.basename)
+        if role in artifacts or file.is_directory:
+            fail("ambiguous Web product role %s" % role)
+        artifacts[role] = file
+    if not all([role in artifacts for role in ["wasm", "loader_js"]]):
+        fail("Web engine product needs one loader .js and matching .wasm across artifact and data")
+    return artifacts
+
+def _prebuilt_template(ctx):
+    platform = _platform(ctx)
+    abi = target_abi(ctx)
+    target = ctx.attr.deps
+    link = None
+    if platform == "ios" or platform == "tvos" or platform == "visionos":
+        if CcInfo not in target:
+            fail("%s: Apple engine artifact must supply CcInfo with its archive and link dependencies" % target.label)
+        link = target[CcInfo]
+        archives = [file for file in target.files.to_list() if file.extension == "a"]
+        if not archives:
+            archives = depset([
+                library.static_library or library.pic_static_library
+                for linker_input in link.linking_context.linker_inputs.to_list()
+                if linker_input.owner == target.label
+                for library in linker_input.libraries
+                if library.static_library or library.pic_static_library
+            ]).to_list()
+        if len(archives) != 1:
+            fail("%s: Apple engine artifact must expose one direct static archive through DefaultInfo or CcInfo" % target.label)
+        artifacts = {"engine_archive": archives[0]}
+    elif platform == "android":
+        aar = single(target)
+        if aar.extension != "aar":
+            fail("%s: Android engine artifact must be an unpacked .aar file" % target.label)
+        artifacts = {"android_aar": aar}
+    elif platform == "web":
+        artifacts = _web_artifacts(single(target), ctx.files.data)
+    else:
+        artifacts = {"executable": target[DefaultInfo].files_to_run.executable or single(target)}
+    result = _template_result(ctx, artifacts, platform, abi, ctx.attr.version, _runfiles(ctx, artifacts.values(), [target] + ctx.attr.data), link)
+    if platform == "linux":
+        result.append(LinuxTemplateDataInfo(files = depset(ctx.files.data)))
+    return result
+
+_PLATFORM_ATTRS = dict(
+    {"_os_" + name: attr.label(default = Label("@platforms//os:" + name)) for name in _OPERATING_SYSTEMS},
+    **TARGET_CPU_ATTRS
+)
+_VARIANT_ATTRS = {"variant": attr.string(mandatory = True, values = _VARIANTS), "capabilities": attr.string_list()}
+_PREBUILT_ATTRS = dict(_PLATFORM_ATTRS, **dict(
+    _VARIANT_ATTRS,
+    deps = attr.label(mandatory = True, allow_files = True),
+    data = attr.label_list(allow_files = True),
+    version = attr.string(mandatory = True),
+))
+
+_prebuilt_editor_rule = rule(implementation = _prebuilt_editor, executable = True, attrs = {key: attr for key, attr in _PREBUILT_ATTRS.items() if key != "version"})
+_prebuilt_template_rule = rule(implementation = _prebuilt_template, attrs = _PREBUILT_ATTRS)
+
+def _variant(variant):
+    if type(variant) != "string" or variant not in _VARIANTS:
+        fail("variant must be editor, template_debug, or template_release; use select() at the consumer")
+    return variant
+
+def godot_prebuilt_engine(name, variant, artifact, version, data = [], capabilities = [], **kwargs):
+    kwargs = dict(kwargs, data = data, capabilities = capabilities)
+    if not version:
+        fail("godot_prebuilt_engine requires a pinned version")
+    if _variant(variant) == "editor":
+        _make_editor(_prebuilt_editor_rule, name, variant, version, deps = artifact, **kwargs)
+    else:
+        _prebuilt_template_rule(name = name, variant = variant, deps = artifact, version = version, **kwargs)
+
+def _extension(ctx):
+    descriptor = ctx.file.descriptor
+    if not ctx.attr.path and not descriptor.is_source:
+        fail("a generated GDExtension descriptor requires an explicit path")
+    uri = ctx.attr.path or "res://" + local(ctx, descriptor)
+    if not uri.endswith(".gdextension"):
+        fail("GDExtension path must end in .gdextension: %s" % uri)
+    symbol = ctx.attr.entry_symbol
+    if not symbol or symbol[0].isdigit() or any([not (ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") for ch in symbol.elems()]):
+        fail("invalid GDExtension entry_symbol: %r" % symbol)
+    return [
+        content(direct = [entry(ctx, descriptor, uri)], requirements = ["extension:" + uri]),
+        GodotExtensionInfo(descriptor = descriptor, path = uri, entry_symbol = symbol),
+    ]
+
+godot_gdextension = rule(implementation = _extension, attrs = {
+    "descriptor": attr.label(mandatory = True, allow_single_file = [".gdextension"]),
+    "path": attr.string(),
+    "entry_symbol": attr.string(mandatory = True),
+})
+
+def _binding(ctx):
+    native = ctx.attr.deps[0]
+    mode = ctx.attr.mode
+    if mode == "static":
+        if CcInfo not in native:
+            fail("%s: a static GDExtension requires CcInfo" % native.label)
+    else:
+        file = single(native)
+        if mode == "wasm_side_module" and file.extension != "wasm":
+            fail("%s: wasm_side_module requires a .wasm file" % native.label)
+        if mode == "shared" and file.extension not in ["dylib", "dll", "so"] and ".so." not in file.basename:
+            fail("%s: shared binding requires a dynamic library" % native.label)
+    companions = {}
+    seen_destinations = {}
+    for target, destination in ctx.attr.companions.items():
+        file = single(target)
+        destination = path(destination)
+        if destination in seen_destinations:
+            fail("%s: duplicate companion destination %s for %s and %s" % (ctx.label, destination, seen_destinations[destination], target.label))
+        if file in companions:
+            fail("%s: companion aliases resolve to %s for both %s and %s" % (ctx.label, file, companions[file], destination))
+        companions[file] = destination
+        seen_destinations[destination] = target.label
+    if companions and mode != "shared":
+        fail("companions require a shared binding")
+    return [GodotBindingInfo(companions = companions, extension = ctx.attr.extension[GodotExtensionInfo], mode = mode, native = native, target_abi = target_abi(ctx))]
+
+_binding_rule = rule(implementation = _binding, attrs = dict(
+    _PLATFORM_ATTRS,
+    extension = attr.label(mandatory = True, providers = [GodotExtensionInfo]),
+    mode = attr.string(mandatory = True, values = ["shared", "static", "wasm_side_module"]),
+    companions = attr.label_keyed_string_dict(allow_files = True),
+    deps = attr.label_list(mandatory = True, allow_files = True),
+))
+
+_native_alias = native.alias
+
+def godot_extension_binding(name, extension, mode, native, companions = {}, **kwargs):
+    # rules_apple's resource aspects traverse a list-valued deps edge.
+    if type(native) == "select":
+        # The Apple resource aspect follows deps (a list); resolve the selected
+        # native label before placing it on that edge.
+        alias = name + "__native"
+        _native_alias(name = alias, actual = native, visibility = ["//visibility:private"])
+        native = ":" + alias
+    _binding_rule(name = name, extension = extension, mode = mode, deps = [native], companions = companions, **kwargs)
+
+_RESERVED_OPTIONS = [
+    "ANDROID_HOME",
+    "ANDROID_NDK_ROOT",
+    "APPLE_SDK_PATH",
+    "APPLE_TOOLCHAIN_PATH",
+    "AR",
+    "CC",
+    "CXX",
+    "IOS_SDK_PATH",
+    "IOS_TOOLCHAIN_PATH",
+    "LINK",
+    "RANLIB",
+    "SWIFT_FRONTEND",
+    "apple_target_triple",
+    "arch",
+    "build_profile",
+    "c_compiler_launcher",
+    "cache_path",
+    "cpp_compiler_launcher",
+    "custom_modules",
+    "custom_modules_recursive",
+    "extra_suffix",
+    "generate_android_binaries",
+    "generate_apk",
+    "generate_bundle",
+    "import_env_vars",
+    "ios_simulator",
+    "ios_triple",
+    "ninja_file",
+    "num_jobs",
+    "object_prefix",
+    "platform",
+    "profile",
+    "redirect_build_objects",
+    "sdk_path",
+    "simulator",
+    "target",
+]
+
+def _bundle(target, marker):
+    files = target.files.to_list()
+    if len(files) == 1 and files[0].is_directory:
+        return struct(tree = files[0].path, files = [], name = files[0].basename)
+    if len(files) == 1 and files[0].extension in ["tar", "gz", "xz", "zip", "tgz"]:
+        return struct(archive = files[0].path, files = [], name = target.label.name)
+    roots = [f for f in files if f.basename == marker and not f.is_directory]
+    if not roots:
+        fail("%s must provide a tree, an archive, or files with a %s at the bundle root" % (target.label, marker))
+    root = sorted([f.dirname for f in roots], key = len)[0]
+    if any([not f.path.startswith(root + "/") for f in files]) and root:
+        fail("%s: bundle must place every file under %s" % (target.label, root))
+    offset = len(root) + 1 if root else 0
+    return struct(
+        tree = None,
+        files = [struct(source = f.path, destination = f.path[offset:]) for f in files],
+        name = root.rsplit("/", 1)[-1] or target.label.name,
+    )
+
+def _scons_bool(option, value):
+    value_lower = value.lower()
+    if value_lower in ["y", "yes", "true", "t", "1", "on", "all"]:
+        return "yes"
+    if value_lower in ["n", "no", "false", "f", "0", "off", "none"]:
+        return "no"
+    fail("invalid SCons boolean %s: %r" % (option, value))
+
+def _source_outputs(ctx, platform, options):
+    prefix = ctx.label.name + "/"
+    if platform == "web":
+        roles = {
+            "loader_js": "godot.js",
+            "wasm": "godot.wasm",
+            "godot.audio.worklet.js": "godot.audio.worklet.js",
+            "godot.audio.position.worklet.js": "godot.audio.position.worklet.js",
+            "godot.html": "godot.html",
+            "godot.offline.html": "godot.offline.html",
+            "godot.service.worker.js": "godot.service.worker.js",
+        }
+        if options.get("dlink_enabled") == "yes":
+            roles["godot.side.wasm"] = "godot.side.wasm"
+        return {key: ctx.actions.declare_file(prefix + value) for key, value in roles.items()}
+    if platform in ["ios", "tvos", "visionos"]:
+        return {"engine_archive": ctx.actions.declare_file(prefix + "libgodot.a")}
+    if platform == "android":
+        return {"android_aar": ctx.actions.declare_file(prefix + "godot.aar")}
+    executable = ctx.actions.declare_file(ctx.label.name + (".exe" if platform == "windows" else ""))
+    if platform == "macos" and ctx.attr.variant != "editor":
+        return {
+            "executable": executable,
+            "engine_archive": ctx.actions.declare_file(ctx.label.name + ".link/libgodot.a"),
+            "engine_link_args": ctx.actions.declare_file(ctx.label.name + ".link/link.rsp"),
+        }
+    return {"executable": executable}
+
+def _linux_toolchain(ctx, cc):
+    features = cc_common.configure_features(ctx = ctx, cc_toolchain = cc, requested_features = ctx.features, unsupported_features = ctx.disabled_features)
+    compile_variables = cc_common.create_compile_variables(cc_toolchain = cc, feature_configuration = features)
+    link_variables = cc_common.create_link_variables(cc_toolchain = cc, feature_configuration = features)
+    tools = {}
+    for key, action_name, variables in [
+        ("CC", ACTION_NAMES.c_compile, compile_variables),
+        ("CXX", ACTION_NAMES.cpp_compile, compile_variables),
+        ("LINK", ACTION_NAMES.cpp_link_executable, link_variables),
+    ]:
+        tools[key] = dict(
+            path = cc_common.get_tool_for_action(feature_configuration = features, action_name = action_name),
+            flags = cc_common.get_memory_inefficient_command_line(feature_configuration = features, action_name = action_name, variables = variables),
+            env = cc_common.get_environment_variables(feature_configuration = features, action_name = action_name, variables = variables),
+        )
+    return dict(tools = tools, sysroot = cc.sysroot)
+
+def _source_capabilities(ctx, options):
+    precision = options.get("precision", "single").lower()
+    if precision not in ["single", "double"]:
+        fail("unknown engine precision: %s" % precision)
+    thread_feature = "threads" if options.get("threads", "yes") == "yes" else "nothreads"
+    known = ["precision:" + precision, "feature:" + thread_feature]
+    for cap in ctx.attr.capabilities:
+        if cap in ["precision:single", "precision:double", "feature:threads", "feature:nothreads"] and cap not in known:
+            fail("%s: %s conflicts with engine build_options" % (ctx.label, cap))
+    return sorted(depset(known + ctx.attr.capabilities).to_list())
+
+def _source_engine(ctx):
+    platform = _platform(ctx)
+    abi = target_abi(ctx)
+    if ctx.attr.variant == "editor" and platform not in ["linux", "macos", "windows"]:
+        fail("godot_engine editor must produce a runnable desktop editor")
+    for option in sorted(ctx.attr.build_options):
+        if option in _RESERVED_OPTIONS:
+            fail("build_options cannot override %r" % option)
+        if not option or any([not (ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") for ch in option.elems()]):
+            fail("not an SCons option name: %r" % option)
+
+    options = dict(ctx.attr.build_options)
+    for name in ["dlink_enabled", "threads", "use_llvm"]:
+        if name in options:
+            options[name] = _scons_bool(name, options[name])
+    artifacts = _source_outputs(ctx, platform, options)
+    version = ctx.actions.declare_file(ctx.label.name + ".version.json")
+    needs_cc = platform not in ["android", "web"]
+    cc = find_cc_toolchain(ctx, mandatory = needs_cc)
+    cc_spec = _linux_toolchain(ctx, cc) if platform == "linux" else None
+    sdk_identity = ctx.configuration.default_shell_env.get("RULES_GODOT_SDK_ID", "")
+    if sdk_identity and (
+        not sdk_identity.startswith("sha256:") or
+        len(sdk_identity) != 71 or
+        any([character not in "0123456789abcdef" for character in sdk_identity[7:].elems()])
+    ):
+        fail("RULES_GODOT_SDK_ID must be an immutable sha256:<64 lowercase hex characters> identity")
+
+    modules = [_bundle(target, "SCsub") for target in ctx.attr.modules]
+    source = _bundle(ctx.attr.source, "SConstruct")
+    profile = ctx.file.build_profile
+    spec = ctx.actions.declare_file(ctx.label.name + ".engine.request.json")
+    ctx.actions.write(spec, json.encode(dict(
+        schema = 1,
+        platform = platform,
+        abi = abi,
+        simulator = ctx.target_platform_has_constraint(ctx.attr._simulator[platform_common.ConstraintValueInfo]),
+        variant = ctx.attr.variant,
+        source = source,
+        modules = modules,
+        profile = profile.path if profile else None,
+        options = options,
+        compiler = cc_spec["tools"]["CC"]["path"] if cc_spec else None,
+        linux_toolchain = cc_spec,
+        sdk_identity = sdk_identity or None,
+        scons = ctx.executable._scons.path,
+        version_file = version.path,
+        artifacts = {key: value.path for key, value in artifacts.items()},
+    )))
+    command = driver_command(ctx.toolchains[DRIVER], "engine-build", spec, guard = cc_spec != None or "engine_link_args" in artifacts)
+    ctx.actions.run(
+        executable = command.executable,
+        arguments = command.arguments,
+        inputs = depset([spec] + ctx.files.build_profile, transitive = [ctx.attr.source.files] + ([cc.all_files] if cc else []) + [t.files for t in ctx.attr.modules]),
+        tools = [ctx.attr._scons[DefaultInfo].files_to_run] + command.tools,
+        outputs = artifacts.values() + [version],
+        use_default_shell_env = True,
+        execution_requirements = {} if sdk_identity else {"no-remote": "1"},
+        mnemonic = "GodotEngineBuild",
+        toolchain = DRIVER,
+    )
+    if ctx.attr.variant == "editor":
+        executable = artifacts["executable"]
+        return [
+            DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [executable])),
+            OutputGroupInfo(engine_version = depset([version])),
+        ]
+    link_info = None
+    if "engine_archive" in artifacts:
+        features = cc_common.configure_features(ctx = ctx, cc_toolchain = cc, requested_features = ctx.features, unsupported_features = ctx.disabled_features)
+        library = cc_common.create_library_to_link(
+            actions = ctx.actions,
+            cc_toolchain = cc,
+            feature_configuration = features,
+            static_library = artifacts["engine_archive"],
+        )
+        response = artifacts.get("engine_link_args")
+        linker_input = cc_common.create_linker_input(
+            owner = ctx.label,
+            libraries = depset([library]),
+            additional_inputs = depset([response] if response else []),
+            user_link_flags = depset(["@" + response.path] if response else []),
+        )
+        link_info = CcInfo(linking_context = cc_common.create_linking_context(linker_inputs = depset([linker_input])))
+    capabilities = _source_capabilities(ctx, options) if platform in ["linux", "android", "ios"] else None
+    return _template_result(ctx, artifacts, platform, abi, None, _runfiles(ctx, artifacts.values()), link_info, capabilities) + [
+        OutputGroupInfo(engine_version = depset([version])),
+    ]
+
+_SOURCE_ATTRS = dict(
+    _PLATFORM_ATTRS,
+    **dict(
+        _VARIANT_ATTRS,
+        source = attr.label(mandatory = True, allow_files = True),
+        modules = attr.label_list(allow_files = True),
+        build_profile = attr.label(allow_single_file = [".gdbuild"]),
+        build_options = attr.string_dict(),
+        _scons = attr.label(default = Label("//engine_support:scons"), cfg = "exec", executable = True),
+        _simulator = attr.label(default = Label("@apple_support//constraints:simulator")),
+    )
+)
+_SOURCE_TOOLCHAINS = [DRIVER] + use_cc_toolchain(mandatory = False)
+
+_engine_editor_rule = rule(implementation = _source_engine, executable = True, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
+_engine_template_rule = rule(implementation = _source_engine, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
+
+def godot_engine(name, variant, source, modules = [], build_profile = None, build_options = {}, capabilities = [], **kwargs):
+    kwargs = dict(kwargs, modules = modules, build_profile = build_profile, build_options = build_options, capabilities = capabilities)
+    if _variant(variant) == "editor":
+        _make_editor(_engine_editor_rule, name, variant, source = source, **kwargs)
+    else:
+        _engine_template_rule(name = name, variant = variant, source = source, **kwargs)

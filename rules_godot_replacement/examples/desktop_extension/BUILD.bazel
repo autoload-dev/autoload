@@ -1,0 +1,159 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//examples/stock/upstream:macos_product.bzl", "stock_macos_product")
+load("//godot:defs.bzl", "godot_editor", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_pack_test", "godot_project")
+
+MAC_ARM = [
+    "@platforms//os:macos",
+    "@platforms//cpu:arm64",
+]
+
+genrule(
+    name = "header",
+    outs = ["gdextension_interface.h"],
+    cmd = """
+        set -eu
+        root="$$PWD"
+        scratch=$$(mktemp -d "$$root/extension-header.XXXXXX")
+        trap 'rm -rf "$$scratch"' EXIT
+        cd "$$scratch"
+        HOME="$$scratch" "$$root/$(execpath //examples/stock:editor)" --headless \
+          --log-file "$$scratch/log.txt" --dump-gdextension-interface
+        cp gdextension_interface.h "$$root/$@"
+    """,
+    exec_compatible_with = MAC_ARM,
+    target_compatible_with = MAC_ARM,
+    tools = ["//examples/stock:editor"],
+)
+
+cc_binary(
+    name = "libprobe.dylib",
+    srcs = [
+        "extension.c",
+        ":header",
+    ],
+    linkshared = True,
+    target_compatible_with = MAC_ARM,
+)
+
+[
+    godot_gdextension(
+        name = "extension" + suffix,
+        descriptor = descriptor,
+        entry_symbol = entry,
+        path = "res://probe.gdextension",
+        tags = tags,
+    )
+    for suffix, descriptor, entry, tags in [
+        ("", "probe.gdextension", "desktop_probe_init", []),
+        (
+            "_missing",
+            "missing_entry.gdextension",
+            "absent_probe_init",
+            ["manual"],
+        ),
+    ]
+]
+
+[
+    godot_extension_binding(
+        name = "binding" + suffix,
+        extension = ":extension" + suffix,
+        mode = "shared",
+        native = ":libprobe.dylib",
+        tags = tags,
+        target_compatible_with = MAC_ARM,
+    )
+    for suffix, tags in [
+        ("", []),
+        (
+            "_missing",
+            ["manual"],
+        ),
+    ]
+]
+
+[
+    godot_project(
+        name = "game" + suffix,
+        srcs = [
+            "main.gd",
+            "main.tscn",
+        ],
+        tags = tags,
+        deps = [":extension" + suffix],
+    )
+    for suffix, tags in [
+        ("", []),
+        (
+            "_missing",
+            ["manual"],
+        ),
+    ]
+]
+
+[
+    godot_pack(
+        name = "pack" + suffix,
+        project = ":game" + suffix,
+        tags = tags,
+    )
+    for suffix, tags in [
+        ("", []),
+        (
+            "_missing",
+            ["manual"],
+        ),
+    ]
+]
+
+[
+    godot_editor(
+        name = "edit" + suffix,
+        editor = "//examples/stock:editor",
+        extensions = [":binding" + suffix],
+        project = ":game" + suffix,
+        tags = tags,
+        target_compatible_with = MAC_ARM,
+    )
+    for suffix, tags in [
+        ("", []),
+        (
+            "_missing",
+            ["manual"],
+        ),
+    ]
+]
+
+[
+    stock_macos_product(
+        name = "app" + suffix,
+        additional_contents = {":libprobe.dylib": "Frameworks"},
+        pack = ":pack" + suffix,
+        tags = tags,
+        target_compatible_with = MAC_ARM,
+    )
+    for suffix, tags in [
+        ("", []),
+        (
+            "_missing",
+            ["manual"],
+        ),
+    ]
+]
+
+godot_pack_test(
+    name = "product_test",
+    app = ":app",
+    expect = "product.json",
+    pack = ":pack",
+    target_compatible_with = MAC_ARM,
+)
+
+godot_pack_test(
+    name = "missing_entry_test",
+    app = ":app_missing",
+    expect = "product.json",
+    pack = ":pack_missing",
+    tags = ["manual"],
+    target_compatible_with = MAC_ARM,
+)

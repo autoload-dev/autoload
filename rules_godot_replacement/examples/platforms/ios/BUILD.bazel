@@ -1,0 +1,193 @@
+load("@rules_apple//apple:apple_binary.bzl", "apple_binary")
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("@rules_apple//apple:resources.bzl", "apple_bundle_import")
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//apple:defs.bzl", "godot_apple_link")
+load("//godot:defs.bzl", "godot_extension_binding", "godot_prebuilt_engine")
+
+# Verify the simulator and device independently because the archive slice differs.
+config_setting(
+    name = "simulator",
+    constraint_values = ["@apple_support//constraints:simulator"],
+)
+
+cc_import(
+    name = "engine_archive",
+    static_library = select({
+        ":simulator": "inputs/simulator/libgodot.a",
+        "//conditions:default": "inputs/device/libgodot.a",
+    }),
+    tags = ["manual"],
+)
+
+cc_import(
+    name = "metal_translation",
+    static_library = select({
+        ":simulator": "inputs/simulator/libMoltenVK.a",
+        "//conditions:default": "inputs/device/libMoltenVK.a",
+    }),
+    tags = ["manual"],
+)
+
+godot_prebuilt_engine(
+    name = "engine",
+    artifact = ":engine_archive",
+    tags = ["manual"],
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+apple_bundle_import(
+    name = "probe_resources",
+    bundle_imports = [
+        "Probe.bundle/PrivacyInfo.xcprivacy",
+        "Probe.bundle/marker.txt",
+    ],
+    tags = ["manual"],
+)
+
+objc_library(
+    name = "extension_resources",
+    data = [":probe_resources"],
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "extension_library",
+    srcs = ["//examples/platforms:extension.c"],
+    hdrs = ["inputs/gdextension_interface.gen.h"],
+    includes = ["inputs"],
+    tags = ["manual"],
+    deps = [":extension_resources"],
+)
+
+godot_extension_binding(
+    name = "extension",
+    extension = "//examples/platforms:extension",
+    mode = "static",
+    native = ":extension_library",
+    tags = ["manual"],
+)
+
+[
+    godot_apple_link(
+        name = name,
+        extensions = [":extension"],
+        tags = ["manual"],
+        template = template,
+    )
+    for name, template in [
+        ("runtime", ":engine"),
+        ("source_runtime", "//examples/engine/ports:ios_runtime"),
+    ]
+]
+
+objc_library(
+    name = "host",
+    srcs = ["host.mm"],
+    linkopts = select({
+        ":simulator": ["-L__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator"],
+        "//conditions:default": ["-L__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"],
+    }),
+    sdk_dylibs = [
+        "libc++",
+        "libiconv",
+        "libz",
+    ],
+    sdk_frameworks = [
+        "AVFoundation",
+        "AudioToolbox",
+        "CoreAudio",
+        "CoreBluetooth",
+        "CoreGraphics",
+        "CoreHaptics",
+        "CoreMedia",
+        "CoreMotion",
+        "CoreText",
+        "CoreVideo",
+        "Foundation",
+        "GameController",
+        "GameKit",
+        "ImageIO",
+        "IOSurface",
+        "Metal",
+        "OpenGLES",
+        "QuartzCore",
+        "Security",
+        "StoreKit",
+        "SystemConfiguration",
+        "UIKit",
+    ] + select({
+        ":simulator": [],
+        "//conditions:default": ["MetalFX"],
+    }),
+    tags = ["manual"],
+    deps = [":metal_translation"],
+)
+
+[
+    ios_application(
+        name = name,
+        bundle_id = bundle_id,
+        bundle_name = "base",
+        families = [
+            "iphone",
+            "ipad",
+        ],
+        infoplists = ["Info.plist"],
+        minimum_os_version = "16.0",
+        resources = ["//examples/platforms:base"],
+        tags = ["manual"],
+        deps = [
+            ":host",
+            runtime,
+        ],
+    )
+    for name, bundle_id, runtime in [
+        ("base", "org.example.rulesgodot.platform", ":runtime"),
+        ("source_base", "org.example.rulesgodot.platform.source", ":source_runtime"),
+    ]
+]
+
+# Reference product uses the same native inputs directly, with registration
+# written in the host, so the two packaging paths can be compared.
+cc_library(
+    name = "direct_registration",
+    srcs = ["direct_registration.cc"],
+    tags = ["manual"],
+    deps = [":extension_library"],
+    alwayslink = True,
+)
+
+ios_application(
+    name = "direct",
+    bundle_id = "org.example.rulesgodot.platform.direct",
+    bundle_name = "base",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "16.0",
+    resources = ["//examples/platforms:base"],
+    tags = ["manual"],
+    deps = [
+        ":direct_registration",
+        ":engine_archive",
+        ":host",
+    ],
+)
+
+# Link the Device slice without an application archive or a provisioning profile.
+apple_binary(
+    name = "device_link",
+    minimum_os_version = "16.0",
+    platform_type = "ios",
+    tags = ["manual"],
+    deps = [
+        ":host",
+        ":runtime",
+    ],
+)

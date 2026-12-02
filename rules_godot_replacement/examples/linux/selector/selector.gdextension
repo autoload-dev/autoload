@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "selector_entry"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+linux = "res://native/generic.so"
+linux.x86_64.template_release.rules_linux_specific = "res://native/specific.so"

@@ -1,0 +1,85 @@
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_pack_test", "godot_project")
+
+godot_content(
+    name = "model",
+    remap = {"assets/box.tres": "res://models/shared.tres"},
+)
+
+godot_content(
+    name = "damaged_model",
+    remap = {"assets/empty.tres": "res://models/shared.tres"},
+)
+
+[
+    godot_content(
+        name = scene + suffix,
+        srcs = [scene + ".tscn"],
+        deps = [model],
+    )
+    for scene in [
+        "left",
+        "right",
+    ]
+    for suffix, model in [
+        ("", ":model"),
+        ("_damaged", ":damaged_model"),
+    ]
+]
+
+[
+    godot_project(
+        name = "project" + suffix,
+        srcs = [
+            "main.gd",
+            "main.tscn",
+        ],
+        deps = [
+            ":left" + suffix,
+            ":right" + suffix,
+        ],
+    )
+    for suffix in [
+        "",
+        "_damaged",
+    ]
+]
+
+[
+    godot_pack(
+        name = "pack" + suffix,
+        project = ":project" + suffix,
+    )
+    for suffix in [
+        "",
+        "_damaged",
+    ]
+]
+
+[
+    stock_macos_product(
+        name = "app" + suffix,
+        pack = ":pack" + suffix,
+    )
+    for suffix in [
+        "",
+        "_damaged",
+    ]
+]
+
+godot_pack_test(
+    name = "mesh_test",
+    app = ":app",
+    expect = "expected.json",
+    pack = ":pack",
+    target_compatible_with = MACOS,
+)
+
+godot_pack_test(
+    name = "damaged_mesh_test",
+    app = ":app_damaged",
+    expect = "expected.json",
+    pack = ":pack_damaged",
+    tags = ["manual"],
+    target_compatible_with = MACOS,
+)

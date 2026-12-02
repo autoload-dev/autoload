@@ -1,0 +1,9 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
+exports_files(["defs.bzl"])
+
+py_binary(
+    name = "stage",
+    srcs = ["stage.py"],
+    deps = ["//tools:bindings"],
+)

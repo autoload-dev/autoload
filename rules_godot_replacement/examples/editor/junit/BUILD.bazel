@@ -1,0 +1,37 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//godot:defs.bzl", "godot_content", "godot_project", "godot_test")
+
+godot_project(
+    name = "game",
+    config = "//examples/editor:project.godot",
+)
+
+godot_content(
+    name = "suite",
+    testonly = True,
+    srcs = ["adapter.py"],
+)
+
+py_binary(
+    name = "adapter",
+    testonly = True,
+    srcs = ["adapter.py"],
+)
+
+[
+    godot_test(
+        name = mode + "_test",
+        adapter = ":adapter",
+        args = [mode],
+        editor = "//examples/stock:editor",
+        project = ":game",
+        suites = [":suite"],
+        tags = [] if mode == "success" else ["manual"],
+    )
+    for mode in [
+        "success",
+        "setup_error",
+        "case_failure",
+        "skipped",
+    ]
+]

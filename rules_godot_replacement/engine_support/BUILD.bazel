@@ -1,0 +1,12 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+py_binary(
+    name = "scons",
+    srcs = ["scons_main.py"],
+    main = "scons_main.py",
+    deps = ["@godot_scons//:scons_lib"],
+)
+
+exports_files(["scons.BUILD.bazel"])

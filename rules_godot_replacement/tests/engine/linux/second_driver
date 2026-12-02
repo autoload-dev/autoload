@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+for arg in "$@"; do
+    case "$arg" in
+      --sysroot=*) test -f "${arg#--sysroot=}/include/probe.h" && exec /usr/bin/g++ -DPROBE_CXX "$@" ;;
+    esac
+done
+exit 94

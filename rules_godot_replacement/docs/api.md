@@ -1,0 +1,176 @@
+# Public Starlark API
+
+Load the rules in the first table from `@rules_godot//godot:defs.bzl`.
+All entries also accept the Bazel common attributes appropriate to their
+role. The engine facade reads `variant` when expanding the macro. To vary
+the role by configuration, select between complete engine labels at the
+consumer.
+
+| Entry | Godot-specific attributes | Result |
+| --- | --- | --- |
+| `godot_asset_set` | **`directory`**, **`manifest`** | GodotContentInfo |
+| `godot_content` | `deps`, `prefix`, `remap`, `srcs`, `strip_prefix` | GodotContentInfo |
+| `godot_content_profile` | `feature_tags`, `script_mode`, `texture_formats` | GodotProfileInfo |
+| `godot_linux_distribution` | **`pack`**, **`template`**, `downloads`, `extensions` | GodotDesktopInfo |
+| `godot_editor` | **`editor`**, **`project`**, `extensions`, `plugins` | DefaultInfo |
+| `godot_editor_plugin` | **`config`**, **`root`**, `deps`, `extensions`, `srcs` | GodotEditorPluginInfo |
+| `godot_engine` | **`source`**, **`variant`**, `build_options`, `build_profile`, `capabilities`, `modules` | GodotEditorInfo or GodotTemplateInfo |
+| `godot_export_pack` | **`editor`**, **`preset`**, **`presets`**, **`project`**, `extensions`, `inputs`, `plugins`, `profile` | GodotPackInfo |
+| `godot_extension_binding` | **`extension`**, **`mode`**, **`native`**, `companions` | GodotBindingInfo |
+| `godot_gdextension` | **`descriptor`**, **`entry_symbol`**, `path` | GodotContentInfo + GodotExtensionInfo |
+| `godot_import` | **`editor`**, **`srcs`**, `config`, `deps`, `extensions`, `inputs`, `plugins`, `prefix`, `profile`, `remap`, `requires_capabilities`, `strip_prefix` | GodotContentInfo |
+| `godot_pack` | `against`, `deps`, `profile`, `project`, `requires_capabilities` | GodotPackInfo |
+| `godot_pack_test` | **`app`**, **`expect`**, `data`, `pack` | TestResult |
+| `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
+| `godot_project` | `config`, `deps`, `requires_capabilities`, `srcs` | GodotProjectInfo |
+| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`** | TestResult |
+| `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
+
+Load from `@rules_godot//apple:defs.bzl`.
+
+| Entry | Godot-specific attributes | Result |
+| --- | --- | --- |
+| `godot_apple_link` | **`template`**, `extensions` | CcInfo |
+
+Load from `@rules_godot//android:defs.bzl`.
+
+| Entry | Godot-specific attributes | Result |
+| --- | --- | --- |
+| `godot_android_assets` | **`pack`**, `assets_dir` | Files |
+| `godot_android_runtime` | **`template`**, `extensions` | AndroidLibrary |
+
+Load from `@rules_godot//toolchains:defs.bzl`.
+
+| Entry | Godot-specific attributes | Result |
+| --- | --- | --- |
+| `godot_tools_toolchain` | **`tool`**, `api_version` | ToolchainInfo |
+
+Bold attributes are required. `godot_pack` has two valid modes.
+Supply `project` for a base. Supply nonempty `deps` and `against` for a DLC.
+The latter accepts either a pack target or one archived schema-1 inventory.
+The effective profile defaults to `@rules_godot//profiles:portable` (text
+scripts, empty feature and texture lists). Bytecode compilation from source
+uses `godot_export_pack` and a matching editor preset. A controlled base pack
+exposes profile feature tags to the game through `OS.has_feature()`. The
+writer checks pre-existing custom feature declarations for consistency.
+
+## Resource names and product files
+
+- `srcs` maps ordinary source and generated files in the current package
+  to package-relative names. `strip_prefix` removes whole segments and
+  `prefix` adds relative segments. A child package contributes its own
+  `godot_content` target with an explicit logical prefix as needed.
+- `remap` takes a target producing one regular file as the key and an
+  absolute `res://` URI as the value. `downloads` maps a pack target to a
+  relative distribution path. Both preserve label dependencies for Bazel.
+- Entries are case sensitive. Converging paths to one file preserve their
+  owners. Different files at the same URI cause an error even if they have
+  equal bytes. `godot_asset_set` pairs one TreeArtifact with its independently
+  declared schema-1 manifest. Each record supplies `file`, `path` and
+  `sha256`. The pack action checks completeness and hashes.
+  Producers must supply regular files. The driver accepts Bazel's own
+  sandbox links to their corresponding declared files with either the
+  default sandbox base or a separate `--sandbox_base`.
+- The PCK uses the Godot 4.7 unencrypted standalone format. The base contains
+  project settings, resource IDs, global GDScript classes and an extension
+  list when needed. The inventory includes per-entry hashes and owners, the
+  full PCK digest, effective profile, references, UIDs, classes and external
+  requirements. Export-hook inventories describe the bytes actually emitted.
+- DLC permits new resource paths and symbols. For Godot 4.7 the writer merges
+  an extended UID or class index using the shipped base inventory. Add-on
+  payload and metadata ship in the separate PCK. Mount-time compatibility
+  depends on the installed base and the downloaded release artifacts. The
+  stock example checks both PCK digests and the qualified base identity.
+  Each `against` covers one base/add-on pair. An application can publish
+  alternatives at different download paths. A product promising simultaneous
+  mounts must qualify that combination, including runtime paths, UIDs and
+  global classes. [Two mount orders and conflict probe](../examples/stock/coexistence/README.md)
+- Each Linux distribution builds one TAR.GZ for its target ABI.
+  `GodotDesktopInfo.distribution`, the default files, and the `distribution`
+  output group expose the same archive. `bazel run` starts the staged tree.
+  `godot_pack_test` extracts the TAR.GZ into a fresh directory, checks
+  `game.pck` against the inventory, and starts the archived `game` from an
+  unrelated working directory. An optional explicit `pack` must match.
+- Stock and custom macOS products use the native `macos_application`.
+  It owns the bundle ID, `infoplists`, resources and signing. For stock,
+  use `@rules_godot//apple:packaging_main` as a dependency and set
+  `ipa_post_processor` to `@rules_godot//apple:install_prebuilt_engine`.
+  Supply the pinned executable as a resource named `engine.payload`. The
+  hook checks its Mach-O slices and preserves the engine UUIDs. For custom
+  builds, use `godot_apple_link` as a native dependency. The macOS
+  `godot_pack_test` requires `pack`, unpacks `AppleBundleInfo.archive`,
+  reads `CFBundleExecutable` and verifies the matching PCK in
+  `Contents/Resources` before launch. [Stock BUILD and Launch Services check](../examples/stock/README.md) · [Custom link](../examples/engine/README.md)
+- With a shared extension, `companions` maps single-file targets to relative
+  installation paths. The Linux host installs these alongside the primary
+  library and rejects conflicting destinations. With a native macOS app,
+  declare extra libraries and frameworks on the Apple rule. A Web
+  distribution exposes the deployable tree as its default output.
+- An editor and a template have different provider types. Bind a logical
+  descriptor to its implementation independently on each host. Available
+  library tags, ABI, native export, installed destination and declared
+  version range are checked where the relevant artifacts meet.
+
+## Content dependencies between packages
+
+If `game/main.tscn` has an `ext_resource` at `res://themes/ui.tres`, declare
+the target that provides it in the `deps` of the target that owns the scene.
+Use the same declaration for resources selected at runtime. In this example,
+`main.gd` can call `load("res://themes/%s.tres" % theme_name)` with `"night"`.
+
+```starlark
+# themes/BUILD.bazel
+load("@rules_godot//godot:defs.bzl", "godot_content")
+
+package(default_visibility = ["//game:__pkg__"])
+
+godot_content(name = "ui", srcs = ["ui.tres"], prefix = "themes")
+godot_content(name = "night", srcs = ["night.tres"], prefix = "themes")
+```
+
+```starlark
+# game/BUILD.bazel
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
+
+godot_content(
+    name = "main",
+    srcs = ["main.gd", "main.tscn"],
+    deps = ["//themes:ui", "//themes:night"],
+)
+godot_project(name = "game", deps = [":main"])
+godot_pack(name = "base", project = ":game")
+```
+
+`game/project.godot` can set `run/main_scene="res://main.tscn"` in its
+`[application]` section. Bazel visibility allows `//game` to name the theme
+targets. The `deps` edges include their resources in the pack. If the static
+theme is absent from the pack, the diagnostic names `//game:main`,
+`res://main.tscn` and `res://themes/ui.tres`. Pack validation checks known
+static references in the assembled namespace. Exercise runtime selections
+such as `"night"` in a `godot_pack_test` to catch a missing variant.
+
+## Public providers
+
+Load these ten providers from `@rules_godot//godot:providers.bzl`.
+
+| Provider | Fields | Meaning |
+| --- | --- | --- |
+| `GodotBindingInfo` | `extension`, `mode`, `native`, `target_abi`, `companions` | The descriptor provider, binding mode, configured native target, ABI and companion file destinations. |
+| `GodotContentInfo` | `entries`, `manifests`, `payloads`, `authoring`, `requirements`, `profiles` | Transitive depsets of path/file/owner records, tree/manifest records, payload files, authoring originals, requirements and import profiles. |
+| `GodotDesktopInfo` | `executable`, `pack`, `runtime_files`, `distribution` | Linux launcher, pack provider, staging runfiles and the release TAR.GZ. |
+| `GodotEditorInfo` | `version`, `capabilities`, `tool`, `api_digest` | An executable FilesToRunProvider and an identity output from the actual editor API. |
+| `GodotEditorPluginInfo` | `root`, `config`, `content`, `extensions` | Plugin root, config file, content provider and native bindings. |
+| `GodotExtensionInfo` | `descriptor`, `path`, `entry_symbol` | A logical descriptor file, its absolute resource URI and native entry symbol. |
+| `GodotPackInfo` | `pck`, `inventory`, `profile`, `requirements` | PCK file, inventory file, effective profile provider and requirement depset. |
+| `GodotProfileInfo` | `script_mode`, `feature_tags`, `texture_formats` | Normalized import and script settings. |
+| `GodotProjectInfo` | `config`, `content`, `requirements` | Settings file, content provider and transitive requirements. |
+| `GodotTemplateInfo` | `version`, `variant`, `platform`, `capabilities`, `abi`, `artifacts`, `link_info` | Configured ABI, platform and product roles mapped to files. Apple link products also supply CcInfo. |
+
+Source builds determine the actual engine version from the source bundle.
+Consequently `version` can be unset in analysis. The `engine_version` output
+group supplies the version artifact. A prebuilt product carries its pinned
+version string. An editor exposes its API identity in `editor_api`.
+
+The machine-readable contract lists attribute types, defaults and output
+roles. Its accompanying test compares the exported API to the reviewed design.
+[Contract snapshot](../tests/api/contract.json) · [API check](../tests/api/compare.py)

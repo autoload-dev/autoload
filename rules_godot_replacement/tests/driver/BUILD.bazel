@@ -1,0 +1,96 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_pack", "godot_pack_test", "godot_project")
+load("//toolchains:defs.bzl", "godot_tools_toolchain")
+
+py_binary(
+    name = "alternate_driver",
+    srcs = ["alternate_driver.py"],
+    data = ["//tools:driver"],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+godot_tools_toolchain(
+    name = "alternate_impl",
+    api_version = 1,
+    tool = ":alternate_driver",
+)
+
+toolchain(
+    name = "alternate",
+    toolchain = ":alternate_impl",
+    toolchain_type = "//toolchains:tools_type",
+)
+
+godot_project(
+    name = "project",
+    srcs = [
+        "driver-proof.txt",
+        "main.gd",
+        "main.tscn",
+    ],
+)
+
+godot_pack(
+    name = "pack",
+    project = ":project",
+)
+
+filegroup(
+    name = "inventory",
+    srcs = [":pack"],
+    output_group = "inventory",
+)
+
+py_test(
+    name = "conformance",
+    srcs = ["verify_artifacts.py"],
+    args = [
+        "$(rlocationpath :pack)",
+        "$(rlocationpath :inventory)",
+    ],
+    data = [
+        ":inventory",
+        ":pack",
+    ],
+    main = "verify_artifacts.py",
+    tags = ["manual"],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+stock_macos_product(
+    name = "app",
+    pack = ":pack",
+    tags = ["manual"],
+)
+
+godot_pack_test(
+    name = "runtime_test",
+    app = ":app",
+    expect = "expected.json",
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = MACOS,
+)
+
+py_binary(
+    name = "compatible_driver",
+    srcs = [
+        "alternate_driver.py",
+        "compatible_driver.py",
+    ],
+    data = ["//tools:driver"],
+    imports = ["."],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+godot_tools_toolchain(
+    name = "compatible_impl",
+    tool = ":compatible_driver",
+)
+
+toolchain(
+    name = "compatible",
+    toolchain = ":compatible_impl",
+    toolchain_type = "//toolchains:tools_type",
+)

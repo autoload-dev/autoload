@@ -1,0 +1,12 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+py_library(
+    name = "scons_lib",
+    srcs = glob(["SCons/**/*.py"]),
+    data = glob(
+        ["SCons/**"],
+        exclude = ["SCons/**/*.py"],
+    ),
+    imports = ["."],
+    visibility = ["//visibility:public"],
+)

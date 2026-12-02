@@ -1,0 +1,26 @@
+load("@rules_godot//godot:defs.bzl", "godot_asset_set")
+load(":generator.bzl", "generate_model")
+
+package(default_visibility = ["//visibility:public"])
+
+generate_model(name = "mesh")
+
+filegroup(
+    name = "payload",
+    srcs = [":mesh"],
+    output_group = "payload",
+)
+
+filegroup(
+    name = "paths",
+    srcs = [":mesh"],
+    output_group = "manifest",
+)
+
+godot_asset_set(
+    name = "model",
+    directory = ":payload",
+    manifest = ":paths",
+)
+
+exports_files(["palette.json"])

@@ -1,0 +1,37 @@
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_content_profile", "godot_pack", "godot_pack_test", "godot_project")
+
+godot_project(
+    name = "game",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+)
+
+godot_content_profile(
+    name = "features",
+    feature_tags = [
+        "rules_demo_first",
+        "rules_demo_second",
+    ],
+)
+
+godot_pack(
+    name = "pack",
+    profile = ":features",
+    project = ":game",
+)
+
+stock_macos_product(
+    name = "app",
+    pack = ":pack",
+)
+
+godot_pack_test(
+    name = "feature_test",
+    app = ":app",
+    expect = "expected.json",
+    pack = ":pack",
+    target_compatible_with = MACOS,
+)

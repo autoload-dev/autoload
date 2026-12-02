@@ -1,0 +1,5 @@
+filegroup(
+    name = "rule_sources",
+    srcs = glob(["*.bzl"]),
+    visibility = ["//tests/api:__pkg__"],
+)

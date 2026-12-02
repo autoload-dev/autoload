@@ -71,6 +71,8 @@ def ignored_modules(root: Path, module: str = ".") -> tuple[str, ...]:
     """
     The modules nested in a module: each directory of its `.bazelignore` that holds a
     MODULE.bazel, with the modules nested in those, relative to the repository root.
+    A directory with UPSTREAM_REVISION is a source snapshot. It retains its upstream lockfiles
+    until the module joins the repository's normal generation and checks.
     """
     ignore = root / module / ".bazelignore"
     nested = (
@@ -81,6 +83,7 @@ def ignored_modules(root: Path, module: str = ".") -> tuple[str, ...]:
         found
         for path in nested
         if (root / path / "MODULE.bazel").is_file()
+        and not (root / path / "UPSTREAM_REVISION").is_file()
         for found in (path, *ignored_modules(root, path))
     )
 

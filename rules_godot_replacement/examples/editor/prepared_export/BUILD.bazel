@@ -1,0 +1,118 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_editor_plugin", "godot_export_pack", "godot_extension_binding", "godot_gdextension", "godot_import", "godot_pack_test", "godot_project")
+
+_MAC_ARM = MACOS + ["@platforms//cpu:arm64"]
+
+cc_binary(
+    name = "libprepared.dylib",
+    srcs = ["native.c"],
+    linkshared = True,
+    target_compatible_with = _MAC_ARM,
+)
+
+godot_gdextension(
+    name = "import_library",
+    descriptor = "import_native.gdextension",
+    entry_symbol = "prepared_import_init",
+)
+
+godot_extension_binding(
+    name = "import_binding",
+    extension = ":import_library",
+    mode = "shared",
+    native = ":libprepared.dylib",
+    target_compatible_with = _MAC_ARM,
+)
+
+godot_editor_plugin(
+    name = "importer",
+    srcs = [
+        "importer.gd",
+        "plugin.gd",
+    ],
+    config = "plugin.cfg",
+    extensions = [":import_binding"],
+    root = "res://addons/prepared_importer",
+    deps = [":import_library"],
+)
+
+godot_import(
+    name = "prepared",
+    srcs = ["value.prepared"],
+    config = "import_project.godot",
+    editor = "//examples/stock:editor",
+    inputs = ["value.prepared.import"],
+    plugins = [":importer"],
+    target_compatible_with = _MAC_ARM,
+)
+
+godot_editor_plugin(
+    name = "export_hook",
+    srcs = [
+        "export_hook.gd",
+        "hook_plugin.gd",
+    ],
+    config = "hook.cfg",
+    root = "res://addons/prepared_export",
+)
+
+[
+    godot_project(
+        name = variant + "_game",
+        srcs = [
+            "main.gd",
+            "main.tscn",
+        ],
+        deps = deps,
+    )
+    for variant, deps in [
+        (
+            "prepared",
+            [":prepared"],
+        ),
+        ("missing", []),
+    ]
+]
+
+[
+    godot_export_pack(
+        name = variant + "_pack",
+        editor = "//examples/stock:editor",
+        plugins = [":export_hook"],
+        preset = "Portable",
+        presets = "presets.cfg",
+        project = ":" + variant + "_game",
+        target_compatible_with = _MAC_ARM,
+    )
+    for variant in [
+        "prepared",
+        "missing",
+    ]
+]
+
+[
+    stock_macos_product(
+        name = variant + "_app",
+        pack = ":" + variant + "_pack",
+    )
+    for variant in [
+        "prepared",
+        "missing",
+    ]
+]
+
+[
+    godot_pack_test(
+        name = variant + "_test",
+        app = ":" + variant + "_app",
+        expect = "expected.json",
+        pack = ":" + variant + "_pack",
+        tags = [] if variant == "prepared" else ["manual"],
+        target_compatible_with = _MAC_ARM,
+    )
+    for variant in [
+        "prepared",
+        "missing",
+    ]
+]

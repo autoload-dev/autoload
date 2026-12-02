@@ -1,0 +1,8 @@
+config_version=5
+
+[application]
+config/name="Rules Godot Custom Module"
+run/main_scene="res://probe/main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

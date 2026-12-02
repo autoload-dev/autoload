@@ -1,0 +1,144 @@
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_content_profile", "godot_editor_plugin", "godot_engine", "godot_import", "godot_pack", "godot_project")
+
+package(default_visibility = ["//examples/engine/product:__pkg__"])
+
+exports_files(["godot.BUILD.bazel"])
+
+filegroup(
+    name = "probe_module",
+    srcs = glob(["custom_modules/build_probe/**"]),
+)
+
+_PROBE_OPTIONS = {
+    "debug_symbols": "no",
+    "disable_3d": "yes",
+    "metal": "no",
+    "module_build_probe_enabled": "yes",
+    "module_freetype_enabled": "yes",
+    "module_gdscript_enabled": "yes",
+    "module_text_server_fb_enabled": "yes",
+    "module_webp_enabled": "yes",
+    "modules_enabled_by_default": "no",
+    "opengl3": "yes",
+    "optimize": "none",
+    "vulkan": "no",
+}
+
+godot_engine(
+    name = "probe_editor",
+    build_options = dict(
+        _PROBE_OPTIONS,
+        accesskit = "no",
+        angle = "no",
+        disable_3d = "no",
+        module_regex_enabled = "yes",
+        module_svg_enabled = "yes",
+    ),
+    capabilities = ["class:RulesGodotBuildProbe"],
+    modules = [":probe_module"],
+    source = "@godot_src//:sources",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:osx",
+        "@platforms//cpu:aarch64",
+    ],
+    variant = "editor",
+)
+
+godot_engine(
+    name = "probe_template",
+    build_options = _PROBE_OPTIONS,
+    capabilities = ["class:RulesGodotBuildProbe"],
+    modules = [":probe_module"],
+    source = "@godot_src//:sources",
+    target_compatible_with = [
+        "@platforms//os:osx",
+        "@platforms//cpu:aarch64",
+    ],
+    variant = "template_release",
+)
+
+godot_project(
+    name = "probe_project",
+    srcs = [
+        "probe/main.gd",
+        "probe/main.tscn",
+    ],
+    config = "probe/project.godot",
+    requires_capabilities = ["class:RulesGodotBuildProbe"],
+)
+
+godot_pack(
+    name = "probe_pack",
+    project = ":probe_project",
+)
+
+godot_content(
+    name = "revision_plugin_scripts",
+    srcs = glob(["import_probe/plugin/*.gd"]),
+    prefix = "addons/engine_revision",
+    strip_prefix = "import_probe/plugin",
+    tags = ["manual"],
+)
+
+godot_editor_plugin(
+    name = "revision_plugin",
+    config = "import_probe/plugin/plugin.cfg",
+    root = "res://addons/engine_revision",
+    tags = ["manual"],
+    deps = [":revision_plugin_scripts"],
+)
+
+godot_import(
+    name = "imported_revision",
+    srcs = ["import_probe/payload.revision"],
+    editor = ":probe_editor",
+    plugins = [":revision_plugin"],
+    requires_capabilities = ["class:RulesGodotBuildProbe"],
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:osx",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+godot_project(
+    name = "import_project",
+    srcs = glob([
+        "import_probe/game/*.gd",
+        "import_probe/game/*.tscn",
+    ]),
+    config = "import_probe/game/project.godot",
+    tags = ["manual"],
+    deps = [":imported_revision"],
+)
+
+godot_pack(
+    name = "import_pack",
+    project = ":import_project",
+    tags = ["manual"],
+)
+
+platform(
+    name = "mac_rbe",
+    constraint_values = [
+        "@platforms//os:osx",
+        "@platforms//cpu:aarch64",
+    ],
+    exec_properties = {
+        "os_family": "Darwin",
+        "xcode_build": "27B52",
+    },
+)
+
+godot_content_profile(
+    name = "tagged_profile",
+    feature_tags = ["source_editor_profile_test"],
+)
+
+godot_pack(
+    name = "tagged_import_pack",
+    profile = ":tagged_profile",
+    project = ":import_project",
+    tags = ["manual"],
+)

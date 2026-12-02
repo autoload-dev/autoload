@@ -3,3 +3,6 @@
 # file beside it, needs a repin.
 **/engines/*/modules/** rules-lint-ignored
 rules_godot/godot/engine/private/tests/fixtures/source_build/modules/** rules-lint-ignored
+
+# Keep the standalone ruleset snapshot in its upstream source style until the cutover.
+rules_godot_replacement/** rules-lint-ignored

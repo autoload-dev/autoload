@@ -1,0 +1,87 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//godot:defs.bzl", "godot_engine")
+load(":archive.bzl", "source_archive")
+
+py_binary(
+    name = "pack_archive",
+    srcs = ["pack_archive.py"],
+)
+
+_OPTIONS = {
+    "debug_symbols": "no",
+    "disable_3d": "yes",
+    "module_freetype_enabled": "yes",
+    "module_gdscript_enabled": "yes",
+    "module_text_server_fb_enabled": "yes",
+    "module_webp_enabled": "yes",
+    "modules_enabled_by_default": "no",
+    "opengl3": "yes",
+    "optimize": "none",
+    "vulkan": "no",
+}
+
+[
+    source_archive(
+        name = "source." + extension,
+        source = "@godot_src//:sources",
+        tags = ["manual"],
+    )
+    for extension in [
+        "zip",
+        "tar.gz",
+    ]
+]
+
+[
+    godot_engine(
+        name = "android_" + format,
+        build_options = _OPTIONS,
+        source = ":source." + extension,
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//os:android"],
+        variant = "template_release",
+    )
+    for format, extension in [
+        ("zip", "zip"),
+        ("tar", "tar.gz"),
+    ]
+]
+
+source_archive(
+    name = "invalid.zip",
+    invalid_path = True,
+    source = "@godot_src//:sources",
+    tags = ["manual"],
+)
+
+godot_engine(
+    name = "invalid_archive",
+    source = ":invalid.zip",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+    variant = "template_release",
+)
+
+[
+    godot_engine(
+        name = "web_" + name,
+        build_options = dict(
+            _OPTIONS,
+            dlink_enabled = value,
+            threads = "NONE",
+        ),
+        capabilities = capabilities,
+        source = "@godot_src//:sources",
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//cpu:wasm32"],
+        variant = "template_release",
+    )
+    for name, value, capabilities in [
+        (
+            "dlink_alias",
+            "ALL",
+            ["web:dlink"],
+        ),
+        ("plain_alias", "NONE", []),
+    ]
+]

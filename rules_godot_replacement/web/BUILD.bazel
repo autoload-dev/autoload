@@ -1,0 +1,23 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+
+py_binary(
+    name = "assemble",
+    srcs = ["assemble.py"],
+    main = "assemble.py",
+    visibility = ["//visibility:public"],
+    deps = ["//tools:bindings"],
+)
+
+py_test(
+    name = "exception_tags_test",
+    srcs = [
+        "assemble.py",
+        "exception_tags_test.py",
+    ],
+    deps = ["//tools:bindings"],
+)
+
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//tests/api:__pkg__"],
+)

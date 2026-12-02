@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol="prepared_import_init"
+compatibility_minimum="4.7.2"
+
+[libraries]
+macos.arm64="res://import_native/libprepared.dylib"

@@ -1,0 +1,40 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "stock_editor.sh",
+    "template",
+])
+
+filegroup(
+    name = "editor_bundle",
+    srcs = glob(
+        ["Godot.app/**"],
+        allow_empty = True,
+    ),
+)
+
+config_setting(
+    name = "intel",
+    constraint_values = ["@platforms//cpu:x86_64"],
+)
+
+genrule(
+    name = "stock_payload",
+    srcs = ["template"],
+    outs = ["thin/engine.payload"],
+    cmd = "xcrun lipo $< -thin " + select({
+        ":intel": "x86_64",
+        "//conditions:default": "arm64",
+    }) + " -output $@",
+    exec_compatible_with = ["@platforms//os:osx"],
+    target_compatible_with = ["@platforms//os:osx"],
+)
+
+genrule(
+    name = "universal_payload",
+    srcs = ["template"],
+    outs = ["universal/engine.payload"],
+    cmd = "cp $< $@",
+    exec_compatible_with = ["@platforms//os:osx"],
+    target_compatible_with = ["@platforms//os:osx"],
+)

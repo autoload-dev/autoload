@@ -1,0 +1,101 @@
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_pack_test", "godot_project")
+
+godot_project(
+    name = "game",
+    srcs = [
+        "indices.gd",
+        "main.gd",
+        "main.tscn",
+    ],
+)
+
+godot_pack(
+    name = "base",
+    project = ":game",
+)
+
+godot_content(
+    name = "alpha_files",
+    srcs = [
+        "addons/alpha.gd",
+        "addons/alpha.gd.uid",
+    ],
+    remap = {"addons/alpha.txt": "res://common.txt"},
+)
+
+godot_content(
+    name = "beta_files",
+    srcs = [
+        "addons/beta.gd",
+        "addons/beta.gd.uid",
+    ],
+)
+
+godot_content(
+    name = "conflict_files",
+    remap = {"addons/conflict.txt": "res://common.txt"},
+)
+
+[
+    godot_pack(
+        name = addon,
+        against = ":base",
+        deps = [":" + addon + "_files"],
+    )
+    for addon in [
+        "alpha",
+        "beta",
+        "conflict",
+    ]
+]
+
+[
+    filegroup(
+        name = name + "_inventory",
+        srcs = [":" + name],
+        output_group = "inventory",
+    )
+    for name in [
+        "base",
+        "alpha",
+        "beta",
+        "conflict",
+    ]
+]
+
+stock_macos_product(
+    name = "coexistence_app",
+    downloads = {
+        ":alpha": "packs/alpha.pck",
+        ":alpha_inventory": "packs/alpha.inventory.json",
+        ":base_inventory": "base.inventory.json",
+        ":beta": "packs/beta.pck",
+        ":beta_inventory": "packs/beta.inventory.json",
+        ":conflict": "packs/conflict.pck",
+        ":conflict_inventory": "packs/conflict.inventory.json",
+    },
+    pack = ":base",
+)
+
+[
+    godot_pack_test(
+        name = name + "_test",
+        app = ":coexistence_app",
+        args = args,
+        expect = name + ".json",
+        pack = ":base",
+        target_compatible_with = MACOS,
+    )
+    for name, args in [
+        ("ordered", []),
+        (
+            "reverse",
+            ["--reverse"],
+        ),
+        (
+            "conflict",
+            ["--collide"],
+        ),
+    ]
+]

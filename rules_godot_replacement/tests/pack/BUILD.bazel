@@ -1,0 +1,8 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "pack_test",
+    srcs = ["test_pack.py"],
+    main = "test_pack.py",
+    deps = ["//tools:pack_format"],
+)

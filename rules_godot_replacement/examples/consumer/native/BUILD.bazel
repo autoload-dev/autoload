@@ -1,0 +1,63 @@
+load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_prebuilt_engine", "godot_project")
+
+godot_gdextension(
+    name = "descriptor",
+    descriptor = "companion.gdextension",
+    entry_symbol = "consumer_entry",
+)
+
+godot_extension_binding(
+    name = "binding",
+    companions = {"inputs/libconsumer_support.so": "lib/libconsumer_support.so"},
+    extension = ":descriptor",
+    mode = "shared",
+    native = "inputs/libconsumer_extension.so",
+)
+
+godot_project(
+    name = "project",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+    deps = [":descriptor"],
+)
+
+godot_pack(
+    name = "pack",
+    project = ":project",
+)
+
+godot_prebuilt_engine(
+    name = "template",
+    artifact = "inputs/godot",
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+godot_linux_distribution(
+    name = "distribution",
+    extensions = [":binding"],
+    pack = ":pack",
+    template = ":template",
+)
+
+godot_pack_test(
+    name = "startup_test",
+    app = ":distribution",
+    expect = "expected.json",
+    pack = ":pack",
+)
+
+godot_pack(
+    name = "other_pack",
+    project = ":project",
+)
+
+godot_pack_test(
+    name = "wrong_pack_test",
+    app = ":distribution",
+    expect = "expected.json",
+    pack = ":other_pack",
+    tags = ["manual"],
+)

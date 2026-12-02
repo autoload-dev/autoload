@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rules Godot WASM Selector Probe</title>
+  <script src="godot.js"></script>
+</head>
+<body>
+  <canvas id="canvas" width="320" height="240"></canvas>
+  <script>
+    let nativeMarker = null;
+    let gameMarker = null;
+    let reported = false;
+    const report = result => fetch("/_probe", {method: "POST", body: JSON.stringify(result)});
+    function observe(line) {
+      const match = line.match(/RULES_GODOT_A05_NATIVE (generic|specific)/);
+      if (match) nativeMarker = match[1];
+      const prefix = "RULES_GODOT_A05_GAME ";
+      if (line.startsWith(prefix)) gameMarker = JSON.parse(line.slice(prefix.length));
+      if (!reported && gameMarker && (nativeMarker || !gameMarker.extension)) {
+        reported = true;
+        report({...gameMarker, native: nativeMarker});
+      }
+      console.log(line);
+    }
+    const engine = new Engine({
+      ...globalThis.GODOT_CONFIG,
+      canvas: document.getElementById("canvas"),
+      canvasResizePolicy: 0,
+      onPrint: observe,
+      onPrintError: observe,
+    });
+    engine.startGame().catch(error => report({error: String(error)}));
+  </script>
+</body>
+</html>

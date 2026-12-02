@@ -1,0 +1,13 @@
+[configuration]
+entry_symbol = "desktop_probe_init"
+compatibility_minimum = 4.1
+
+[libraries]
+macos.debug = "res://lib/not_selected.dylib"
+macos.debug.single.pc.universal = "res://lib/libprobe.dylib"
+macos.arm64.release = "res://lib/libprobe.dylib"
+
+[dependencies]
+windows = {
+    "res://lib/fixture.dll": ""
+}

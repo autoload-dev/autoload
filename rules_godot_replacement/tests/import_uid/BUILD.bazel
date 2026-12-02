@@ -1,0 +1,39 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//godot:defs.bzl", "godot_import", "godot_pack", "godot_project")
+
+godot_import(
+    name = "model",
+    srcs = [
+        "atlas.png",
+        "triangle.gltf",
+    ],
+    editor = "//examples/stock:editor",
+)
+
+godot_project(
+    name = "game",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+    deps = [":model"],
+)
+
+godot_pack(
+    name = "pack",
+    project = ":game",
+)
+
+sh_test(
+    name = "runtime_test",
+    srcs = ["run.sh"],
+    args = [
+        "$(rootpath //examples/stock:editor)",
+        "$(rootpath :pack)",
+    ],
+    data = [
+        ":pack",
+        "//examples/stock:editor",
+    ],
+    target_compatible_with = ["@platforms//os:osx"],
+)

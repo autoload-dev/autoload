@@ -1,0 +1,14 @@
+load("//godot:defs.bzl", "godot_content")
+
+genrule(
+    name = "generate",
+    outs = ["greeting.txt"],
+    cmd = "echo Hello > $@",
+)
+
+godot_content(
+    name = "message",
+    srcs = [":generate"],
+    prefix = "text",
+    visibility = ["//examples/stock:__pkg__"],
+)

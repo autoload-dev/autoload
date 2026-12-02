@@ -1,0 +1,70 @@
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "macos_pack_file")
+load("//godot:defs.bzl", "godot_pack_test")
+load(":alter.bzl", "alter_distribution")
+
+py_binary(
+    name = "alter_tar",
+    srcs = ["alter_tar.py"],
+)
+
+[
+    alter_distribution(
+        name = damage,
+        app = "//examples/linux:game",
+        damage = damage,
+    )
+    for damage in [
+        "mode",
+        "pck",
+    ]
+]
+
+[
+    godot_pack_test(
+        name = damage + "_test",
+        app = ":" + damage,
+        expect = "//examples/linux:expected.json",
+        tags = ["manual"],
+        target_compatible_with = [
+            "@platforms//os:linux",
+            "@platforms//cpu:x86_64",
+        ],
+    )
+    for damage in [
+        "mode",
+        "pck",
+    ]
+]
+
+# Godot tries game.pck before game.debug.pck when launching game.debug.
+genrule(
+    name = "full_name_pack",
+    srcs = ["//examples/stock:broken_pack"],
+    outs = ["game.debug.pck"],
+    cmd = "cp $< $@",
+)
+
+macos_application(
+    name = "dotted",
+    bundle_id = "org.example.rulesgodot.dotted",
+    executable_name = "game.debug",
+    ipa_post_processor = "//apple:install_prebuilt_engine",
+    minimum_os_version = "13.0",
+    resources = [
+        macos_pack_file("dotted", "//examples/stock:base"),
+        ":full_name_pack",
+        "//examples/stock/upstream:stock_payload",
+    ],
+    target_compatible_with = MACOS,
+    deps = ["//apple:packaging_main"],
+)
+
+godot_pack_test(
+    name = "dotted_test",
+    app = ":dotted",
+    expect = "startup.json",
+    pack = "//examples/stock:base",
+    target_compatible_with = MACOS,
+)
