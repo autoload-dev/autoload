@@ -1,6 +1,7 @@
 exports_files([
     "cpp.bzl",
     "defs.bzl",
+    "licenses.bzl",
     "providers.bzl",
     "stock.bzl",
 ])

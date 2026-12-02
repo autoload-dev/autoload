@@ -194,3 +194,27 @@ godot-cpp state. Independently registered extensions can use one generated
 library in separate shared binaries. Statically linking those extensions into
 one executable requires a separate plan for their initialization and library
 identity.
+
+## Engine packages in an SPDX report
+
+A consumer can attach the upstream release's package metadata to its engine
+target. Expose `COPYRIGHT.txt` and `LICENSE.txt` from the exact pinned Godot
+source archive. In the consumer's `MODULE.bazel`:
+
+```starlark
+godot_licenses = use_repo_rule("@rules_godot//godot:licenses.bzl", "godot_licenses")
+godot_licenses(
+    name = "engine_licenses",
+    copyright = "@godot_source//:COPYRIGHT.txt",
+    license_file = "@godot_source//:LICENSE.txt",
+    version = "4.7.2",
+)
+```
+
+Add `data = ["@engine_licenses//:packages"]` to a
+`godot_prebuilt_engine` target. This filegroup carries package metadata and
+adds zero payload files. A supply-chain aspect can follow the edge from the
+final distribution to Godot and to each library listed by the release.
+License alternatives and multi-license expressions come from the upstream
+copyright file. This inventory covers the source release. Determining the
+subset compiled into a particular custom binary requires its build graph.
