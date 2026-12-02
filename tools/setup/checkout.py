@@ -5,6 +5,7 @@ The setup checks read the checkout's modules by their paths (modules.py). A test
 them declares each module's `module_files` as data: the root module's are in its own runfiles,
 and those of each module it overrides with a directory of the checkout, the ruleset and the
 add-on modules, in that module's repository. This copies each set to its module's directory.
+The replacement snapshot keeps its upstream setup and is outside these checks.
 
 Bazel reaches only the modules the root module declares, so the add-on modules are those of
 its generated segment (tools/addons/declarations.py); the registry test modules in bcr/ come
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from python.runfiles import runfiles
 
-from tools.setup.modules import declarations, label_path, literals
+from tools.setup.modules import REPLACEMENT_RULESET, declarations, label_path, literals
 
 
 def runfile(path: str) -> Path:
@@ -65,6 +66,8 @@ def copy(destination: Path) -> Path:
     """Copy the declared modules' files to a checkout-shaped tree at destination."""
     _copy_tree(runfile("_main/MODULE.bazel").parent, destination)
     for module, path in overrides(destination):
+        if Path(path) == REPLACEMENT_RULESET:
+            continue
         try:
             manifest = runfile(f"{module}/MODULE.bazel")
         except FileNotFoundError as error:

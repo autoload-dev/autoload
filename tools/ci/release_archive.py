@@ -12,11 +12,10 @@ checkout instead, with the rules beside it, and leaves its Bazel server up for t
 the archive leaves out only files of development, such as the modules' own tests, which no
 registry test module reads.
 
-An add-on module's archive resolves its ruleset dependency from the registry. In this
-repository both rulesets are available during the cutover, since an add-on may need rules that
-are not released yet; `--registry`, as the release workflow passes it, keeps the version
-the module declares, which its consumers get. Each module of a checkout extracts to the
-same directory every time, with its Bazel output base beside it.
+An add-on's archive test resolves its declared ruleset dependencies from this checkout.
+`--registry`, as the release workflow passes it, uses the declared releases from the
+registry. Each module of a checkout extracts to the same directory every time, with its
+Bazel output base beside it.
 """
 
 import argparse
@@ -29,7 +28,14 @@ from pathlib import Path
 
 from tools.addons.modules import ROOT
 from tools.addons.registry import presubmit, registry_test_module
-from tools.setup.modules import RULESET, declared_name, is_released, module_paths
+from tools.setup.modules import (
+    CHECKOUT_RULESETS,
+    declared_name,
+    is_addon_module,
+    is_released,
+    module_paths,
+    registry_rulesets,
+)
 
 # Where the archives are extracted, one directory per module.
 ARCHIVES = Path(tempfile.gettempdir()) / "autoload-release-archives"
@@ -66,33 +72,28 @@ def extract(directory: str, destination: Path, root: Path = ROOT) -> Path:
     return destination / PREFIX
 
 
-def checkout_ruleset_overrides(root: Path) -> list[str]:
-    """Resolve the embedded and temporary replacement rulesets from the checkout."""
-    rulesets = [root / RULESET]
-    replacement = root / "rules_godot_replacement"
-    if replacement.is_dir():
-        rulesets.append(replacement)
+def _ruleset_overrides(addon: Path, smoke: Path, root: Path) -> list[str]:
     overrides = []
-    for ruleset in rulesets:
+    for name in sorted(registry_rulesets(addon, smoke)):
+        ruleset = root / CHECKOUT_RULESETS[name]
         manifest = ruleset / "MODULE.bazel"
-        name = declared_name(manifest.read_text())
-        if not name:
-            raise ValueError(f"{manifest}: missing module name for the archive test")
+        if not manifest.is_file() or declared_name(manifest.read_text()) != name:
+            raise ValueError(
+                f"{manifest}: expected module {name} for the local archive test"
+            )
         overrides.append(f"--override_module={name}={ruleset}")
     return overrides
 
 
 def command(
-    directory: str, output_base: Path, root: Path = ROOT, registry: bool = False
+    directory: str, extracted: Path, root: Path = ROOT, registry: bool = False
 ) -> list[str]:
-    """
-    The registry's test command; an add-on module uses this checkout's ruleset unless the
-    registry's is asked for.
-    """
-    overrides = []
-    if not registry and directory != RULESET.as_posix():
-        overrides = checkout_ruleset_overrides(root)
-    return ["bazel", f"--output_base={output_base}", "test", *overrides, "//..."]
+    """Test the archived manifests with checkout overrides or their declared releases."""
+    argv = ["bazel", f"--output_base={extracted / 'output_base'}", "test"]
+    if not registry and is_addon_module(directory):
+        addon = extracted / "archive" / PREFIX
+        argv.extend(_ruleset_overrides(addon, addon / test_module(directory, root), root))
+    return [*argv, "//..."]
 
 
 def workspace(directory: str, root: Path = ROOT) -> Path:
@@ -105,7 +106,7 @@ def test(directory: str, root: Path = ROOT, registry: bool = False) -> int:
     """Test one module's archive; the result is Bazel's exit status."""
     extracted = workspace(directory, root)
     cwd = extract(directory, extracted / "archive", root) / test_module(directory, root)
-    argv = command(directory, extracted / "output_base", root, registry)
+    argv = command(directory, extracted, root, registry)
     print(f"+ {cwd}$ {' '.join(argv)}", flush=True)
     status = subprocess.run(argv, cwd=cwd, check=False).returncode
     subprocess.run([*argv[:2], "shutdown"], cwd=cwd, check=False, capture_output=True)
@@ -115,7 +116,7 @@ def test(directory: str, root: Path = ROOT, registry: bool = False) -> int:
 def in_place(directory: str, root: Path = ROOT) -> tuple[Path, list[str]]:
     """
     Where and how a module's registry test module runs in the checkout: its settings name
-    the rules beside it (addons/bcr.bazelrc).
+    the checkout rulesets selected by its generated .bazelrc.
     """
     return root / directory / test_module(directory, root), ["bazel", "test", "//..."]
 
@@ -136,7 +137,7 @@ def main() -> int:
     mode.add_argument(
         "--registry",
         action="store_true",
-        help="resolve the ruleset as the module declares it, as a release does",
+        help="resolve ruleset dependencies from the registry, as a release does",
     )
     mode.add_argument(
         "--in-place",

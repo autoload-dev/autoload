@@ -40,6 +40,26 @@ Publish to BCR sets the registry entry's `version` from the tag, so `module(vers
 in the module's `MODULE.bazel` needs no bump for the registry. Bump it anyway, so that
 local and override builds report the released version.
 
+## Test an add-on before release
+
+From the repository root, test a checkout or its release archive:
+
+```sh
+python3 -m tools.ci.release_archive --in-place addons/gdunit
+python3 -m tools.ci.release_archive addons/gdunit
+python3 -m tools.ci.release_archive --registry addons/gdunit
+```
+
+The first command reads the checkout. The other two extract the module from Git `HEAD`.
+The checkout and local archive tests resolve each declared ruleset to its source in this
+repository. During the cutover, `autoload_rules_godot` resolves to `rules_godot/` and
+`rules_godot` resolves to `rules_godot_replacement/`. A mixed add-on can use both.
+
+Registry mode resolves the declared ruleset versions from the configured registries.
+The replacement snapshot and the checkout's override files live outside the add-on
+archives. A local pass with the snapshot qualifies the checkout. A release must pass
+registry mode with the published ruleset versions it declares.
+
 ## Cutting a release
 
 ```sh

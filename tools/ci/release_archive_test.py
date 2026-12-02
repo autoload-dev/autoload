@@ -25,37 +25,57 @@ class ReleaseArchiveTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 test_module("addons/widget", root)
 
-    def test_an_add_on_module_uses_the_checkout_s_ruleset(self) -> None:
-        root, base = Path("/repo"), Path("/tmp/base")
+    def test_the_legacy_ruleset_archive_tests_itself(self) -> None:
         self.assertEqual(
-            command("rules_godot", base, root),
-            ["bazel", "--output_base=/tmp/base", "test", "//..."],
+            command("rules_godot", Path("/tmp/base"), Path("/repo")),
+            ["bazel", "--output_base=/tmp/base/output_base", "test", "//..."],
         )
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            ruleset = root / "rules_godot"
-            ruleset.mkdir()
-            for name in ("autoload_rules_godot", "rules_godot"):
-                with self.subTest(name=name):
-                    (ruleset / "MODULE.bazel").write_text(f'module(name = "{name}")')
-                    self.assertIn(
-                        f"--override_module={name}={ruleset}",
-                        command("addons/widget", base, root),
-                    )
 
-    def test_an_add_on_archive_can_resolve_both_checkout_rulesets(self) -> None:
+    def test_archive_uses_only_the_rulesets_declared_by_its_consumer(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            modules = {
-                "autoload_rules_godot": root / "rules_godot",
-                "rules_godot": root / "rules_godot_replacement",
-            }
-            for name, path in modules.items():
-                path.mkdir()
-                (path / "MODULE.bazel").write_text(f'module(name = "{name}")')
-            args = command("addons/widget", Path("/tmp/base"), root)
-            for name, path in modules.items():
-                self.assertIn(f"--override_module={name}={path}", args)
+            presubmit = root / ".bcr/addons/widget/presubmit.yml"
+            presubmit.parent.mkdir(parents=True)
+            presubmit.write_text('bcr_test_module:\n  module_path: "bcr/smoke"\n')
+            for path, name in (
+                ("rules_godot", "autoload_rules_godot"),
+                ("rules_godot_replacement", "rules_godot"),
+            ):
+                ruleset = root / path
+                ruleset.mkdir()
+                (ruleset / "MODULE.bazel").write_text(f'module(name = "{name}")')
+            checkout_addon = root / "addons/widget"
+            archive_dir = root / "archive-test"
+            archive_addon = archive_dir / "archive/release"
+            (archive_addon / "bcr/smoke").mkdir(parents=True)
+            checkout_addon.mkdir(parents=True)
+            (checkout_addon / "MODULE.bazel").write_text(
+                'bazel_dep(name = "autoload_rules_godot")\n'
+            )
+            (archive_addon / "bcr/smoke/MODULE.bazel").write_text(
+                'bazel_dep(name = "rules_godot")\n'
+            )
+            old_override = (
+                f"--override_module=autoload_rules_godot={root / 'rules_godot'}"
+            )
+            new_override = (
+                f"--override_module=rules_godot={root / 'rules_godot_replacement'}"
+            )
+            for addon_dependency, expected in (
+                ('bazel_dep(name = "rules_godot")', [new_override]),
+                (
+                    'bazel_dep(name = "autoload_rules_godot", dev_dependency = True)',
+                    [new_override],
+                ),
+                (
+                    'bazel_dep(name = "autoload_rules_godot")',
+                    [old_override, new_override],
+                ),
+            ):
+                with self.subTest(addon_dependency=addon_dependency):
+                    (archive_addon / "MODULE.bazel").write_text(addon_dependency)
+                    argv = command("addons/widget", archive_dir, root)
+                    self.assertEqual(expected, argv[3:-1])
 
     def test_the_archive_is_the_release_archive(self) -> None:
         # The arguments of .github/workflows/release_prep.sh.

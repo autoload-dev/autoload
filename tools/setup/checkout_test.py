@@ -23,6 +23,12 @@ class CheckoutTest(unittest.TestCase):
         )
         self.assertTrue((self.root / "rules_godot/.bazelversion").is_file())
 
+    def test_the_upstream_snapshot_is_outside_setup_checks(self) -> None:
+        self.assertEqual(
+            "rules_godot_replacement", dict(checkout.overrides(self.root))["rules_godot"]
+        )
+        self.assertFalse((self.root / "rules_godot_replacement").exists())
+
     def test_the_registry_test_modules_come_with_their_module(self) -> None:
         self.assertIn("rules_godot/bcr/smoke", registry_test_modules(self.root))
 

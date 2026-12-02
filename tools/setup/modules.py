@@ -33,6 +33,12 @@ BCR = "bcr"
 SELFTEST = "selftest"
 # The ruleset's directory: its module, and below .bcr/ its registry templates.
 RULESET = Path("rules_godot")
+# Remove the split checkout mapping once the replacement owns the released ruleset directory.
+REPLACEMENT_RULESET = Path("rules_godot_replacement")
+CHECKOUT_RULESETS = {
+    "autoload_rules_godot": RULESET,
+    "rules_godot": REPLACEMENT_RULESET,
+}
 # The root module's name; the released modules are named autoload_<directory>.
 ROOT_MODULE = "autoload_dev"
 RELEASED_PREFIX = "autoload_"
@@ -212,6 +218,26 @@ def declared_name(source: str) -> str | None:
         if declaration.kind == "module":
             return literals(declaration.keywords).get("name")
     return None
+
+
+def ruleset_dependencies(module: Path, *, include_dev: bool = True) -> set[str]:
+    """The checkout's ruleset module names directly declared by this consumer."""
+    dependencies = set()
+    for declaration in declarations((module / "MODULE.bazel").read_text()):
+        if declaration.kind != "bazel_dep":
+            continue
+        attrs = literals(declaration.keywords)
+        if not include_dev and attrs.get("dev_dependency"):
+            continue
+        name = attrs.get("name")
+        if name in CHECKOUT_RULESETS:
+            dependencies.add(name)
+    return dependencies
+
+
+def registry_rulesets(addon: Path, smoke: Path) -> set[str]:
+    """The smoke's direct rulesets and the released add-on's regular dependencies."""
+    return ruleset_dependencies(smoke) | ruleset_dependencies(addon, include_dev=False)
 
 
 def label_path(root: Path, label: str) -> Path:

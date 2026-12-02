@@ -49,10 +49,10 @@ The conventions check enforces it (the add-on module rules of
   registry's checks of a release. They are shared files: change them in the template.
 - `bcr/smoke/`, the registry test module the presubmit runs: a consumer of the module's add-ons
   that registers the official engine, as applications do (registry-test-module-in-bcr). Keep it using
-  the module's public targets. In this repository it uses the rules beside it through
-  `addons/bcr.bazelrc`, as CI's macOS job runs it on every run;
-  `python3 -m tools.ci.release_archive addons/<module>` runs it from the module's release
-  archive, as the registry does.
+  the module's public targets. The generated Bazel settings resolve its declared rulesets
+  from the checkout for CI's in-place run. See
+  [testing an add-on before release](../docs/internal/releasing.md#test-an-add-on-before-release)
+  for the checkout, archive and registry commands.
 - [`examples/addons/<module>/`](../examples/AGENTS.md) in the repository's root module, outside
   the module: its example application, the directory itself or one per scenario in
   subdirectories, each with the targets `edit`, `pack` and, when it builds an application
