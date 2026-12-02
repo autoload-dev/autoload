@@ -24,7 +24,13 @@ import sys
 from pathlib import Path
 
 from tools.addons import declarations, new
-from tools.setup.modules import ADDONS, CHECKOUT_RULESETS, RULESET, module_paths
+from tools.setup.modules import (
+    ADDONS,
+    CHECKOUT_RULESETS,
+    REPLACEMENT_RULESET,
+    RULESET,
+    module_paths,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,11 +38,13 @@ ROOT = Path(__file__).resolve().parents[2]
 # ==== Lock files ==============================================================
 
 RULESET_DIR = RULESET.as_posix()
-# The add-on modules keep no lock file (their .gitignore): the root module, which builds their
-# examples, pins their dependencies.
-LOCKED_MODULES = tuple(
-    module for module in map(str, module_paths(ROOT)) if not module.startswith("addons")
-)
+
+
+def locked_modules(root: Path) -> tuple[str, ...]:
+    """The modules whose dependency lock files Autoload generates."""
+    return tuple(
+        module for module in module_paths(root) if not module.startswith(f"{ADDONS}/")
+    )
 
 
 def is_ruleset_code(path: str) -> bool:
@@ -54,14 +62,16 @@ def locked_modules_shaped_by(paths: list[str]) -> list[str]:
     """
     The locked modules whose lock files the changed files can change: a module through
     its MODULE.bazel or segments, the root module through the add-on modules it declares,
-    and the ruleset and the root module, which consumes it, through the ruleset's code.
+    the root through a snapshot refresh, and the still-present embedded ruleset and the
+    root through the embedded ruleset's code.
     """
     shaped = {str(Path(path).parent) for path in paths if path.endswith("MODULE.bazel")}
-    if any(map(is_addon_manifest, paths)):
+    snapshot_revision = (REPLACEMENT_RULESET / "UPSTREAM_REVISION").as_posix()
+    if snapshot_revision in paths or any(map(is_addon_manifest, paths)):
         shaped.add(".")
     if any(map(is_ruleset_code, paths)):
         shaped.update((".", RULESET_DIR))
-    return [module for module in LOCKED_MODULES if module in shaped]
+    return [module for module in locked_modules(ROOT) if module in shaped]
 
 
 def bazel(module: str, *args: str) -> int:
@@ -135,7 +145,9 @@ def regenerate(paths: list[str]) -> int:
     if shared_files(paths) != 0:
         return 1
     everything = not paths
-    modules = list(LOCKED_MODULES) if everything else locked_modules_shaped_by(paths)
+    modules = (
+        list(locked_modules(ROOT)) if everything else locked_modules_shaped_by(paths)
+    )
     return lock_files(modules)
 
 

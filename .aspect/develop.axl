@@ -4,14 +4,15 @@ The repository's development verbs, which a developer, the Git hooks and CI shar
 `aspect check` runs every check and the fast tests, as the pre-push hook does; `aspect tests`
 runs one tier of tests; `aspect fix` formats the changed files and regenerates what the
 checks compare. Each is a thin layer over Bazel targets and the `.bazelrc` configs `check`
-and `fast`, run in the root module and the embedded ruleset. During the cutover,
-`replacement:fast` also verifies the upstream snapshot in its own workspace.
+and `fast`. The root module builds the add-on modules and consumers. `replacement:fast`
+verifies the upstream snapshot in its own workspace. The embedded ruleset also runs its
+own checks while its workspace is present.
 """
 
 load("./work.axl", "python", "run", "run_work", "spawn")
 
-# The workspaces of development, relative to the repository root.
-WORKSPACES = [".", "rules_godot"]
+# Remove the embedded workspace checks when the legacy ruleset directory is deleted.
+_EMBEDDED_RULESET = "rules_godot"
 
 # The checks that are no Bazel tests, since they read the whole checkout: tools that
 # `bazel run` starts in the root module, each over every module.
@@ -32,6 +33,10 @@ TIERS = ["fast", "all"]
 
 # The argument that lets a task's steps go on after one fails.
 KEEP_GOING = args.boolean(default = False, short = "k", description = "Run every step even after one fails")
+
+def _has_embedded_ruleset(ctx: TaskContext) -> bool:
+    root = ctx.std.env.aspect_root_dir()
+    return ctx.std.fs.exists(root + "/" + _EMBEDDED_RULESET + "/MODULE.bazel")
 
 def _targets(workspace: str):
     """A workspace's targets: the ruleset's own, the root module's with the add-on modules'.
@@ -66,7 +71,8 @@ def bazel(ctx: TaskContext, command: str, flags, env = {}, parallel = True) -> i
     """
     codes = []
     children = []
-    for workspace in WORKSPACES:
+    workspaces = ["."] + ([_EMBEDDED_RULESET] if _has_embedded_ruleset(ctx) else [])
+    for workspace in workspaces:
         child = spawn(ctx, "bazel", [command] + list(flags) + _targets(workspace), env = env, directory = workspace)
         if parallel:
             children.append(child)
@@ -85,7 +91,8 @@ def tool_checks(ctx: TaskContext) -> int:
     Returns:
         0, or the first failing check's exit code.
     """
-    children = [spawn(ctx, "bazel", ["run", target]) for target in TOOL_CHECKS]
+    targets = TOOL_CHECKS + (["//tools/gazelle:rules_godot_check"] if _has_embedded_ruleset(ctx) else [])
+    children = [spawn(ctx, "bazel", ["run", target]) for target in targets]
     return _first_failure([child.wait().code for child in children])
 
 def steps(ctx: TaskContext, steps):
@@ -159,7 +166,7 @@ def _ci_steps(ctx: TaskContext, host: str):
     """A host's CI job: on Linux every check and the lint, then the host's tests and self-test.
 
     On Linux every check and the lint run first, on macOS the registry test modules last.
-    The tests are every test of both workspaces that the host's config `ci-<host>` selects
+    The tests are those of the active workspaces that the host's config `ci-<host>` selects
     (shared.bazelrc); the add-on generator's self-test tests a fresh module the same way.
     """
     linux = host == "linux"
@@ -228,9 +235,11 @@ def _fix_impl(ctx: TaskContext):
     aspect = ctx.std.env.current_exe()
     return steps(ctx, [
         ("format", lambda: run(ctx, aspect, ["format", "--severity=info"])),
-        # The BUILD declarations Gazelle generates, the ruleset's bzl_library targets, which
-        # a deleted or renamed file leaves stale.
+        # The BUILD declarations Gazelle generates for the Godot consumers.
         ("gazelle", lambda: run(ctx, "bazel", ["run", "//tools/gazelle:update"])),
+    ] + ([
+        ("gazelle-embedded", lambda: run(ctx, "bazel", ["run", "//tools/gazelle:rules_godot"])),
+    ] if _has_embedded_ruleset(ctx) else []) + [
         ("generate", lambda: run(ctx, aspect, ["generate"])),
     ])
 

@@ -28,5 +28,6 @@ bazel test --test_output=errors \
     //tools/conventions:documented_targets_exist_test \
     //tools/conventions:godot_process_tests_tagged_test \
     //tools/conventions:shared_module_files_as_generated_test \
+    //tools/generate:generate_test \
     //tools/setup:checkout_test \
     //tools/setup:pins_test

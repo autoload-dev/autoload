@@ -1,5 +1,4 @@
 load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
-load("@rules_multirun//:defs.bzl", "multirun")
 
 # Gazelle with the languages this repository generates BUILD declarations with: `starlark`,
 # the bzl_library targets of bazel_skylib's plugin, which this module patches (MODULE.bazel),
@@ -18,7 +17,8 @@ gazelle_binary(
 # targets leave out its white-box tests' modules. The Godot language runs in the root module
 # over the Godot projects there; the root BUILD file holds its directives.
 # `bazel run //tools/gazelle:<run>` updates a run's BUILD files, `<run>_check` fails with the
-# diff where one differs from what Gazelle generates; `update` and `check` do so for every run.
+# diff where one differs from what Gazelle generates. `update` and `check` use the root run;
+# the optional embedded ruleset run still has its own entries.
 _ROOT = [
     "-repo_root=.",
     "-lang=godot",
@@ -61,22 +61,12 @@ gazelle(
     mode = "diff",
 )
 
-# Updates run one after another, since runs may write the same BUILD files.
-multirun(
+alias(
     name = "update",
-    commands = [
-        ":root",
-        ":rules_godot",
-    ],
+    actual = ":root",
 )
 
-# The checks only read, so they run at once with their output kept apart.
-multirun(
+alias(
     name = "check",
-    buffer_output = True,
-    commands = [
-        ":root_check",
-        ":rules_godot_check",
-    ],
-    jobs = 0,
+    actual = ":root_check",
 )

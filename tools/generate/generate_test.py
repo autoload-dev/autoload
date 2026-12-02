@@ -17,15 +17,30 @@ class GenerateTest(unittest.TestCase):
         """The Bazel commands one call of generate runs, each as (module, *arguments)."""
         with (
             mock.patch.object(generate, "bazel", return_value=0) as bazel,
+            mock.patch.object(
+                generate, "locked_modules", return_value=(".", *RULESET_MODULES)
+            ),
             mock.patch.object(generate.declarations, "write"),
             mock.patch.object(generate.new, "stale_shared_files", return_value={}),
-            mock.patch.object(generate, "stale_ruleset_license", return_value={}),
+            mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
         ):
             getattr(generate, call)(*args)
         return [tuple(c.args) for c in bazel.call_args_list]
 
-    def test_the_add_on_modules_are_not_locked(self) -> None:
-        self.assertEqual((".", *RULESET_MODULES), generate.LOCKED_MODULES)
+    def test_the_snapshot_and_add_on_modules_are_not_locked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".bazelignore").write_text(
+                "rules_godot\nrules_godot_replacement\naddons\n"
+            )
+            for name in ("rules_godot", "rules_godot_replacement", "addons/widget"):
+                module = root / name
+                module.mkdir(parents=True)
+                (module / "MODULE.bazel").touch()
+            (root / "rules_godot_replacement/UPSTREAM_REVISION").touch()
+            self.assertEqual((".", "rules_godot"), generate.locked_modules(root))
+            (root / "rules_godot/MODULE.bazel").unlink()
+            self.assertEqual((".",), generate.locked_modules(root))
 
     def test_python_and_test_changes_regenerate_nothing(self) -> None:
         paths = ["tools/ci/work.py", "rules_godot/godot/private/tests/pack_tests.bzl"]
@@ -49,6 +64,12 @@ class GenerateTest(unittest.TestCase):
             self.runs("regenerate", ["rules_godot/godot/defs.bzl"]),
         )
 
+    def test_a_snapshot_refresh_regenerates_only_the_root_lock_file(self) -> None:
+        self.assertEqual(
+            [(".", "mod", "deps", "--lockfile_mode=update")],
+            self.runs("regenerate", ["rules_godot_replacement/UPSTREAM_REVISION"]),
+        )
+
     def shared(
         self, paths: list[str], stale: dict[Path, str], unstaged: list[str]
     ) -> tuple[int, list[dict[Path, str]]]:
@@ -57,7 +78,7 @@ class GenerateTest(unittest.TestCase):
             mock.patch.object(generate, "bazel", return_value=0),
             mock.patch.object(generate.declarations, "write") as write,
             mock.patch.object(generate.new, "stale_shared_files", return_value=stale),
-            mock.patch.object(generate, "stale_ruleset_license", return_value={}),
+            mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
             mock.patch.object(generate.new, "write_files") as written,
             mock.patch.object(generate, "unstaged_files", return_value=unstaged),
         ):
@@ -89,11 +110,16 @@ class GenerateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "LICENSE").write_text("license\n")
-            (root / "rules_godot").mkdir()
-            stale = generate.stale_ruleset_license(root)
-            self.assertEqual({Path("rules_godot/LICENSE"): "license\n"}, stale)
+            modules = ("rules_godot", "rules_godot_replacement")
+            for name in modules:
+                (root / name).mkdir()
+                (root / name / "MODULE.bazel").touch()
+            stale = generate.stale_ruleset_licenses(root)
+            self.assertEqual(
+                {Path(name) / "LICENSE": "license\n" for name in modules}, stale
+            )
             generate.new.write_files(root, stale)
-            self.assertEqual({}, generate.stale_ruleset_license(root))
+            self.assertEqual({}, generate.stale_ruleset_licenses(root))
 
 
 if __name__ == "__main__":
