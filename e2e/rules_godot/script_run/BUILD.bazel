@@ -1,47 +1,35 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_project", "godot_resources", "godot_run", "godot_test")
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_project")
 
-godot_resources(
-    name = "icon",
-    srcs = ["main/icon.svg"],
-)
-
-godot_resources(
-    name = "direct",
-    srcs = ["main/direct.gd"],
-    deps = [":icon"],
-)
+# gazelle:godot_extension disabled
 
 godot_project(
     name = "script_run",
-    project_file = "project.godot",
+    srcs = [
+        "main/direct.gd",
+        "main/icon.svg",
+    ],
 )
 
-# Bazel splits args like a shell.
-godot_test(
+_SCRIPT_ARGS = [
+    "--game",
+    "--headless",
+    "--script",
+    "res://main/direct.gd",
+    "--",
+    "'declared value'",
+]
+
+godot_editor(
+    name = "direct_run",
+    args = _SCRIPT_ARGS,
+    editor = "@godot_stock//:editor",
+    project = ":script_run",
+)
+
+native_test(
     name = "script_runs_with_imports_and_arguments_test",
     size = "small",
-    args = [
-        "--",
-        "'declared value'",
-    ],
-    main = "main/direct.gd",
-    project = ":script_run",
-    deps = [
-        ":direct",
-        ":icon",
-    ],
-)
-
-godot_run(
-    name = "direct_run",
-    args = [
-        "--",
-        "'declared value'",
-    ],
-    main = "main/direct.gd",
-    project = ":script_run",
-    deps = [
-        ":direct",
-        ":icon",
-    ],
+    src = ":direct_run",
+    args = _SCRIPT_ARGS,
 )
