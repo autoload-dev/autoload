@@ -51,8 +51,9 @@ def module_directory(name: str) -> Path:
     """
     if name == ROOT_MODULE:
         return Path(".")
-    directory = name.removeprefix(RELEASED_PREFIX)
-    return RULESET if directory == RULESET.name else Path(ADDONS) / directory
+    if name in CHECKOUT_RULESETS:
+        return CHECKOUT_RULESETS[name]
+    return Path(ADDONS) / name.removeprefix(RELEASED_PREFIX)
 
 
 def addon_modules(root: Path) -> tuple[str, ...]:
@@ -101,7 +102,7 @@ def is_addon_module(module: str | Path) -> bool:
 
 def is_released(module: str | Path) -> bool:
     """Whether a module has release archives: the ruleset and every add-on module."""
-    return Path(module) == RULESET or is_addon_module(module)
+    return Path(module) in CHECKOUT_RULESETS.values() or is_addon_module(module)
 
 
 def released_modules(modules: Iterable[Path]) -> tuple[Path, ...]:
@@ -125,11 +126,20 @@ def module_paths(root: Path) -> tuple[str, ...]:
     return (".", *ignored_modules(root), *addon_modules(root))
 
 
+def release_paths(root: Path) -> tuple[str, ...]:
+    """The release roots present in this checkout, including the upstream snapshot."""
+    rulesets = (path.as_posix() for path in CHECKOUT_RULESETS.values())
+    return tuple(
+        path
+        for path in (*rulesets, *addon_modules(root))
+        if (root / path / "MODULE.bazel").is_file()
+    )
+
+
 def registry_test_modules(root: Path) -> tuple[str, ...]:
     """
-    The registry test modules of the released modules. Each is a workspace of its own, so
-    module_paths leaves them out; the release archive test runs them
-    (registry-test-module-in-bcr).
+    The registry test modules covered by the checkout setup checks. The release archive
+    tool uses release_paths to also run the upstream snapshot's own registry test module.
     """
     return tuple(
         found.parent.relative_to(root).as_posix()

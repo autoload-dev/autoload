@@ -45,6 +45,24 @@ class ReleaseModuleTest(unittest.TestCase):
             },
         )
 
+    def test_the_replacement_uses_its_own_release_name_and_templates(self) -> None:
+        snapshot = self.root / "rules_godot_replacement"
+        snapshot.mkdir()
+        (snapshot / "MODULE.bazel").write_text(module("rules_godot"))
+        templates = self.root / ".bcr/rules_godot_replacement"
+        templates.mkdir()
+        (templates / "metadata.template.json").write_text("{}")
+        self.assertEqual(
+            describe("rules_godot-v0.1.0", self.root),
+            {
+                "name": "rules_godot",
+                "version": "0.1.0",
+                "root": "rules_godot_replacement",
+                "bcr": "true",
+                "test": "python3 -m tools.ci.release_archive --registry rules_godot_replacement",
+            },
+        )
+
     def test_an_add_on_module_is_found_by_the_name_its_module_declares(self) -> None:
         widget = describe("autoload_widget-v1.0.0-rc.1", self.root)
         self.assertEqual(widget["root"], "addons/widget")

@@ -1,0 +1,2 @@
+# Metadata of the module as distributed by the Autoload repository.
+repo(default_package_metadata = ["//:package_metadata"])

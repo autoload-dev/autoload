@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from tools.addons import declarations, new
-from tools.setup.modules import ADDONS, RULESET, module_paths
+from tools.setup.modules import ADDONS, CHECKOUT_RULESETS, RULESET, module_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -90,13 +90,17 @@ def unstaged_files() -> list[str]:
     return output.splitlines()
 
 
-def stale_ruleset_license(root: Path) -> dict[Path, str]:
-    """
-    The ruleset's copy of the repository's license if it differs, by path relative to root.
-    Its release archive holds it and its package metadata names it, as the add-on modules'
-    do theirs.
-    """
-    return new.stale(root, {RULESET / new.LICENSE: (root / new.LICENSE).read_text()})
+def stale_ruleset_licenses(root: Path) -> dict[Path, str]:
+    """Copies of the Autoload license carried by the ruleset archives in this repository."""
+    text = (root / new.LICENSE).read_text()
+    return new.stale(
+        root,
+        {
+            module / new.LICENSE: text
+            for module in CHECKOUT_RULESETS.values()
+            if (root / module / "MODULE.bazel").is_file()
+        },
+    )
 
 
 def shared_files(paths: list[str]) -> int:
@@ -106,7 +110,7 @@ def shared_files(paths: list[str]) -> int:
     shared file that holds edits, staged among the paths or unstaged, is not overwritten:
     the run fails instead.
     """
-    stale = new.stale_shared_files(ROOT) | stale_ruleset_license(ROOT)
+    stale = new.stale_shared_files(ROOT) | stale_ruleset_licenses(ROOT)
     edited = set(paths) | set(unstaged_files()) if paths else set()
     if overwritten := sorted(p.as_posix() for p in stale if p.as_posix() in edited):
         print(

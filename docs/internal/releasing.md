@@ -60,6 +60,29 @@ The replacement snapshot and the checkout's override files live outside the add-
 archives. A local pass with the snapshot qualifies the checkout. A release must pass
 registry mode with the published ruleset versions it declares.
 
+## Replacement ruleset archive
+
+The candidate Autoload release `rules_godot-v0.1.0` takes its sources from
+`rules_godot_replacement/` and its registry templates from
+`.bcr/rules_godot_replacement/`. The archive is named `rules_godot-0.1.0.tar.gz`.
+The legacy tag and registry module `autoload_rules_godot` still use `rules_godot/`.
+
+Autoload adds release packaging files to the imported snapshot. Its package metadata
+uses the module's own Bazel name and version and the same licensing metadata and license
+text as the other Autoload releases. Keep these files when refreshing the source
+snapshot. This packaging belongs to the Autoload checkout.
+
+```sh
+python3 -m tools.ci.release_archive --registry rules_godot_replacement
+```
+
+The packaged consumer builds and inspects a PCK. Its local path override selects the
+ruleset inside the archive. A first registry release must still validate the uploaded
+URL, integrity and the registry's resolved dependency graph, and pass the registry's
+Linux and macOS presubmits. Qualify `rules_godot` before releasing add-ons that declare it.
+Mixed add-ons also need the compatible published `autoload_rules_godot` version they
+declare. See the [BCR contribution guidelines](https://github.com/bazelbuild/bazel-central-registry/blob/main/docs/README.md).
+
 ## Cutting a release
 
 ```sh

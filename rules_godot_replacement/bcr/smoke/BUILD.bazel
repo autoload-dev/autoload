@@ -1,0 +1,20 @@
+load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+godot_project(
+    name = "smoke",
+    srcs = ["main.gd"],
+)
+
+godot_pack(
+    name = "pack",
+    project = ":smoke",
+)
+
+sh_test(
+    name = "pack_smoke_test",
+    size = "small",
+    srcs = ["pack_smoke_test.sh"],
+    args = ["$(rootpath :pack)"],
+    data = [":pack"],
+)

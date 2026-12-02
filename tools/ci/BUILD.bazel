@@ -44,7 +44,10 @@ license_texts_test(
     name = "released_modules_carry_the_license_test",
     size = "small",
     expected = "//:LICENSE",
-    package_licenses = ["@autoload_rules_godot//:license"] + [
+    package_licenses = [
+        "@autoload_rules_godot//:license",
+        "@rules_godot//:license",
+    ] + [
         repository + "//:license"
         for repository in ADDON_REPOSITORIES
     ],

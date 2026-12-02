@@ -32,9 +32,8 @@ from tools.setup.modules import (
     CHECKOUT_RULESETS,
     declared_name,
     is_addon_module,
-    is_released,
-    module_paths,
     registry_rulesets,
+    release_paths,
 )
 
 # Where the archives are extracted, one directory per module.
@@ -145,9 +144,7 @@ def main() -> int:
         help="run each registry test module in the checkout, without building the archive",
     )
     args = parser.parse_args()
-    directories = args.directories or [
-        module for module in module_paths(ROOT) if is_released(module)
-    ]
+    directories = args.directories or release_paths(ROOT)
     failed = [
         d
         for d in directories
