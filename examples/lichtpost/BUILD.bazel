@@ -1,17 +1,17 @@
 # Lichtpost keeps its authored content grouped by scene responsibility.
 # gazelle:godot_extension disabled
 
-load("@bazel_skylib//rules:native_binary.bzl", "native_test")
-load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
-    "@rules_godot//godot:defs.bzl",
+    "@autoload_rules_godot//godot:defs.bzl",
     "godot_editor",
     "godot_engine",
     "godot_linux_distribution",
     "godot_pack",
     "godot_project",
 )
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
+load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -66,7 +66,7 @@ macos_application(
     name = "macos_app",
     bundle_id = "org.example.rulesgodot.lichtpost",
     executable_name = "game",
-    ipa_post_processor = "@rules_godot//apple:install_prebuilt_engine",
+    ipa_post_processor = "@autoload_rules_godot//apple:install_prebuilt_engine",
     minimum_os_version = "12.0",
     resources = [
         ":macos_pack_resource",
@@ -74,7 +74,7 @@ macos_application(
     ],
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:osx"],
-    deps = ["@rules_godot//apple:packaging_main"],
+    deps = ["@autoload_rules_godot//apple:packaging_main"],
 )
 
 alias(

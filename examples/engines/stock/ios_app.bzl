@@ -1,7 +1,7 @@
 """Bundle one static add-on with the stock Godot iOS Simulator engine."""
 
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@rules_apple//apple:ios.bzl", "ios_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 
 def stock_ios_simulator_app(name, bundle_id, bundle_name, pack, extension):
     """

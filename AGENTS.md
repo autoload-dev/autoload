@@ -13,7 +13,7 @@ rules (`tools/artifact_tests/`), only through a development dependency.
 
 The tracked `rules_godot/` snapshot owns the Bazel rules, build driver and standalone
 fixtures. Its `UPSTREAM_REVISION` records the source revision. Autoload consumers in
-`examples/` and `e2e/` build against public `@rules_godot` labels from the repository root.
+`examples/` and `e2e/` build against public `@autoload_rules_godot` labels from the repository root.
 Use the [public ruleset guide](rules_godot/README.md) for its API and
 [Autoload's internal reference](docs/internal/README.md) for repository maintenance.
 

@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_engine")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_engine")
 
 _DESKTOP = {
     "@platforms//os:linux": [],

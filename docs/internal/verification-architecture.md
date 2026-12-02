@@ -220,11 +220,11 @@ names packages of the same repository only, so another module can reach a privat
 only through a public re-export. Every surveyed ruleset with white-box infrastructure keeps
 those tests in its own module. The consumers need only another repository than the
 ruleset's, so they live in the repository's root module, which sees the ruleset as
-`@rules_godot` and runs them in one Bazel server with the tooling.
+`@autoload_rules_godot` and runs them in one Bazel server with the tooling.
 
 | Location | Purpose | Contents |
 |---|---|---|
-| `rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `tests/`, `examples/` |
+| `autoload_rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `tests/`, `examples/` |
 | `autoload_dev`, the repository root, `tools/` | The repository's tooling and its tests | Tooling tests beside their tools in `tools/` |
 | `autoload_dev`, `examples/` | Demonstrations of the ruleset, each with tests for its own behavior | Example tests |
 | `autoload_dev`, `e2e/rules_godot/` | What a user can do with the public API | One smoke scenario per platform and focused consumer scenarios |

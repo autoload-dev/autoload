@@ -1,6 +1,6 @@
 # gazelle:godot_extension disabled
 
-load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_web_distribution")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_web_distribution")
 load("@rules_python//python:defs.bzl", "py_test")
 load("//e2e/rules_godot/smoke/web:configure.bzl", "configured_web")
 

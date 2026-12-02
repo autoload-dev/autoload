@@ -1,6 +1,6 @@
 # Public Starlark API
 
-Load the rules in the first table from `@rules_godot//godot:defs.bzl`.
+Load the rules in the first table from `@autoload_rules_godot//godot:defs.bzl`.
 All entries also accept the Bazel common attributes appropriate to their
 role. The engine facade reads `variant` when expanding the macro. To vary
 the role by configuration, select between complete engine labels at the
@@ -26,20 +26,20 @@ consumer.
 | `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `extensions`, `adapter_manages_selection` | TestResult |
 | `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
 
-Load from `@rules_godot//apple:defs.bzl`.
+Load from `@autoload_rules_godot//apple:defs.bzl`.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
 | `godot_apple_link` | **`template`**, `extensions` | CcInfo |
 
-Load from `@rules_godot//android:defs.bzl`.
+Load from `@autoload_rules_godot//android:defs.bzl`.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
 | `godot_android_assets` | **`pack`**, `assets_dir` | Files |
 | `godot_android_runtime` | **`template`**, `extensions` | AndroidLibrary |
 
-Load from `@rules_godot//toolchains:defs.bzl`.
+Load from `@autoload_rules_godot//toolchains:defs.bzl`.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Load from `@rules_godot//toolchains:defs.bzl`.
 Bold attributes are required. `godot_pack` has two valid modes.
 Supply `project` for a base. Supply nonempty `deps` and `against` for a DLC.
 The latter accepts either a pack target or one archived schema-1 inventory.
-The effective profile defaults to `@rules_godot//profiles:portable` (text
+The effective profile defaults to `@autoload_rules_godot//profiles:portable` (text
 scripts, empty feature and texture lists). Bytecode compilation from source
 uses `godot_export_pack` and a matching editor preset. A controlled base pack
 exposes profile feature tags to the game through `OS.has_feature()`. The
@@ -116,8 +116,8 @@ The stock Android and Web examples shipped byte-identical copies.
   unrelated working directory. An optional explicit `pack` must match.
 - Stock and custom macOS products use the native `macos_application`.
   It owns the bundle ID, `infoplists`, resources and signing. For stock,
-  use `@rules_godot//apple:packaging_main` as a dependency and set
-  `ipa_post_processor` to `@rules_godot//apple:install_prebuilt_engine`.
+  use `@autoload_rules_godot//apple:packaging_main` as a dependency and set
+  `ipa_post_processor` to `@autoload_rules_godot//apple:install_prebuilt_engine`.
   Supply the pinned executable as a resource named `engine.payload`. The
   hook checks its Mach-O slices and preserves the engine UUIDs. For custom
   builds, use `godot_apple_link` as a native dependency. The macOS
@@ -143,7 +143,7 @@ Use the same declaration for resources selected at runtime. In this example,
 
 ```starlark
 # themes/BUILD.bazel
-load("@rules_godot//godot:defs.bzl", "godot_content")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//game:__pkg__"])
 
@@ -153,7 +153,7 @@ godot_content(name = "night", srcs = ["night.tres"], prefix = "themes")
 
 ```starlark
 # game/BUILD.bazel
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
 
 godot_content(
     name = "main",
@@ -174,7 +174,7 @@ such as `"night"` in a `godot_pack_test` to catch a missing variant.
 
 ## Public providers
 
-Load these ten providers from `@rules_godot//godot:providers.bzl`.
+Load these ten providers from `@autoload_rules_godot//godot:providers.bzl`.
 
 | Provider | Fields | Meaning |
 | --- | --- | --- |
@@ -206,7 +206,7 @@ The pin selects the Godot 4.7 API with single-precision bindings.
 
 ```starlark
 # MODULE.bazel
-cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp")
+cpp = use_extension("@autoload_rules_godot//godot:cpp.bzl", "cpp")
 cpp.require(classes = ["Engine", "RefCounted"])
 use_repo(cpp, "godot_cpp")
 ```
@@ -225,7 +225,7 @@ target. Expose `COPYRIGHT.txt` and `LICENSE.txt` from the exact pinned Godot
 source archive. In the consumer's `MODULE.bazel`:
 
 ```starlark
-godot_licenses = use_repo_rule("@rules_godot//godot:licenses.bzl", "godot_licenses")
+godot_licenses = use_repo_rule("@autoload_rules_godot//godot:licenses.bzl", "godot_licenses")
 godot_licenses(
     name = "engine_licenses",
     copyright = "@godot_source//:COPYRIGHT.txt",

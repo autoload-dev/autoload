@@ -1,9 +1,9 @@
 # Native extension descriptors and product dependencies are declared here.
 # gazelle:godot_extension disabled
 
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_gdextension", "godot_import", "godot_pack", "godot_pack_test", "godot_project")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_gdextension", "godot_import", "godot_pack", "godot_pack_test", "godot_project")
 load("@rules_python//python:defs.bzl", "py_test")
 
 _MACOS = ["@platforms//os:macos"]
@@ -90,7 +90,7 @@ macos_application(
     bundle_id = "org.example.smoke.macos",
     entitlements = "signing.entitlements",
     executable_name = "game",
-    ipa_post_processor = "@rules_godot//apple:install_prebuilt_engine",
+    ipa_post_processor = "@autoload_rules_godot//apple:install_prebuilt_engine",
     minimum_os_version = "12.0",
     resources = [
         ":pack_resource",
@@ -98,7 +98,7 @@ macos_application(
     ],
     tags = ["manual"],
     target_compatible_with = _MACOS,
-    deps = ["@rules_godot//apple:packaging_main"],
+    deps = ["@autoload_rules_godot//apple:packaging_main"],
 )
 
 filegroup(

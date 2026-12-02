@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_import")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_import")
 
 godot_import(
     name = "tile",

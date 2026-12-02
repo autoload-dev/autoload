@@ -1,5 +1,5 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_project")
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_project")
 
 # A project that treats every GDScript warning as an error, below res://addons/ too except in
 # GdUnit itself, with a GdUnit suite, which the tests of e2e/addons/gdunit run.

@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_content_profile", "godot_editor_plugin", "godot_engine", "godot_import", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_content_profile", "godot_editor_plugin", "godot_engine", "godot_import", "godot_pack", "godot_project")
 
 package(default_visibility = ["//examples/engine/product:__pkg__"])
 

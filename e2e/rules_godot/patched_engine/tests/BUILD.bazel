@@ -1,5 +1,5 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack_test")
 load("@bazel_skylib//rules:native_binary.bzl", "native_test")
-load("@rules_godot//godot:defs.bzl", "godot_pack_test")
 
 _PLATFORM = [
     "@platforms//cpu:aarch64",

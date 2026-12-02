@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_prebuilt_engine", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_prebuilt_engine", "godot_project")
 
 godot_gdextension(
     name = "descriptor",

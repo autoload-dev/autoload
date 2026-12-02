@@ -14,7 +14,7 @@ from tools.setup.modules import RULESET
 
 METADATA = "metadata.template.json"
 SOURCE = "source.template.json"
-# The ruleset's metadata template, whose maintainers and repositories every module shares.
+# The ruleset metadata also records the Autoload repository URL and shared maintainers.
 RULESET_METADATA = Path(".bcr") / RULESET / METADATA
 PRESUBMIT = "presubmit.yml"
 _MODULE_PATH = re.compile(r'^\s*module_path:\s*"?([^"\s]+)"?\s*$', re.MULTILINE)
@@ -39,12 +39,17 @@ def templates_directory(directory: str) -> Path:
 
 
 def metadata(directory: str, root: Path = ROOT) -> str:
-    """
-    A module's metadata template: the ruleset's, so that maintainers and repositories have
-    one source, with the module's directory as homepage.
-    """
-    values = json.loads((root / RULESET_METADATA).read_text())
-    values["homepage"] += f"/tree/main/{module_path(directory).as_posix()}"
+    """The add-on module's registry metadata, using Autoload's repository and maintainers."""
+    ruleset = json.loads((root / RULESET_METADATA).read_text())
+    homepage = ruleset["homepage"]
+    repository = homepage.removeprefix("https://github.com/")
+    values = {
+        "homepage": f"{homepage}/tree/main/{module_path(directory).as_posix()}",
+        "maintainers": ruleset["maintainers"],
+        "repository": [f"github:{repository}"],
+        "versions": [],
+        "yanked_versions": {},
+    }
     return json.dumps(values, indent=2) + "\n"
 
 

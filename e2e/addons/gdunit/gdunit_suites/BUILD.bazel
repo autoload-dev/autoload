@@ -1,6 +1,6 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
 
 # GdUnit suites that pass, fail, run no test or leave an orphan node, with launchers for the
 # suites that must not simply pass.

@@ -16,9 +16,9 @@ JUnit reports.
 
    ```starlark
    bazel_dep(name = "autoload_gdunit", version = "0.1.0", dev_dependency = True)
-   bazel_dep(name = "rules_godot", version = "0.1.0")
+   bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
 
-   stock = use_extension("@rules_godot//godot:stock.bzl", "stock")
+   stock = use_extension("@autoload_rules_godot//godot:stock.bzl", "stock")
    stock.editors(name = "godot_stock", version = "4.7.2")
    use_repo(stock, "godot_stock")
    ```
@@ -29,7 +29,7 @@ JUnit reports.
 
    ```starlark
    load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-   load("@rules_godot//godot:defs.bzl", "godot_content")
+   load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
    godot_content(
        name = "unit_suites",

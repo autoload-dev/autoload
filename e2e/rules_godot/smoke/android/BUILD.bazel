@@ -2,10 +2,10 @@
 # gazelle:godot_extension disabled
 
 load("@autoload_app_auth//app_auth/native/backends/android:plugin.bzl", "app_auth_android_plugin")
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_project")
 load("@rules_android//rules:rules.bzl", "android_application", "android_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
-load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_project")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 load("//tools/artifact_tests:android_bundle_test.bzl", "android_bundle_test")
 

@@ -1,7 +1,7 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
 load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])

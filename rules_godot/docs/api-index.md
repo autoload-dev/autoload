@@ -10,7 +10,7 @@ clone's existing remote-tracking ref and leaves both checkouts untouched.
 python3 tools/index_api.py local
 python3 tools/index_api.py autoload /path/to/autoload
 python3 tools/work.py search godot_engines --kind api
-python3 tools/work.py show 'api:local:@rules_godot//godot:defs.bzl%godot_web_distribution'
+python3 tools/work.py show 'api:local:@autoload_rules_godot//godot:defs.bzl%godot_web_distribution'
 ```
 
 Starlark records use `api:<scope>:<load-label>%<symbol>`. The record's

@@ -1,5 +1,5 @@
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@rules_apple//apple:ios.bzl", "ios_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 
 godot_apple_link(
     name = "runtime",

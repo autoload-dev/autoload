@@ -7,7 +7,7 @@ belong on the Bazel `toolchain` declaration. For example, an editor action
 can run on Linux while its content is destined for Android.
 
 ```starlark
-load("@rules_godot//toolchains:defs.bzl", "godot_tools_toolchain")
+load("@autoload_rules_godot//toolchains:defs.bzl", "godot_tools_toolchain")
 
 godot_tools_toolchain(
     name = "driver_v1",
@@ -18,7 +18,7 @@ godot_tools_toolchain(
 toolchain(
     name = "godot_driver",
     toolchain = ":driver_v1",
-    toolchain_type = "@rules_godot//toolchains:tools_type",
+    toolchain_type = "@autoload_rules_godot//toolchains:tools_type",
 )
 ```
 

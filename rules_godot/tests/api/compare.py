@@ -156,7 +156,7 @@ def compare(contract, modules, fields, macros):
                 "vom Pack, direkt portable": "None",
                 "—": "None",
                 ":project.godot": '":project.godot"',
-                "@rules_godot//profiles:portable": '"//profiles:portable"',
+                "@autoload_rules_godot//profiles:portable": '"//profiles:portable"',
             }.get(value, value)
             assert default == effective_default, (name, attr, default, effective_default)
 
@@ -167,13 +167,13 @@ def main():
     backing = dict(zip(("android", "apple", "content", "engine"), map(Path, sys.argv[2:])))
     modules = {}
     for name, module in {
-        "godot": "@rules_godot//godot:defs.bzl",
-        "apple": "@rules_godot//apple:defs.bzl",
-        "toolchain": "@rules_godot//toolchains:defs.bzl",
+        "godot": "@autoload_rules_godot//godot:defs.bzl",
+        "apple": "@autoload_rules_godot//apple:defs.bzl",
+        "toolchain": "@autoload_rules_godot//toolchains:defs.bzl",
     }.items():
         modules[module], _ = stardoc(directory / (name + ".textproto"))
     _, fields = stardoc(directory / "providers.textproto")
-    modules["@rules_godot//android:defs.bzl"] = android(backing["android"])
+    modules["@autoload_rules_godot//android:defs.bzl"] = android(backing["android"])
     compare(contract, modules, fields, macro_types(backing))
     print(f"{len(contract['rules'])} entries, {sum(len(s['attributes']) for s in contract['rules'].values())} attributes and {len(fields)} providers match canonical design.")
 

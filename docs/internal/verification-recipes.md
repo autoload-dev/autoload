@@ -172,11 +172,9 @@ own server, also for the commands that root-module work starts there.
 
 ## Check the standalone ruleset cutover
 
-After the final consumers switch to `@rules_godot`, drop the root's embedded ruleset
-`bazel_dep`, `local_path_override`, and its old module extensions and toolchain
-registrations in `MODULE.bazel`. Remove `//examples:android_distribution` and its
-legacy load once the last release target that names it has moved. Then run
-`bash tools/setup/check_cutover.sh`. It checks the
+The root module resolves `@autoload_rules_godot` from the tracked standalone ruleset
+in `rules_godot/`. Run `bash tools/setup/check_cutover.sh` after changing module
+resolution or migrating a consumer. It checks the
 resolved root module graph, loads the root and every add-on's targets, and runs the
 focused setup, scaffold, convention, and license tests. The engine workflows and native
 product smoke tests have their own verification entry points.

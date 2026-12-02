@@ -76,13 +76,13 @@ uv.configure(version = "0.13.5")
 # (tools/setup/pins.py).
 
 # Autoload consumers and add-ons use the tracked upstream ruleset snapshot.
-bazel_dep(name = "rules_godot", version = "0.1.0", dev_dependency = True)
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0", dev_dependency = True)
 local_path_override(
-    module_name = "rules_godot",
+    module_name = "autoload_rules_godot",
     path = "rules_godot",
 )
 
-stock = use_extension("@rules_godot//godot:stock.bzl", "stock", dev_dependency = True)
+stock = use_extension("@autoload_rules_godot//godot:stock.bzl", "stock", dev_dependency = True)
 stock.editors(
     name = "godot_stock",
     version = "4.7.2",
@@ -253,7 +253,7 @@ go_sdk = use_extension(
 )
 go_sdk.download(version = "1.27.0")
 
-cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
+cpp = use_extension("@autoload_rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
 cpp.require(classes = ["Node"])
 use_repo(cpp, "godot_cpp")
 
@@ -308,7 +308,7 @@ ios_templates(
 include("//:engines.MODULE.bazel")
 
 # Engine provenance used by the stock products and their SPDX reports.
-godot_licenses = use_repo_rule("@rules_godot//godot:licenses.bzl", "godot_licenses")
+godot_licenses = use_repo_rule("@autoload_rules_godot//godot:licenses.bzl", "godot_licenses")
 
 godot_licenses(
     name = "godot_stock_licenses",

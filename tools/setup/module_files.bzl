@@ -7,5 +7,5 @@ load("//:addons.bzl", "ADDON_REPOSITORIES")
 
 MODULE_FILES = [
     "//:module_files",
-    "@rules_godot//:module_files",
+    "@autoload_rules_godot//:module_files",
 ] + [repository + "//:module_files" for repository in ADDON_REPOSITORIES]

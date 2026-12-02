@@ -21,11 +21,11 @@ const (
 	importUnit
 )
 
-func (kind unitKind) ruleKind(gc *godotConfig) string {
+func (kind unitKind) ruleKind() string {
 	if kind == importUnit {
 		return importKind
 	}
-	return gc.contentKind()
+	return contentKind
 }
 
 // A target's sources, generated inputs and dependency choices.
@@ -33,21 +33,14 @@ type unit struct {
 	kind                 unitKind
 	existing             *rule.Rule
 	files, other, inputs []string
-	// Which attributes that Resolve sets the existing target keeps, and its deps, among
-	// which the choice of a person stays when several targets provide a reference.
-	kept              map[string]bool
-	deps, runtimeDeps []label.Label
-}
-
-// chosen returns the providers the existing target names in deps and runtime_deps.
-func (u *unit) chosen() []label.Label {
-	return append(slices.Clone(u.deps), u.runtimeDeps...)
+	// Existing deps select a provider when several targets provide a reference.
+	keptDeps bool
+	deps     []label.Label
 }
 
 // A grouping assigns the package's resources to import units by their names. The names of
-// the package's other targets, its project's and its test's are reserved: no unit takes them.
+// the project's target, other targets and the conventional suite runner are reserved.
 type grouping struct {
-	gc       *godotConfig
 	p        *packageFiles
 	units    map[string]*unit
 	claimed  map[string]bool
@@ -55,13 +48,13 @@ type grouping struct {
 }
 
 // units groups the package's resources into import units by their names. An existing
-// godot_resources target keeps the files its srcs list; the others form a unit per imported
-// asset, named after it, with a glTF's buffers and images in the glTF's, one of the GdUnit
+// content or import target keeps the files its srcs list. The others form a unit per imported
+// asset including its glTF companions, one unit for all GdUnit
 // suites, `suites`, and one per directory of the remaining resources, named after it. A file
 // that a target of another kind lists, such as a godot_addon, belongs to no unit. It returns
 // nil when an existing target's srcs are no literal list, whose files it cannot know.
-func (p *packageFiles) units(gc *godotConfig) map[string]*unit {
-	g := &grouping{gc: gc, p: p, units: map[string]*unit{}, claimed: map[string]bool{}, reserved: map[string]bool{}}
+func (p *packageFiles) units() map[string]*unit {
+	g := &grouping{p: p, units: map[string]*unit{}, claimed: map[string]bool{}, reserved: map[string]bool{}}
 	if !g.claimExisting() {
 		return nil
 	}
@@ -130,4 +123,13 @@ func (p *packageFiles) directoryUnit(dir string, test bool) string {
 	default:
 		return targetName(path.Base(p.args.Rel))
 	}
+}
+
+// defaultTestName returns the conventional name reserved for a hand-written GdUnit test.
+// A project's root package reserves `tests` because the project takes the package name.
+func (p *packageFiles) defaultTestName() string {
+	if p.prefix == "" {
+		return "tests"
+	}
+	return targetName(path.Base(p.args.Rel))
 }

@@ -16,7 +16,7 @@ class CheckoutTest(unittest.TestCase):
 
     def test_checkout_contains_the_ruleset_and_add_on_manifests(self) -> None:
         overrides = dict(checkout.overrides(self.root))
-        self.assertEqual("rules_godot", overrides["rules_godot"])
+        self.assertEqual("rules_godot", overrides["autoload_rules_godot"])
         self.assertEqual("addons/gdunit", overrides["autoload_gdunit"])
         snapshot = self.root / "rules_godot"
         self.assertTrue((snapshot / "UPSTREAM_REVISION").is_file())
@@ -27,7 +27,7 @@ class CheckoutTest(unittest.TestCase):
 
     def test_a_file_no_test_declares_is_missing(self) -> None:
         with self.assertRaises(FileNotFoundError):
-            checkout.runfile("rules_godot/undeclared.txt")
+            checkout.runfile("autoload_rules_godot/undeclared.txt")
 
     def test_the_copy_is_writable_and_leaves_the_runfiles_alone(self) -> None:
         manifest = self.root / "MODULE.bazel"

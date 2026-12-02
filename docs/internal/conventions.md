@@ -178,7 +178,7 @@ Markdown under `docs/` and in every README, except `AGENTS.md` files. Arguments 
 
 Each label resolves in exactly one module that contains its package:
 
-- `@rules_godot//` labels resolve in the tracked module under `rules_godot/`.
+- `@autoload_rules_godot//` labels resolve in the tracked module under `rules_godot/`.
 - A document inside a module resolves labels in its own module first; a document in the
   root module's consumers, such as one in `examples/`, resolves them in the root module.
 - `//:target` labels in documents of the root module and the ruleset module are consumer

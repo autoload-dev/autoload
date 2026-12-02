@@ -4,8 +4,8 @@
 # gazelle:exclude native/counter.gdextension
 
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension", "godot_import", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_project")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension", "godot_import", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_project")
 
 _LINUX = ["@platforms//os:linux"]
 

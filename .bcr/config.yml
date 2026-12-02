@@ -1,5 +1,5 @@
 # The module roots publish-to-bcr knows when no module_roots input overrides them. Every
 # release overrides them with its tag's module (publish.yaml), whose templates lie in
-# .bcr/<root>/. Use the standalone ruleset as the default release root.
+# .bcr/<root>/. Use the ruleset directory as the default release root.
 moduleRoots:
   - "rules_godot"

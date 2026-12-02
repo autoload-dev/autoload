@@ -1,5 +1,5 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@rules_godot//godot:defs.bzl", "godot_content")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 

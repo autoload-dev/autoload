@@ -4,7 +4,7 @@ load("@autoload_gdunit//third_party:archives.bzl", "ARCHIVES")
 # //gdunit assembles into the add-on.
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor_plugin")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_editor_plugin")
 
 package(
     default_package_metadata = [":package_metadata"],

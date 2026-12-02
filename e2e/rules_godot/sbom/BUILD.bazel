@@ -1,10 +1,10 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_project")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_project")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 load("//tools/artifact_tests:spdx_packages_test.bzl", "spdx_packages_test")
@@ -75,14 +75,14 @@ macos_application(
     additional_contents = {":libnode.dylib": "Frameworks"},
     bundle_id = "org.example.sbom",
     executable_name = "game",
-    ipa_post_processor = "@rules_godot//apple:install_prebuilt_engine",
+    ipa_post_processor = "@autoload_rules_godot//apple:install_prebuilt_engine",
     minimum_os_version = "12.0",
     resources = [
         ":game",
         "//examples/engines/stock:macos_payload",
     ],
     target_compatible_with = ["@platforms//os:osx"],
-    deps = ["@rules_godot//apple:packaging_main"],
+    deps = ["@autoload_rules_godot//apple:packaging_main"],
 )
 
 alias(

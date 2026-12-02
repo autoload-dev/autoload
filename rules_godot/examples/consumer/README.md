@@ -1,4 +1,4 @@
-# Use rules_godot from another module
+# Use autoload_rules_godot from another module
 
 This example resolves the repository with a relative Bzlmod override.
 The art package generates a directory and an inventory of its contents.

@@ -1,8 +1,5 @@
-// Package godot is a Gazelle language that declares the Godot projects, resources and GdUnit
-// tests of rules_godot: a godot_project beside each project.godot, a godot_resources target
-// per import unit of each Bazel package inside a project, with the dependencies its files
-// reference, and a gdunit_test for each package that holds GdUnit suites. The design, the
-// attributes it owns and its directives are in docs/internal/gazelle.md.
+// Package godot is a Gazelle language that declares Godot projects and content in
+// Bazel. See docs/internal/gazelle.md for the design and directives.
 //
 // Sections: Language, Configuration.
 package godot
@@ -31,21 +28,16 @@ const languageName = "godot"
 // extensions, which scripts reach by their resource paths.
 const (
 	projectKind           = "godot_project"
-	resourcesKind         = "godot_resources"
 	contentKind           = "godot_content"
 	importKind            = "godot_import"
-	gdunitTestKind        = "gdunit_test"
 	addonKind             = "godot_addon"
 	extensionKind         = "godot_extension"
-	legacyGodotModule     = "autoload_rules_godot"
-	rulesGodotModule      = "rules_godot"
+	rulesGodotModule      = "autoload_rules_godot"
 	rulesGodotDefs        = "//godot:defs.bzl"
-	gdunitModule          = "autoload_gdunit"
 	projectFile           = "project.godot"
 	gdignoreFile          = ".gdignore"
 	suiteBaseClass        = "GdUnitTestSuite"
 	extensionDirective    = "godot_extension"
-	testDirective         = "godot_gdunit_test"
 	formatDirective       = "godot_format_dep"
 	importEditorDirective = "godot_import_editor"
 )
@@ -73,19 +65,10 @@ func (*godotLang) Kinds() map[string]rule.KindInfo {
 	return map[string]rule.KindInfo{
 		// A target a person renamed still matches by what it declares.
 		projectKind: {
-			MatchAttrs:     []string{"config", "project_file"},
-			NonEmptyAttrs:  map[string]bool{"config": true, "project_file": true},
-			MergeableAttrs: map[string]bool{"config": true, "project_file": true},
+			MatchAttrs:     []string{"config"},
+			NonEmptyAttrs:  map[string]bool{"config": true},
+			MergeableAttrs: map[string]bool{"config": true},
 			ResolveAttrs:   map[string]bool{"deps": true},
-		},
-		resourcesKind: {
-			NonEmptyAttrs: map[string]bool{"srcs": true},
-			MergeableAttrs: map[string]bool{
-				"prefix":       true,
-				"srcs":         true,
-				"strip_prefix": true,
-			},
-			ResolveAttrs: map[string]bool{"deps": true, "runtime_deps": true},
 		},
 		contentKind: {
 			NonEmptyAttrs:  map[string]bool{"srcs": true},
@@ -97,11 +80,6 @@ func (*godotLang) Kinds() map[string]rule.KindInfo {
 			MergeableAttrs: map[string]bool{"inputs": true, "prefix": true, "srcs": true},
 			ResolveAttrs:   map[string]bool{"deps": true},
 		},
-		gdunitTestKind: {
-			MatchAttrs:     []string{"suites"},
-			NonEmptyAttrs:  map[string]bool{"suites": true},
-			MergeableAttrs: map[string]bool{"project": true, "suites": true},
-		},
 		addonKind:     {},
 		extensionKind: {},
 	}
@@ -111,29 +89,16 @@ func (l *godotLang) Loads() []rule.LoadInfo {
 	return l.ApparentLoads(func(string) string { return "" })
 }
 
-// ApparentLoads names the rules' files by the repositories under which the module that
-// runs Gazelle sees autoload_rules_godot and autoload_gdunit.
+// ApparentLoads uses the apparent repository name of autoload_rules_godot.
 func (*godotLang) ApparentLoads(moduleToApparentName func(string) string) []rule.LoadInfo {
-	repository := func(module string) string {
-		if name := moduleToApparentName(module); name != "" {
-			return name
-		}
-		return module
+	repository := moduleToApparentName(rulesGodotModule)
+	if repository == "" {
+		repository = rulesGodotModule
 	}
-	return []rule.LoadInfo{
-		{
-			Name:    "@" + repository(rulesGodotModule) + rulesGodotDefs,
-			Symbols: []string{projectKind, contentKind, importKind},
-		},
-		{
-			Name:    "@" + repository(legacyGodotModule) + rulesGodotDefs,
-			Symbols: []string{resourcesKind},
-		},
-		{
-			Name:    "@" + repository(gdunitModule) + "//gdunit:defs.bzl",
-			Symbols: []string{gdunitTestKind},
-		},
-	}
+	return []rule.LoadInfo{{
+		Name:    "@" + repository + rulesGodotDefs,
+		Symbols: []string{projectKind, contentKind, importKind},
+	}}
 }
 
 func (*godotLang) Fix(*config.Config, *rule.File) {}
@@ -154,13 +119,8 @@ type godotConfig struct {
 	// Whether the language generates in the directory: `# gazelle:godot_extension
 	// enabled|disabled`.
 	enabled bool
-	// Whether the language declares GdUnit tests: `# gazelle:godot_gdunit_test
-	// enabled|disabled`.
-	tests bool
 	// The project the directory belongs to, nil outside every project.
 	project *project
-	// The native replacement project kind and the editor for generated import targets.
-	replacement  bool
 	importEditor string
 	// Whether Godot skips the directory: it or a directory above holds a .gdignore, or its
 	// name begins with a dot.
@@ -176,7 +136,7 @@ func getConfig(c *config.Config) *godotConfig {
 	if gc, ok := c.Exts[languageName].(*godotConfig); ok {
 		return gc
 	}
-	return &godotConfig{enabled: true, tests: true}
+	return &godotConfig{enabled: true}
 }
 
 func (*godotLang) RegisterFlags(*flag.FlagSet, string, *config.Config) {}
@@ -184,16 +144,12 @@ func (*godotLang) RegisterFlags(*flag.FlagSet, string, *config.Config) {}
 func (*godotLang) CheckFlags(*flag.FlagSet, *config.Config) error { return nil }
 
 func (*godotLang) KnownDirectives() []string {
-	return []string{extensionDirective, testDirective, formatDirective, importEditorDirective}
+	return []string{extensionDirective, formatDirective, importEditorDirective}
 }
 
 func (*godotLang) Configure(c *config.Config, rel string, f *rule.File) {
 	gc := *getConfig(c)
 	gc.rel, gc.repo = rel, c.RepoName
-	mapping := c.KindMap[projectKind]
-	// New projects generate the public rules_godot API. An explicit mapping can
-	// still select the embedded API during a staged consumer migration.
-	gc.replacement = !(mapping.KindName == projectKind && mapping.KindLoad == "@"+legacyGodotModule+rulesGodotDefs)
 	if f != nil {
 		gc.applyDirectives(f.Directives)
 	}
@@ -215,8 +171,6 @@ func (gc *godotConfig) applyDirectives(directives []rule.Directive) {
 		switch d.Key {
 		case extensionDirective:
 			gc.enabled = d.Value != "disabled"
-		case testDirective:
-			gc.tests = d.Value != "disabled"
 		case importEditorDirective:
 			editor, err := label.Parse(strings.TrimSpace(d.Value))
 			if err != nil || editor.Relative {
@@ -260,26 +214,12 @@ func isHidden(rel string) bool {
 	return rel != "" && strings.HasPrefix(path.Base(rel), ".")
 }
 
-func (gc *godotConfig) projectConfigAttr() string {
-	if gc.replacement {
-		return "config"
-	}
-	return "project_file"
-}
-
-func (gc *godotConfig) contentKind() string {
-	if gc.replacement {
-		return contentKind
-	}
-	return resourcesKind
-}
-
 // projectName returns the name of the project's godot_project: the existing one's, else the
 // directory's name.
 func (gc *godotConfig) projectName(c *config.Config, f *rule.File) string {
 	if f != nil {
 		for _, r := range f.Rules {
-			if isKind(c, r, projectKind) && strings.TrimPrefix(r.AttrString(gc.projectConfigAttr()), ":") == projectFile {
+			if isKind(c, r, projectKind) && strings.TrimPrefix(r.AttrString("config"), ":") == projectFile {
 				return r.Name()
 			}
 		}

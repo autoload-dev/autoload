@@ -1,9 +1,9 @@
 # Releasing
 
 Each Bazel module of this repository is released on its own: the ruleset
-`rules_godot` in [`rules_godot/`](../../rules_godot) and the add-on modules in
+`autoload_rules_godot` in [`rules_godot/`](../../rules_godot) and the add-on modules in
 [`addons/`](../../addons). A release is a tag `<module>-vX.Y.Z`, such as
-`rules_godot-v0.1.0` or `autoload_firebase-v0.1.0`: the module's name from its
+`autoload_rules_godot-v0.2.0` or `autoload_firebase-v0.1.0`: the module's name from its
 `MODULE.bazel`, `-v` and the version. The release workflow runs for every tag that matches
 `*-v*.*.*`.
 [release_module.py](../../tools/ci/release_module.py) derives the rest from the tag: the
@@ -46,14 +46,15 @@ python3 -m tools.ci.release_archive --registry addons/gdunit
 ```
 
 The first command reads the checkout. The other two extract the module from Git `HEAD`.
-The checkout and local archive tests resolve `rules_godot` to the tracked snapshot.
+The checkout and local archive tests resolve `autoload_rules_godot` to the tracked snapshot.
 Registry mode resolves the declared ruleset release. Add-on archives carry no checkout override.
 
 ## Ruleset archive
 
-The tag `rules_godot-v0.1.0` takes its sources from `rules_godot/` and registry templates from
-`.bcr/rules_godot/`. Keep the Autoload license, registry smoke and package metadata when
-refreshing the snapshot.
+The tag `autoload_rules_godot-v0.2.0` takes its sources from `rules_godot/` and registry templates from
+`.bcr/rules_godot/`. It produces `autoload_rules_godot-0.2.0.tar.gz` with the strip prefix
+`autoload_rules_godot-0.2.0`. Keep the Autoload license, registry smoke and package metadata
+when refreshing the snapshot.
 
 ```sh
 python3 -m tools.ci.release_archive --registry rules_godot
@@ -68,8 +69,8 @@ See the [BCR contribution guidelines](https://github.com/bazelbuild/bazel-centra
 
 ```sh
 git switch main && git pull
-git tag rules_godot-v0.1.0
-git push origin rules_godot-v0.1.0
+git tag autoload_rules_godot-v0.2.0
+git push origin autoload_rules_godot-v0.2.0
 ```
 
 Then open the registry pull request, check the presubmit and click **Ready for review**:
@@ -86,7 +87,7 @@ Every archive holds its module's directory at its root, under `<module>-X.Y.Z/`,
 module's `LICENSE`: `aspect generate` writes it as a copy of the repository's, and the
 module's package metadata names it as its license's text. Each module's `.gitattributes`
 leaves every `tests/` directory out of it (release-archives-without-tests); the ruleset's also
-leaves out its guides in `docs/` and the link to the repository's Bazelisk wrapper. `bcr/`
+leaves out its standalone examples and keeps the guides referenced by its README. `bcr/`
 stays in, because the registry's presubmit builds the module's registry test module,
 `bcr/<name>/`, from the archive (registry-test-module-in-bcr). Each test module is a
 consumer of its module with a flat project and an explicit pack target.
@@ -98,9 +99,8 @@ is published when its tag is pushed. `.bcr/config.yml` lists only the ruleset: e
 names its module root itself (`publish.yaml`).
 
 The registry runs the test module on Linux and macOS with Bazel 9
-([presubmit.yml](../../.bcr/rules_godot/presubmit.yml)). A first submission and any later change to
-`presubmit.yml` beyond platforms and Bazel versions wait for a registry maintainer to start
-the presubmit.
+([presubmit.yml](../../.bcr/rules_godot/presubmit.yml)). Changes to `presubmit.yml` beyond
+platforms and Bazel versions wait for a registry maintainer to start the presubmit.
 
 ## One-time setup
 

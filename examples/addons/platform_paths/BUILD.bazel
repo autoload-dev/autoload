@@ -1,7 +1,7 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_platform_paths//platform_paths/native/backends/android:plugin.bzl", "platform_paths_android_plugin")
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
 load("//examples/engines/stock:android_app.bzl", "stock_android_app")
 load("//examples/engines/stock:ios_app.bzl", "stock_ios_simulator_app")
 load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")

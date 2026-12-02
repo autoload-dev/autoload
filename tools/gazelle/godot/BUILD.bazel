@@ -2,7 +2,7 @@ load("@gazelle//:def.bzl", "gazelle_binary", "gazelle_generation_test")
 load("@rules_go//go:def.bzl", "go_library")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 
-# The Gazelle language that declares Godot projects, resources and GdUnit tests
+# The Gazelle language that declares Godot projects, content and imports
 # (docs/internal/gazelle.md).
 go_library(
     name = "godot",
@@ -15,7 +15,6 @@ go_library(
         "ownership.go",
         "resolve.go",
         "scanner.go",
-        "tests.go",
         "units.go",
     ],
     data = [":scanner"],
@@ -75,7 +74,7 @@ gazelle_generation_test(
     test_data = glob(["testdata/**"]),
 )
 
-# A second run over the project and replacement fixtures as the first run left them changes nothing.
+# A second run over the mapped and unmapped project fixtures as the first run left them changes nothing.
 gazelle_generation_test(
     name = "second_run_test",
     size = "small",

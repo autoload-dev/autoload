@@ -11,7 +11,7 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_android", version = "0.8.1")
 bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
-bazel_dep(name = "rules_godot", version = "0.1.0")
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
 
 # Android: the Sentry Android SDK that Sentry for Godot's export plugin adds to a Gradle

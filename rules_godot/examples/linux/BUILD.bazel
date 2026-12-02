@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_linux_distribution", "godot_pack_test", "godot_prebuilt_engine")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_linux_distribution", "godot_pack_test", "godot_prebuilt_engine")
 
 exports_files(["expected.json"])
 

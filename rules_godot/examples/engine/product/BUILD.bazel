@@ -1,6 +1,6 @@
 load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
-load("@rules_godot//godot:defs.bzl", "godot_pack_test")
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack_test")
 load("//examples/stock/upstream:macos_product.bzl", "MACOS", "macos_pack_file")
 
 godot_apple_link(

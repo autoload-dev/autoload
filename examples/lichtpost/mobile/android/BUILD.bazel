@@ -1,6 +1,6 @@
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
 load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
-load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 load(":release.bzl", "android_app_bundle_release")

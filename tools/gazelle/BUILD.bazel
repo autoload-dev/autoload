@@ -2,7 +2,7 @@ load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
 
 # Gazelle with the languages this repository generates BUILD declarations with: `starlark`,
 # the bzl_library targets of bazel_skylib's plugin, which this module patches (MODULE.bazel),
-# and `godot`, the Godot projects, resources and GdUnit tests of the examples and the
+# and `godot`, the Godot projects, content and imports of the examples and the
 # consumer scenarios (godot/, docs/internal/gazelle.md).
 gazelle_binary(
     name = "gazelle_binary",

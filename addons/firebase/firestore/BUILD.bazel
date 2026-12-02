@@ -1,6 +1,6 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension")
 
 package(default_visibility = ["//visibility:private"])
 

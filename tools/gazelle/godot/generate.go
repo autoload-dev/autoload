@@ -14,7 +14,7 @@ import (
 
 // ==== Generation ==============================================================
 
-// What Resolve receives for a godot_resources target: the references of its files, the
+// What Resolve receives for a content target: the references of its files, the
 // res:// paths their other literals name, and the unit, with the attributes that Resolve sets
 // which the existing target keeps. Gazelle resolves the generated target before it merges it
 // into the existing one, so only generation sees a `# keep`.
@@ -48,19 +48,14 @@ func (l *godotLang) generatePackage(p *packageFiles, gc *godotConfig) language.G
 	var result language.GenerateResult
 	if p.prefix == "" {
 		existing := p.existingProject()
-		r := p.projectRule(gc, existing)
+		r := p.projectRule(existing)
 		add(&result, r, l.projectImports(p, r, existing))
 	}
-	units := p.units(gc)
+	units := p.units()
 	if units == nil {
 		return result
 	}
-	suites := p.addResources(&result, units, gc)
-	if gc.tests && !gc.replacement {
-		if name, ok := p.testName(suites); ok {
-			add(&result, p.testRule(name, suites), nil)
-		}
-	}
+	p.addResources(&result, units, gc)
 	return result
 }
 
@@ -74,50 +69,38 @@ func add(result *language.GenerateResult, r *rule.Rule, imports interface{}) {
 	result.Imports = append(result.Imports, imports)
 }
 
-// addResources declares the units in the order of their names, an empty one as empty, and
-// returns the labels of those that hold suites.
-func (p *packageFiles) addResources(result *language.GenerateResult, units map[string]*unit, gc *godotConfig) []string {
-	var suites []string
+// addResources declares the units in the order of their names, an empty one as empty.
+func (p *packageFiles) addResources(result *language.GenerateResult, units map[string]*unit, gc *godotConfig) {
 	for _, name := range slices.Sorted(maps.Keys(units)) {
 		u := units[name]
 		if len(u.files) == 0 && len(u.other) == 0 {
-			result.Empty = append(result.Empty, rule.NewRule(u.kind.ruleKind(gc), name))
+			result.Empty = append(result.Empty, rule.NewRule(u.kind.ruleKind(), name))
 			continue
 		}
 		r, imports := p.resourcesRule(name, u, gc)
 		add(result, r, imports)
-		if slices.ContainsFunc(u.files, p.isSuite) {
-			suites = append(suites, ":"+name)
-		}
 	}
-	return suites
 }
 
 // ==== Targets =================================================================
 
-func (p *packageFiles) projectRule(gc *godotConfig, existing *rule.Rule) *rule.Rule {
+func (p *packageFiles) projectRule(existing *rule.Rule) *rule.Rule {
 	r := rule.NewRule(projectKind, p.project.label.Name)
-	r.SetAttr(gc.projectConfigAttr(), projectFile)
-	if p.args.File == nil || gc.replacement {
-		if existing == nil {
-			r.SetAttr("visibility", p.projectVisibility())
-		}
+	r.SetAttr("config", projectFile)
+	if existing == nil {
+		r.SetAttr("visibility", p.projectVisibility())
 	}
 	return r
 }
 
 func (l *godotLang) projectImports(p *packageFiles, r, existing *rule.Rule) interface{} {
-	if !getConfig(p.args.Config).replacement {
-		preserveDeps(r, existing)
-		return nil
-	}
 	u := &unit{}
 	if existing != nil {
 		if existing.ShouldKeep() {
 			return nil
 		}
 		p.existingDeps(u, existing)
-		if u.kept["deps"] {
+		if u.keptDeps {
 			preserveDeps(r, existing)
 			return nil
 		}
@@ -149,7 +132,7 @@ func (p *packageFiles) projectVisibility() []string {
 
 // resourcesRule declares a unit and gathers the references of its files.
 func (p *packageFiles) resourcesRule(name string, u *unit, gc *godotConfig) (*rule.Rule, unitImports) {
-	r := rule.NewRule(u.kind.ruleKind(gc), name)
+	r := rule.NewRule(u.kind.ruleKind(), name)
 	r.SetAttr("srcs", p.unitSources(u))
 	if p.prefix != "" {
 		r.SetAttr("prefix", p.prefix)
@@ -157,9 +140,7 @@ func (p *packageFiles) resourcesRule(name string, u *unit, gc *godotConfig) (*ru
 	if u.kind == importUnit {
 		p.importAttributes(r, u, gc)
 	}
-	if gc.replacement {
-		p.replacementAttributes(r, u)
-	}
+	p.contentAttributes(r, u)
 	return r, p.resourceImports(u)
 }
 
@@ -185,11 +166,11 @@ func (p *packageFiles) resourceImports(u *unit) unitImports {
 	return imports
 }
 
-func (p *packageFiles) replacementAttributes(r *rule.Rule, u *unit) {
+func (p *packageFiles) contentAttributes(r *rule.Rule, u *unit) {
 	if u.existing == nil {
 		r.SetAttr("visibility", p.projectVisibility())
 	}
-	if u.kept["deps"] {
+	if u.keptDeps {
 		preserveDeps(r, u.existing)
 	}
 }

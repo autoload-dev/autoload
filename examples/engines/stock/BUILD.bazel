@@ -1,5 +1,5 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_engine", "godot_prebuilt_engine")
 load("@rules_cc//cc:cc_import.bzl", "cc_import")
-load("@rules_godot//godot:defs.bzl", "godot_engine", "godot_prebuilt_engine")
 
 exports_files([
     "ios_templates.BUILD.bazel",

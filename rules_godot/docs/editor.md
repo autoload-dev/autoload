@@ -1,6 +1,6 @@
 # Editor, import, editor export, and framework tests
 
-All five rules are loaded from `@rules_godot//godot:defs.bzl`. The built-in
+All five rules are loaded from `@autoload_rules_godot//godot:defs.bzl`. The built-in
 implementations use the ordinary upstream Godot CLI. Examples use stock Godot
 4.7.2 on macOS ARM64; Linux launchers are available when the targets provide a
 Linux editor. The generated POSIX launchers are not Windows launchers.

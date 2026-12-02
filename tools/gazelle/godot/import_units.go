@@ -23,20 +23,15 @@ func (g *grouping) addGLTF(name string) {
 	u := g.addAsset(name)
 	for _, member := range g.p.scans[name].Members {
 		if file, ok := g.p.fileOf(member); ok && !g.claimed[file] {
-			if u.kind == importUnit {
-				u.inputs = append(u.inputs, file)
-			} else {
-				u.files = append(u.files, file)
-			}
+			u.inputs = append(u.inputs, file)
 			g.claim(file)
 		}
 	}
 }
 
 func (g *grouping) isAsset(name string) bool {
-	asset := g.p.isAsset(name)
-	if !asset || !g.gc.replacement {
-		return asset
+	if !g.p.isAsset(name) {
+		return false
 	}
 	importer := g.p.scans[name+".import"].Importer
 	return importer != "keep" && importer != "skip"
@@ -45,9 +40,7 @@ func (g *grouping) isAsset(name string) bool {
 func (g *grouping) addAsset(file string) *unit {
 	u := g.unit(g.assetName(file))
 	g.addFile(u, file)
-	if g.gc.replacement {
-		u.kind = importUnit
-	}
+	u.kind = importUnit
 	return u
 }
 

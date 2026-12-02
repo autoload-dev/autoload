@@ -49,7 +49,7 @@ def observe(bazel, file, labels, flags=()):
 
 
 def support_labels(contract, bazel, file):
-    expected = {key.removeprefix("@rules_godot"): role for key, role in contract["support"].items()}
+    expected = {key.removeprefix("@autoload_rules_godot"): role for key, role in contract["support"].items()}
     public = set(run(bazel, "query",
         'attr("visibility", ".*//visibility:public.*", kind("rule", set(//apple:all //profiles:all //toolchains:all)))'
     ).splitlines())

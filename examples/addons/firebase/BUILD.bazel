@@ -1,10 +1,10 @@
-# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_firebase//analytics/native/backends/android:plugin.bzl", "firebase_analytics_android_plugin")
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
 load("@autoload_firebase//core/native/backends/android:plugin.bzl", "firebase_core_android_plugin")
 load("@autoload_firebase//firestore/native/backends/android:plugin.bzl", "firebase_firestore_android_plugin")
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
 load("//examples/engines/stock:android_app.bzl", "stock_android_app")
 load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 

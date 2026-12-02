@@ -1,6 +1,6 @@
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
 
 godot_dart_extension(
     name = "dart",

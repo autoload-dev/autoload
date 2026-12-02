@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_asset_set")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_asset_set")
 load(":generator.bzl", "generate_model")
 
 package(default_visibility = ["//visibility:public"])

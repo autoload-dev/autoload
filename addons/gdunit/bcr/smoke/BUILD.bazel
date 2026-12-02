@@ -1,5 +1,5 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_project")
 
 # An independent consumer using the same public APIs as an application.
 godot_project(name = "smoke")

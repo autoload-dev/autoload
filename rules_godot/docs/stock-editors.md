@@ -3,7 +3,7 @@
 A consumer can fetch the pinned Godot 4.7.2 editor on demand. In `MODULE.bazel`:
 
 ```starlark
-stock = use_extension("@rules_godot//godot:stock.bzl", "stock")
+stock = use_extension("@autoload_rules_godot//godot:stock.bzl", "stock")
 stock.editors(name = "godot_stock", version = "4.7.2")
 use_repo(stock, "godot_stock")
 ```

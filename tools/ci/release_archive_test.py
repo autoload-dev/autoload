@@ -33,14 +33,14 @@ class ReleaseArchiveTest(unittest.TestCase):
             presubmit.write_text('bcr_test_module:\n  module_path: "bcr/smoke"\n')
             ruleset = root / "rules_godot"
             ruleset.mkdir()
-            (ruleset / "MODULE.bazel").write_text('module(name = "rules_godot")')
+            (ruleset / "MODULE.bazel").write_text('module(name = "autoload_rules_godot")')
             archive_dir = root / "archive-test"
             addon = archive_dir / "archive/release"
             smoke = addon / "bcr/smoke"
             smoke.mkdir(parents=True)
-            override = f"--override_module=rules_godot={ruleset}"
-            regular = 'bazel_dep(name = "rules_godot")'
-            test_only = 'bazel_dep(name = "rules_godot", dev_dependency = True)'
+            override = f"--override_module=autoload_rules_godot={ruleset}"
+            regular = 'bazel_dep(name = "autoload_rules_godot")'
+            test_only = 'bazel_dep(name = "autoload_rules_godot", dev_dependency = True)'
             unrelated = 'bazel_dep(name = "other_module")'
             for addon_dependency, smoke_dependency, expected in (
                 (regular, unrelated, [override]),

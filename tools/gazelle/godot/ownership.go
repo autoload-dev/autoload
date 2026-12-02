@@ -1,14 +1,13 @@
 package godot
 
 import (
-	"log"
 	"reflect"
 	"slices"
 
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )
 
-// claimExisting gives each existing godot_resources target the files it lists, claims the
+// claimExisting gives each existing content or import target the files it lists, claims the
 // files other targets list in any attribute, and reserves the names of the targets it leaves
 // alone: those of other kinds, kept ones and those without files to list. It reports false
 // for srcs that are no literal list.
@@ -22,9 +21,6 @@ func (g *grouping) claimExisting() bool {
 		case kind == unmanagedUnit:
 			g.reserve(r)
 		case opaqueSources(r, kind):
-			if !g.gc.replacement {
-				log.Printf("%s: a godot_resources target's srcs are no list of files; leaving the package's resources as they are", g.p.args.Rel)
-			}
 			return false
 		case g.isManual(r):
 			g.reserve(r)
@@ -65,9 +61,6 @@ func (g *grouping) addExisting(r *rule.Rule, kind unitKind) {
 }
 
 func (g *grouping) manualMapping(r *rule.Rule) bool {
-	if !g.gc.replacement {
-		return false
-	}
 	return r.Attr("remap") != nil || r.Attr("strip_prefix") != nil ||
 		r.Attr("prefix") != nil && r.AttrString("prefix") != g.p.prefix
 }
@@ -86,22 +79,18 @@ func opaqueAttr(r *rule.Rule, key string) bool {
 }
 
 func (g *grouping) managedKind(r *rule.Rule) unitKind {
-	if isKind(g.p.args.Config, r, g.gc.contentKind()) {
+	if isKind(g.p.args.Config, r, contentKind) {
 		return contentUnit
 	}
-	if g.gc.replacement && isKind(g.p.args.Config, r, importKind) {
+	if isKind(g.p.args.Config, r, importKind) {
 		return importUnit
 	}
 	return unmanagedUnit
 }
 
 func (p *packageFiles) existingDeps(u *unit, r *rule.Rule) {
-	u.kept = keptResolveAttrs(r)
-	if getConfig(p.args.Config).replacement && opaqueAttr(r, "deps") {
-		u.kept["deps"] = true
-	}
+	u.keptDeps = keepsDeps(r) || opaqueAttr(r, "deps")
 	u.deps = p.absolute(r.AttrStrings("deps"))
-	u.runtimeDeps = p.absolute(r.AttrStrings("runtime_deps"))
 }
 
 func (g *grouping) importInputs(inputs []string) []string {

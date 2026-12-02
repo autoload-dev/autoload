@@ -1,6 +1,6 @@
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@rules_apple//apple:ios.bzl", "ios_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(":release.bzl", "ios_simulator_release")
 
 godot_apple_link(

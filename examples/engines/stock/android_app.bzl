@@ -1,7 +1,7 @@
 """Compose stock Android demo APKs and App Bundles with their native dependencies."""
 
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
-load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 
 def stock_android_app(name, application_id, display_name, pack, extensions, plugins = [], resources = [], manifest_values = {}):

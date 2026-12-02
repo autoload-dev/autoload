@@ -1,10 +1,10 @@
-"""An independent consumer of the Autoload rules_godot release archive."""
+"""An independent consumer of the autoload_rules_godot release archive."""
 
 module(name = "rules_godot_bcr_smoke")
 
-bazel_dep(name = "rules_godot", version = "0.1.0")
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
 local_path_override(
-    module_name = "rules_godot",
+    module_name = "autoload_rules_godot",
     path = "../..",
 )
 

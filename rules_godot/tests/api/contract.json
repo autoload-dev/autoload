@@ -1,7 +1,7 @@
 {
   "rules": {
     "godot_android_assets": {
-      "module": "@rules_godot//android:defs.bzl",
+      "module": "@autoload_rules_godot//android:defs.bzl",
       "returns": "Files",
       "attributes": {
         "assets_dir": [
@@ -15,7 +15,7 @@
       }
     },
     "godot_android_runtime": {
-      "module": "@rules_godot//android:defs.bzl",
+      "module": "@autoload_rules_godot//android:defs.bzl",
       "returns": "AndroidLibrary",
       "attributes": {
         "extensions": [
@@ -29,7 +29,7 @@
       }
     },
     "godot_apple_link": {
-      "module": "@rules_godot//apple:defs.bzl",
+      "module": "@autoload_rules_godot//apple:defs.bzl",
       "returns": "CcInfo",
       "attributes": {
         "extensions": [
@@ -43,7 +43,7 @@
       }
     },
     "godot_asset_set": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotContentInfo",
       "attributes": {
         "directory": [
@@ -57,7 +57,7 @@
       }
     },
     "godot_content": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotContentInfo",
       "attributes": {
         "deps": [
@@ -83,7 +83,7 @@
       }
     },
     "godot_content_profile": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotProfileInfo",
       "attributes": {
         "feature_tags": [
@@ -101,7 +101,7 @@
       }
     },
     "godot_editor": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "DefaultInfo",
       "attributes": {
         "editor": [
@@ -123,7 +123,7 @@
       }
     },
     "godot_editor_plugin": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotEditorPluginInfo",
       "attributes": {
         "config": [
@@ -149,7 +149,7 @@
       }
     },
     "godot_engine": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotEditorInfo | GodotTemplateInfo",
       "attributes": {
         "build_options": [
@@ -179,7 +179,7 @@
       }
     },
     "godot_export_pack": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotPackInfo",
       "attributes": {
         "editor": [
@@ -208,7 +208,7 @@
         ],
         "profile": [
           "label",
-          "@rules_godot//profiles:portable"
+          "@autoload_rules_godot//profiles:portable"
         ],
         "project": [
           "label",
@@ -217,7 +217,7 @@
       }
     },
     "godot_extension_binding": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotBindingInfo",
       "attributes": {
         "companions": [
@@ -239,7 +239,7 @@
       }
     },
     "godot_gdextension": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotContentInfo + GodotExtensionInfo",
       "attributes": {
         "descriptor": [
@@ -257,7 +257,7 @@
       }
     },
     "godot_import": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotContentInfo",
       "attributes": {
         "config": [
@@ -311,7 +311,7 @@
       }
     },
     "godot_linux_distribution": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotDesktopInfo",
       "attributes": {
         "downloads": [
@@ -333,7 +333,7 @@
       }
     },
     "godot_pack": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotPackInfo",
       "attributes": {
         "against": [
@@ -346,7 +346,7 @@
         ],
         "profile": [
           "label",
-          "@rules_godot//profiles:portable"
+          "@autoload_rules_godot//profiles:portable"
         ],
         "project": [
           "label",
@@ -359,7 +359,7 @@
       }
     },
     "godot_pack_test": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "TestResult",
       "attributes": {
         "app": [
@@ -381,7 +381,7 @@
       }
     },
     "godot_prebuilt_engine": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotEditorInfo | GodotTemplateInfo",
       "attributes": {
         "artifact": [
@@ -407,7 +407,7 @@
       }
     },
     "godot_project": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotProjectInfo",
       "attributes": {
         "config": [
@@ -429,7 +429,7 @@
       }
     },
     "godot_test": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "TestResult",
       "attributes": {
         "adapter": [
@@ -459,7 +459,7 @@
       }
     },
     "godot_tools_toolchain": {
-      "module": "@rules_godot//toolchains:defs.bzl",
+      "module": "@autoload_rules_godot//toolchains:defs.bzl",
       "returns": "ToolchainInfo",
       "attributes": {
         "api_version": [
@@ -473,7 +473,7 @@
       }
     },
     "godot_web_distribution": {
-      "module": "@rules_godot//godot:defs.bzl",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "DefaultInfo",
       "attributes": {
         "downloads": [
@@ -565,9 +565,9 @@
     ]
   },
   "support": {
-    "@rules_godot//apple:install_prebuilt_engine": "Executable",
-    "@rules_godot//apple:packaging_main": "CcInfo",
-    "@rules_godot//profiles:portable": "GodotProfileInfo",
-    "@rules_godot//toolchains:tools_type": "ToolchainType"
+    "@autoload_rules_godot//apple:install_prebuilt_engine": "Executable",
+    "@autoload_rules_godot//apple:packaging_main": "CcInfo",
+    "@autoload_rules_godot//profiles:portable": "GodotProfileInfo",
+    "@autoload_rules_godot//toolchains:tools_type": "ToolchainType"
   }
 }

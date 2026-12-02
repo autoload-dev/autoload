@@ -170,7 +170,7 @@ class PinsTest(unittest.TestCase):
         self.assertIn("consumer/MODULE.bazel: bazel_dep:rules_android is 0.9.0", output)
 
     def test_the_ruleset_version_is_no_pin(self) -> None:
-        dependency = 'bazel_dep(name = "rules_godot", version = "{}")\n'
+        dependency = 'bazel_dep(name = "autoload_rules_godot", version = "{}")\n'
         for module, version in (("examples", "0.0.0"), ("tests", "0.1.1")):
             self.write(
                 module,

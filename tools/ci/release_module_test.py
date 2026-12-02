@@ -17,7 +17,9 @@ class ReleaseModuleTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         (self.root / "rules_godot").mkdir()
-        (self.root / "rules_godot/MODULE.bazel").write_text(module("rules_godot"))
+        (self.root / "rules_godot/MODULE.bazel").write_text(
+            module("autoload_rules_godot")
+        )
         (self.root / ".bcr/rules_godot").mkdir(parents=True)
         (self.root / ".bcr/rules_godot/metadata.template.json").write_text("{}")
         for directory, name in (
@@ -33,9 +35,9 @@ class ReleaseModuleTest(unittest.TestCase):
         self,
     ) -> None:
         self.assertEqual(
-            describe("rules_godot-v0.2.0", self.root),
+            describe("autoload_rules_godot-v0.2.0", self.root),
             {
-                "name": "rules_godot",
+                "name": "autoload_rules_godot",
                 "version": "0.2.0",
                 "root": "rules_godot",
                 "bcr": "true",
@@ -54,7 +56,12 @@ class ReleaseModuleTest(unittest.TestCase):
         self.assertEqual(describe("autoload_gadget-v0.1.0", self.root)["bcr"], "false")
 
     def test_unknown_modules_and_malformed_tags_are_refused(self) -> None:
-        for tag in ("autoload_other-v0.1.0", "v0.1.1", "autoload_widget-0.1.0"):
+        for tag in (
+            "autoload_other-v0.1.0",
+            "autoload_widget-0.1.0",
+            "rules_godot-v0.2.0",
+            "v0.1.1",
+        ):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 describe(tag, self.root)
 

@@ -1,9 +1,9 @@
 # Keep the fixture on explicit replacement declarations during the Gazelle cutover.
 # gazelle:godot_extension disabled
 
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_editor", "godot_pack", "godot_project")
 load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_godot//apple:defs.bzl", "godot_apple_link")
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor", "godot_pack", "godot_project")
 
 package(default_visibility = ["//e2e/rules_godot/patched_engine:__subpackages__"])
 

@@ -1,5 +1,5 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
 
 # Pack the extension descriptor and build the desktop binding in a separate workspace.
 godot_project(

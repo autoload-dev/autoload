@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Run from any directory after the last consumers have switched to rules_godot.
+# Check that the root and add-on consumers use the tracked ruleset snapshot.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 graph=$(bazel mod graph --color=no)
-if [[ $graph =~ autoload_rules_godot@ ]]; then
-    printf '%s\n' 'The root module graph still contains autoload_rules_godot.' >&2
+if [[ $graph =~ (^|[^[:alnum:]_.-])rules_godot@ ]]; then
+    printf '%s\n' 'The root module graph contains the separate rules_godot module.' >&2
+    exit 1
+fi
+
+location=$(bazel query '@autoload_rules_godot//:MODULE.bazel' --output=location)
+if [[ ! -f rules_godot/UPSTREAM_REVISION || ! ${location%%:*} -ef rules_godot/MODULE.bazel ]]; then
+    printf '%s\n' '@autoload_rules_godot must resolve to the tracked snapshot in rules_godot/.' >&2
     exit 1
 fi
 

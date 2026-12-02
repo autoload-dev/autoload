@@ -1,7 +1,7 @@
 """Declare GdUnit4 tests using rules_godot's executable adapter protocol."""
 
-load("@rules_godot//godot:defs.bzl", "godot_content", "godot_test")
-load("@rules_godot//godot:providers.bzl", "GodotContentInfo")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_test")
+load("@autoload_rules_godot//godot:providers.bzl", "GodotContentInfo")
 
 visibility("//...")
 

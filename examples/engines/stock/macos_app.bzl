@@ -27,10 +27,10 @@ def stock_macos_app(name, bundle_id, pack, additional_contents):
         additional_contents = additional_contents,
         bundle_id = bundle_id,
         executable_name = "game",
-        ipa_post_processor = Label("@rules_godot//apple:install_prebuilt_engine"),
+        ipa_post_processor = Label("@autoload_rules_godot//apple:install_prebuilt_engine"),
         minimum_os_version = "12.0",
         resources = [":" + resource, Label("//examples/engines/stock:macos_payload")],
         tags = ["manual"],
         target_compatible_with = macos,
-        deps = [Label("@rules_godot//apple:packaging_main")],
+        deps = [Label("@autoload_rules_godot//apple:packaging_main")],
     )

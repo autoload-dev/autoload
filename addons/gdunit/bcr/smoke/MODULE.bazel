@@ -8,9 +8,9 @@ local_path_override(
     path = "../..",
 )
 
-bazel_dep(name = "rules_godot", version = "0.1.0")
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
 
-stock = use_extension("@rules_godot//godot:stock.bzl", "stock")
+stock = use_extension("@autoload_rules_godot//godot:stock.bzl", "stock")
 stock.editors(
     name = "godot_stock",
     version = "4.7.2",

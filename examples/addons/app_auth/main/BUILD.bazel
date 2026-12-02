@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_content")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/app_auth:__subpackages__"])
 

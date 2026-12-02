@@ -1,7 +1,11 @@
-# rules_godot
+# autoload_rules_godot
 
-Build Godot projects as Bazel targets. Content producers name resources under
-`res://`. A base pack, an editor workspace, a framework test and each native
+Autoload's third-party Bazel module builds Godot projects as Bazel targets.
+The [consumer manifest](examples/consumer/MODULE.bazel) declares
+`bazel_dep(name = "autoload_rules_godot", version = "0.2.0")` and resolves
+the module from this checkout.
+
+Content producers name resources under `res://`. A base pack, an editor workspace, a framework test and each native
 product can consume the same project. An engine label selects a stock binary
 or a source build with project-specific modules.
 
@@ -22,7 +26,7 @@ A project owns `project.godot`. The default resolves in the calling BUILD
 package. The following two targets produce a standalone PCK and its inventory.
 
 ```starlark
-load("@rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
 
 godot_project(name = "game", srcs = ["main.gd", "main.gd.uid", "main.tscn"])
 godot_pack(name = "base", project = ":game")

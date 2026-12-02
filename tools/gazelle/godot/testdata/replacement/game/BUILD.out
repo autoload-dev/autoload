@@ -1,4 +1,4 @@
-load("@rules_godot//godot:defs.bzl", "godot_project")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_project")
 
 # gazelle:godot_import_editor @stock//:editor
 

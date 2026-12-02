@@ -1,7 +1,7 @@
 # Examples
 
 This directory of the repository's root module teaches consumers to use the public rules,
-through public `@rules_godot` labels only. Applications such as Lichtpost are
+through public `@autoload_rules_godot` labels only. Applications such as Lichtpost are
 projects directly in it; `addons/<module>/` holds the example application of each add-on
 module in `addons/`, whose Godot tests live in `e2e/addons/<module>/`.
 Each example's README owns its setup, commands and visible success criteria.
