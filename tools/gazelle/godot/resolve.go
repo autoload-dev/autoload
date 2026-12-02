@@ -59,10 +59,13 @@ func (im *importer) add(value string, inProject bool) {
 // `addons/<name>/<name>.gdextension`), and extensions by the classes their C++ sources in
 // the package register: those of the targets its library reaches in the package.
 func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []resolve.ImportSpec {
-	im := &importer{lang: l, c: c, project: getConfig(c).project, pkg: f.Pkg}
+	gc := getConfig(c)
+	im := &importer{lang: l, c: c, project: gc.project, pkg: f.Pkg}
 	switch {
-	case isKind(c, r, resourcesKind):
-		im.resources(r)
+	case isKind(c, r, gc.contentKind()):
+		im.resources(r, sourceFiles(r))
+	case gc.replacement && isKind(c, r, importKind):
+		im.resources(r, importSources(r))
 	case isKind(c, r, addonKind):
 		im.addon(r)
 	case isKind(c, r, extensionKind):
@@ -71,9 +74,21 @@ func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []reso
 	return im.specs
 }
 
-func (im *importer) resources(r *rule.Rule) {
-	prefix, strip := r.AttrString("prefix"), r.AttrString("strip_prefix")
+// Only the import roots and their sidecars provide resource identities. Other
+// inputs may be build-time companions that Godot never packs as resources.
+func importSources(r *rule.Rule) []string {
 	srcs := sourceFiles(r)
+	inputs := r.AttrStrings("inputs")
+	for _, input := range inputs {
+		if slices.Contains(srcs, sidecarSource(input)) {
+			srcs = append(srcs, input)
+		}
+	}
+	return srcs
+}
+
+func (im *importer) resources(r *rule.Rule, srcs []string) {
+	prefix, strip := r.AttrString("prefix"), r.AttrString("strip_prefix")
 	resPaths := make([]string, len(srcs))
 	for i, src := range srcs {
 		resPaths[i] = "res://" + path.Join(prefix, pathtools.TrimPrefix(src, strip))
@@ -249,6 +264,14 @@ func (l *godotLang) Resolve(c *config.Config, ix *resolve.RuleIndex, _ *repo.Rem
 	}
 	gc := getConfig(c)
 	rv := resolver{c: c, ix: ix, project: gc.project, from: from, formatDeps: gc.formatDeps, chosen: ui.chosen()}
+	if gc.replacement {
+		if !ui.kept["deps"] {
+			deps := rv.deps(ui)
+			maps.Copy(deps, rv.runtimeDeps(ui, deps))
+			setLabels(r, "deps", deps)
+		}
+		return
+	}
 	// A person's deps stand for what the target loads; runtime_deps leaves those out.
 	deps := map[string]bool{}
 	for _, dep := range ui.unit.deps {

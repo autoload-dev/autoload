@@ -1,0 +1,10 @@
+load("@rules_godot//godot:defs.bzl", "godot_import")
+
+godot_import(
+    name = "tile",
+    srcs = ["tiles/tile.png"],
+    editor = "@stock//:editor",
+    inputs = ["tiles/tile.png.import"],
+    prefix = "assets",
+    visibility = ["//game:__subpackages__"],
+)

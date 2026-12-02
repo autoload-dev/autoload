@@ -1,0 +1,8 @@
+load("@rules_godot//godot:defs.bzl", "godot_content")
+
+godot_content(
+    name = "scripts",
+    srcs = ["logic.gd"],
+    prefix = "scripts",
+    visibility = ["//game:__subpackages__"],
+)

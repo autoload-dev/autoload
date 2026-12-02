@@ -9,8 +9,10 @@ go_library(
     srcs = [
         "files.go",
         "generate.go",
+        "import_units.go",
         "keep.go",
         "language.go",
+        "ownership.go",
         "resolve.go",
         "scanner.go",
         "tests.go",
@@ -32,38 +34,28 @@ go_library(
     ],
 )
 
-# The scanner the language starts once per run: the ruleset's resource graph scanner reads
-# the references of Godot files (scanner.py).
+# One scan process reads Godot files for each Gazelle invocation.
 py_library(
     name = "scanner_lib",
-    srcs = ["scanner.py"],
-    deps = [
-        "@autoload_rules_godot//tools/resource_graph:scan_lib",
-        "@autoload_rules_godot//tools/resources:text_lib",
+    srcs = [
+        "resource_scan.py",
+        "resource_text.py",
+        "scanner.py",
+        "script_scan.py",
     ],
 )
 
-# Both name the ruleset's scanner too: ty's lint aspect searches the repositories of a
-# target's direct dependencies only.
 py_binary(
     name = "scanner",
     srcs = ["scanner.py"],
-    deps = [
-        ":scanner_lib",
-        "@autoload_rules_godot//tools/resource_graph:scan_lib",
-        "@autoload_rules_godot//tools/resources:text_lib",
-    ],
+    deps = [":scanner_lib"],
 )
 
 py_test(
     name = "scanner_test",
     size = "small",
     srcs = ["scanner_test.py"],
-    deps = [
-        ":scanner_lib",
-        "@autoload_rules_godot//tools/resource_graph:scan_lib",
-        "@autoload_rules_godot//tools/resources:text_lib",
-    ],
+    deps = [":scanner_lib"],
 )
 
 # Gazelle with this language alone, which the golden tests run.
@@ -83,11 +75,14 @@ gazelle_generation_test(
     test_data = glob(["testdata/**"]),
 )
 
-# A second run over the tree of testdata/project as the first left it changes nothing.
+# A second run over the project and replacement fixtures as the first run left them changes nothing.
 gazelle_generation_test(
     name = "second_run_test",
     size = "small",
     build_in_suffix = ".out",
     gazelle_binary = ":gazelle",
-    test_data = glob(["testdata/project/**"]),
+    test_data = glob([
+        "testdata/project/**",
+        "testdata/replacement/**",
+    ]),
 )

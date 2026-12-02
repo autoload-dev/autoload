@@ -1,0 +1,8 @@
+load("@rules_godot//godot:defs.bzl", "godot_content")
+
+package(default_visibility = ["//game:__subpackages__"])
+
+godot_content(
+    name = "guide",
+    srcs = ["guide.txt"],
+)

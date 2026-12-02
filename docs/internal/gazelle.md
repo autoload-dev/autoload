@@ -1,10 +1,10 @@
 # Gazelle for Godot
 
 The repository's Gazelle language `godot` ([tools/gazelle/godot](../../tools/gazelle/godot))
-writes the BUILD declarations of Godot projects: a `godot_project` beside each `project.godot`,
-a `godot_resources` target per import unit with the dependencies its files reference, and a
-`gdunit_test` for each package of GdUnit suites. Everything else in a BUILD file, such as
-packs, applications, editor views, extensions and add-ons, stays hand-written. It runs with the
+writes the BUILD declarations of Godot projects and their content. Projects on the replacement
+ruleset use `godot_content` and `godot_import`. Embedded-ruleset projects use `godot_resources`
+and get a `gdunit_test` for each package of GdUnit suites. Packs, applications, editor views,
+extensions and add-ons stay hand-written. It runs with the
 ruleset's `bzl_library` generation (see [generated BUILD declarations](verification-recipes.md#generated-build-declarations)):
 
 ```sh
@@ -15,7 +15,38 @@ bazel run //tools/gazelle:check       # fail with the difference where one is st
 The run `//tools/gazelle:root` covers `examples/` and `e2e/` of the root module. The root
 [BUILD file](../../BUILD.bazel) holds its directives.
 
-## What it declares
+## Projects using the replacement ruleset
+
+Put these directives in the BUILD file beside `project.godot`. The project and its
+subpackages inherit them. The editor label names the editor the project uses to import assets.
+
+```starlark
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:godot_import_editor @godot_stock//:editor
+```
+
+Gazelle generates `godot_project(config = "project.godot")` with dependencies on the
+resources its settings name, such as the main scene and autoloads. It generates
+`godot_content` for ordinary resources and `godot_import` for importable assets. An import's
+`srcs` names its roots. Its `inputs` holds the corresponding sidecars and same-package glTF
+companions. Assets whose sidecars name the `keep` or `skip` importer stay ordinary content.
+A generated target in a subpackage has its project-relative `prefix`. Gazelle combines
+static dependencies and literal `FileAccess` references into `deps` in the replacement API.
+
+Keep a dynamic dependency in `deps` with `# keep`. Targets with custom `prefix`,
+`strip_prefix` or `remap` mappings stay hand-written. A package with opaque `srcs` or import
+`inputs` stays hand-written because Gazelle cannot determine which files those expressions
+claim. Add resolve directives for manually mapped paths that other packages need to infer.
+Declare the replacement GdUnit adapter and its test targets by hand.
+
+To re-enable generation on a migrated project, give its replacement `godot_project` the
+unaliased public load and replace transitional source-list wrappers with literal
+`godot_content` and `godot_import` declarations when the embedded consumers no longer use
+them. Preserve additional pack entries, such as license files, with explicit project or
+content dependencies and `# keep`. Run Gazelle once to write the declarations, then use
+`//tools/gazelle:root_check` to check the result.
+
+## What it declares for embedded-ruleset projects
 
 **Packages.** The language works inside Godot projects only: below a directory that holds a
 `project.godot`, without the directories Godot skips (those with a `.gdignore`, hidden ones and
@@ -72,8 +103,8 @@ target whose files are all gone.
 a literal `res://` path. Paths a script builds at runtime, such as a `load()` of a variable,
 stay undetected and are declared by hand.
 
-The ruleset's resource graph scanner reads these references, the same scanner whose graph
-checks the declarations at build time
+Gazelle's [scanner](../../tools/gazelle/godot/scanner.py) reads source files for dependency
+inference. The embedded ruleset also checks the declarations at build time
 ([detected references](../../rules_godot/docs/public/resources.md#detected-references)).
 
 A target provides the `res://` paths and UIDs of its files and the global classes their
@@ -126,26 +157,15 @@ A directive takes precedence over the index. Gazelle's `map_kind` applies to the
 
 ## Design
 
-- **Placement.** The language is a package of the root module beside the Gazelle runs that
-  use it, and depends only on Gazelle's packages and on the ruleset's scanner through its public label. Published, it becomes a module of its own
-  beside the ruleset, as `rules_python_gazelle_plugin` and `bazel_skylib_gazelle_plugin` sit
-  beside theirs: a `MODULE.bazel` with `gazelle`, `rules_go`, `rules_python` and
-  `autoload_rules_godot`, whose `//tools/resource_graph:scan_lib` stays public, a registry test module in
-  `bcr/`, a release workflow and its tests run from the root module. A user then adds it to
-  their `gazelle_binary`'s `languages`. The loads it writes follow the apparent names of
-  `autoload_rules_godot` and `autoload_gdunit` in the user's module.
-- **Reference scanning.** The knowledge of Godot's formats lives in one place, the ruleset's
-  resource graph scanner in Python, which the ruleset's build tools import. The language's Go
-  code knows no format: [scanner.py](../../tools/gazelle/godot/scanner.py) calls the
-  scanner's `file_references` and adds only the classes an extension's C++ sources register.
-  As in the Gazelle plugin of rules_python, the language starts the scanner once per run,
-  on its first scan, sends it one JSON line per package on stdin and reads one line back;
-  it stops it after resolving the dependencies, and a scanner that cannot start or answer
-  ends the run. Unlike rules_python, which embeds its helper and runs it with the host's
-  `python3`, the scanner is a `py_binary` that the language finds in its runfiles, with the
-  hermetic interpreter the ruleset needs; `GAZELLE_GODOT_SCANNER` names another program.
-  A run over `examples/` and `e2e/` (341 files) takes about half a second, of which the
-  scanner's start is about 0.3 s.
+- **Placement.** The language and the Python scanner are part of the root module. The
+  scanner owns the dependency information Gazelle needs from source files. Its lexer and
+  reference handling came from the embedded ruleset's resource scanner. The Go language uses
+  Gazelle's module mappings for the generated loads.
+- **Reference scanning.** As in the Gazelle plugin of rules_python, the language starts the
+  scanner once on its first scan, sends one JSON line per package, reads one line back and
+  stops the scanner after resolving dependencies. The scanner is a `py_binary` found in the
+  Gazelle binary's runfiles. `GAZELLE_GODOT_SCANNER` selects another program with the same
+  protocol.
 - **Gazelle version.** It is written against Gazelle 0.51.3, the version of the root module.
   There the packages `rule` and `label` are already aliases of the `v2` module, while
   `language`, `config` and `resolve` have no `v2` form yet. Gazelle 2.0, in beta, moves load
@@ -155,12 +175,10 @@ A directive takes precedence over the index. Gazelle's `map_kind` applies to the
 
 ## Tests
 
-The ruleset's `//tools/resource_graph/tests:file_references_test` tests `file_references`,
-[scanner_test.py](../../tools/gazelle/godot/scanner_test.py) the scanner program, and
+[scanner_test.py](../../tools/gazelle/godot/scanner_test.py) tests scanning and its protocol.
 `//tools/gazelle/godot:generation_test` runs Gazelle over each tree in
 [testdata](../../tools/gazelle/godot/testdata) and compares the BUILD files it writes with
-the trees' `BUILD.out` files: a new tree of two projects and a tree whose BUILD files a person
-edited. `second_run_test` runs Gazelle over the first tree with its `BUILD.out` files as
-input, which a second run must leave unchanged. After an intended change of the output,
+the trees' `BUILD.out` files. `second_run_test` uses the embedded and replacement project
+fixtures' `BUILD.out` files as input so any second-run change fails the test. After an intended change of the output,
 `UPDATE_SNAPSHOTS=true bazel run
 //tools/gazelle/godot:generation_test` rewrites the expected files.

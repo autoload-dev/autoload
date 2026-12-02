@@ -1,0 +1,13 @@
+load("@rules_godot//godot:defs.bzl", "godot_content")
+
+_GENERATED_LIST_ENTRY = "extra.txt"
+
+godot_content(
+    name = "dynamic",
+    srcs = [
+        "payload.txt",
+        _GENERATED_LIST_ENTRY,
+    ],
+    prefix = "payload",
+    visibility = ["//game:__subpackages__"],
+)

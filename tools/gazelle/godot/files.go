@@ -116,6 +116,10 @@ func (p *packageFiles) has(name string) bool {
 	return ok
 }
 
+func (p *packageFiles) hasOrGenerates(name string) bool {
+	return p.has(name) || slices.Contains(p.args.GenFiles, name)
+}
+
 // resPath returns the res:// path of a file of the package.
 func (p *packageFiles) resPath(name string) string {
 	return "res://" + path.Join(p.prefix, name)
