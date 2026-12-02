@@ -1,10 +1,12 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_godot//godot:defs.bzl", "godot_engine")
 
-# The engine simulation: Godot with the reaction_diffusion module, which Petri uses.
-# MODULE.bazel registers it with this module and this lock file, which the pin targets of
-# the engine's generated hub name.
+# The embedded ruleset pins the engine recipes used by Petri's remaining legacy targets.
 exports_files(
-    ["simulation.lock.json"],
+    [
+        "simulation.lock.json",
+        "source.BUILD.bazel",
+    ],
     visibility = ["//visibility:public"],
 )
 
@@ -13,4 +15,53 @@ exports_files(
 build_test(
     name = "pinned_test",
     targets = ["@simulation//:pinned"],
+)
+
+_DESKTOP = select({
+    "@platforms//os:linux": [],
+    "@platforms//os:osx": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+_SIMULATION_OPTIONS = {
+    "module_freetype_enabled": "yes",
+    "module_gdscript_enabled": "yes",
+    "module_reaction_diffusion_enabled": "yes",
+    "module_text_server_fb_enabled": "yes",
+    "module_zip_enabled": "yes",
+    "modules_enabled_by_default": "no",
+    "opengl3": "yes",
+    "vulkan": "no",
+}
+
+# The editor adds the font, regular expression and SVG support used by its UI and tools.
+godot_engine(
+    name = "editor",
+    build_options = dict(
+        _SIMULATION_OPTIONS,
+        accesskit = "no",
+        angle = "no",
+        module_regex_enabled = "yes",
+        module_svg_enabled = "yes",
+        module_webp_enabled = "yes",
+    ),
+    capabilities = ["class:GrayScottField"],
+    modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
+    source = "@simulation_godot_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = _DESKTOP,
+    variant = "editor",
+    visibility = ["//examples/petri:__subpackages__"],
+)
+
+godot_engine(
+    name = "runtime",
+    build_options = _SIMULATION_OPTIONS,
+    capabilities = ["class:GrayScottField"],
+    modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
+    source = "@simulation_godot_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = _DESKTOP,
+    variant = "template_release",
+    visibility = ["//examples/petri:__subpackages__"],
 )

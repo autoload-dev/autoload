@@ -1,3 +1,7 @@
+# Gazelle generates targets for the embedded ruleset. Re-enable its Godot generation here
+# when it can maintain the replacement content targets and remaining legacy targets.
+# gazelle:godot_extension disabled
+
 load("@autoload_rules_godot//godot:app.bzl", "godot_app")
 load(
     "@autoload_rules_godot//godot:defs.bzl",
@@ -7,30 +11,106 @@ load(
     "godot_project",
     "godot_run",
 )
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_godot//apple:defs.bzl", "godot_apple_link")
+load(
+    "@rules_godot//godot:defs.bzl",
+    "godot_linux_distribution",
+    product_editor = "godot_editor",
+    product_pack = "godot_pack",
+    product_project = "godot_project",
+)
 
 package(default_visibility = ["//visibility:public"])
 
-# Every target that runs Godot names the engine simulation (examples/engines/simulation),
-# Godot with the reaction_diffusion module whose class Petri's scripts use.
+_SIMULATION_EDITOR = "//examples/engines/simulation:editor"
 
-godot_project(
+_SIMULATION_RUNTIME = "//examples/engines/simulation:runtime"
+
+_MACOS = ["@platforms//os:osx"]
+
+_LINUX = ["@platforms//os:linux"]
+
+product_project(
     name = "petri",
-    main_scene = "main/petri.tscn",
-    project_file = "project.godot",
+    config = "project.godot",
+    requires_capabilities = ["class:GrayScottField"],
+    deps = ["//examples/petri/main:content"],
 )
 
-godot_editor(
+product_editor(
     name = "edit",
-    engine = "simulation",
+    editor = _SIMULATION_EDITOR,
     project = ":petri",
-    deps = ["//examples/petri/main"],
+    tags = ["manual"],
+)
+
+product_pack(
+    name = "pack",
+    project = ":petri",
+    tags = ["source_engine"],
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    template = _SIMULATION_RUNTIME,
+)
+
+godot_apple_link(
+    name = "macos_engine_link",
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    template = _SIMULATION_RUNTIME,
+    visibility = ["//visibility:private"],
+)
+
+genrule(
+    name = "macos_pack_resource",
+    srcs = [":pack"],
+    outs = ["macos_app_contents/game.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    visibility = ["//visibility:private"],
+)
+
+macos_application(
+    name = "macos_app",
+    bundle_id = "org.example.rulesgodot.petri",
+    executable_name = "game",
+    minimum_os_version = "12.0",
+    resources = [":macos_pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    deps = [":macos_engine_link"],
+)
+
+alias(
+    name = "desktop_app",
+    actual = select({
+        "@platforms//os:osx": ":macos_app",
+        "//conditions:default": ":linux_app",
+    }),
+    tags = ["manual"],
+)
+
+# The embedded ruleset still supplies mobile builds, packaged runs, metadata sync and GdUnit.
+
+godot_project(
+    name = "legacy_project",
+    main_scene = "main/petri.tscn",
+    project_file = "project.godot",
+    visibility = ["//examples/petri/tests:__pkg__"],
 )
 
 godot_metadata_sync(
     name = "update",
     size = "small",
     engine = "simulation",
-    project = ":petri",
+    project = ":legacy_project",
     tags = [
         "godot_process",
         # Its editor and engine are built from source: the Source engine workflow runs it.
@@ -40,9 +120,10 @@ godot_metadata_sync(
 )
 
 godot_pack(
-    name = "pack",
+    name = "legacy_pack",
     engine = "simulation",
-    project = ":petri",
+    project = ":legacy_project",
+    visibility = ["//visibility:private"],
     deps = ["//examples/petri/main"],
 )
 
@@ -50,14 +131,14 @@ godot_run(
     name = "run",
     engine = "simulation",
     headless = False,
-    pack = ":pack",
+    pack = ":legacy_pack",
 )
 
 godot_app(
     name = "app",
     application_id = "org.example.rulesgodot.petri",
     engine = "simulation",
-    pack = ":pack",
+    pack = ":legacy_pack",
     # The engine simulation builds no web runtime.
     target_compatible_with = select({
         "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],

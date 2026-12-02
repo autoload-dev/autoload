@@ -30,7 +30,7 @@ gdunit_test(
     name = "tests",
     size = "small",
     engine = "simulation",
-    project = "//examples/petri",
+    project = "//examples/petri:legacy_project",
     suites = [":suites"],
     tags = [
         # Its editor and engine are built from source: the Source engine workflow runs it.
@@ -38,8 +38,7 @@ gdunit_test(
     ],
 )
 
-# `godot_app` tags its targets `manual`: only this test builds the desktop application.
-# Its engine is built from source: the Source engine workflow runs it.
+# The Source engine workflow builds the desktop product through this test.
 build_test(
     name = "app_build_test",
     size = "small",
@@ -47,5 +46,5 @@ build_test(
         "godot_process",
         "source_engine",
     ],
-    targets = ["//examples/petri:app"],
+    targets = ["//examples/petri:desktop_app"],
 )

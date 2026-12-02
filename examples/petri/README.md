@@ -29,37 +29,39 @@ top right shows the field size, the steps per frame and the frame rate.
 
 ## Getting started
 
-Run these commands from the repository root on macOS or Linux. Every Petri target
-names the engine `simulation`, built from the Godot 4.7.2 sources with the module, so no
-command needs a flag. The first command compiles that editor and runtime; Bazel caches
-the result. With `--config=buildbuddy`, a Mac compiles Petri's Linux editor on
-BuildBuddy's Linux executors and runs its editor actions there; the engine's lock file
-pins every recipe, so no host configures them.
+Run these commands from the repository root on macOS or Linux. For the local
+cutover, put this line in the root's `user.bazelrc` and replace the path with
+that of the independent `rules_godot` checkout.
 
-1. `bazel run //examples/petri:run` opens the dish. Tap it.
-2. `bazel test //examples/petri/...` validates the scripts and runs the field, dish,
-   layout and scene suites. All pass.
-3. `bazel build //examples/petri:app --@autoload_rules_godot//godot:macos_signing=adhoc`
-   on macOS, or without the signing flag on Linux, builds the desktop app with the
-   source-built runtime. Find its bundle and archive under `bazel-bin/examples/petri/`.
-4. `bazel run //examples/petri:edit` opens the project in the source-built editor;
-   `bazel run //examples/petri:test_edit` opens the test context with GdUnit and the
-   suites.
-5. `bazel run //examples/petri:update` writes missing sidecars and node IDs into the
-   checkout; `test_update` does the same for the tests.
+```text
+common --override_module=rules_godot=/absolute/path/to/rules_godot
+```
 
-`bazel test //examples/...` builds Petri with its engine beside the other examples on
-the official engine `godot`, which has no `GrayScottField`, so a Petri target without
-`engine = "simulation"` would fail to parse Petri's scripts.
+The first command that uses an engine binary compiles it from Godot 4.7.2 sources.
+Bazel reuses the result on subsequent builds.
+
+1. `bazel run //examples/petri:edit -- --game` opens the dish from sources. Tap to drop a culture.
+2. `bazel build //examples/petri:pack` writes `pack.pck` to `bazel-bin/examples/petri/`.
+   The `inventory` output group lists the packed resources.
+3. `bazel build //examples/petri:desktop_app` packages the source-built runtime. Find
+   the macOS or Linux archive under `bazel-bin/examples/petri/`.
+4. `bazel run //examples/petri:edit` opens the source-built editor. To keep an editing
+   view, run `:edit -- --view /path/to/view`. After closing Godot, run
+   `:edit -- --apply-edits /path/to/view` to copy changes back to the checkout.
+5. `bazel test //examples/petri/tests:tests` runs the field, dish, layout and scene suites
+   through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
+
+`:app`, `:run`, `:update`, `:test_edit` and `:test_update` use the embedded ruleset.
+The mobile platform configurations continue to select the product through `:app`.
 
 ## How the parts connect
 
 | Part | Where | Role |
 | --- | --- | --- |
 | Module | [`examples/engines/simulation/modules/reaction_diffusion/`](../engines/simulation/modules/reaction_diffusion) | Godot's usual module layout: `config.py`, `SCsub`, `register_types` and the `GrayScottField` class |
-| Engine | `godot_engines.engine(name = "simulation")` and its `build` tag in [`MODULE.bazel`](../../MODULE.bazel) | Every slot built from the 4.7.2 release sources, with `gdscript`, `text_server_fb`, `freetype`, `zip` and the module, Compatibility renderer only |
-| Lock file | [`examples/engines/simulation/simulation.lock.json`](../engines/simulation/simulation.lock.json) | The build graph of every recipe; on a Mac, `bazel run @simulation//:pin --config=buildbuddy` rewrites them, configuring the Linux recipes on BuildBuddy's executors and the others on the Mac |
-| Selection | `engine = "simulation"` in [`BUILD.bazel`](BUILD.bazel) and [`tests/BUILD.bazel`](tests/BUILD.bazel) | Each target that runs Godot selects the engine by name; `MODULE.bazel` registers it beside the official engine `godot` |
+| Engine | [`examples/engines/simulation/BUILD.bazel`](../engines/simulation/BUILD.bazel) | Separate `godot_engine` targets for the editor and release runtime compile the same C++ module. |
+| Project and pack | [`BUILD.bazel`](BUILD.bazel) | The project requires `class:GrayScottField`. The pack includes the two HUD fonts through an explicit `godot_import` target. |
+| Desktop product | [`BUILD.bazel`](BUILD.bazel) | `desktop_app` selects a native `macos_application` with `godot_apple_link`, or a `godot_linux_distribution`. |
 | Dish | `main/dish/` | The only scripts that name the module's class: steps the field, maps taps into it, paints the texture |
 | HUD | `main/hud/` | Chips, buttons and stats inside the display's safe area |
 | Tests | `tests/` | GdUnit suites for the field, the dish, the layout and the composed scene |
@@ -70,19 +72,14 @@ the Compatibility renderer. `get_image()` returns one RGBA8 `Image`, repainted o
 each call with a fixed palette, so a script only updates an `ImageTexture`.
 `get_value(x, y)` reads the second chemical of one cell.
 
-The engine has a slot for every platform, and its lock file pins every recipe: Android and
-iOS builds of Petri need no host configuration either. The
-[engine guide](../../rules_godot/docs/public/engine.md#pin-the-recipes) explains pinning.
-
 ## Working on Petri
 
 - `bazel test --build_tests_only //examples/petri/...` from the repository root validates the scripts and runs the suites.
 - `main/petri.tscn` composes the dish, the scrims that keep the HUD legible over a
   full dish, and the HUD; `main/petri.gd` wires the HUD's requests to the dish.
-- Change the module's code under `examples/engines/simulation/modules/reaction_diffusion/`; the next
-  Petri build recompiles the module and relinks both engines. Any other change to the
-  module, such as to `SCsub` or `config.py`, or an added or removed file, needs a repin with
-  `bazel run @simulation//:pin --config=buildbuddy` on a Mac; until then the engine's
-  recipes fail with that command.
+- Change the module's code under `examples/engines/simulation/modules/reaction_diffusion/`.
+  The editor and desktop runtime declare those files as build inputs. The embedded
+  ruleset still requires a repin when the build configuration or source list changes.
+  See the [simulation engine setup](../engines/simulation/README.md).
 - Add a preset in `main/dish/dish.gd`; the HUD builds its chips from that list.
 - For target placement, read the [project layout guide](../../rules_godot/docs/public/project-layout.md).

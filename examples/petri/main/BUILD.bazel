@@ -1,17 +1,33 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/petri:__subpackages__"])
 
 godot_resources(
     name = "main",
+    srcs = [":source_files"],
+    prefix = "main",
+    deps = [
+        "//examples/petri/main/dish",
+        "//examples/petri/main/hud",
+    ],
+)
+
+filegroup(
+    name = "source_files",
     srcs = [
         "petri.gd",
         "petri.gd.uid",
         "petri.tscn",
     ],
+)
+
+godot_content(
+    name = "content",
+    srcs = [":source_files"],
     prefix = "main",
     deps = [
-        "//examples/petri/main/dish",
-        "//examples/petri/main/hud",
+        "//examples/petri/main/dish:content",
+        "//examples/petri/main/hud:content",
     ],
 )
