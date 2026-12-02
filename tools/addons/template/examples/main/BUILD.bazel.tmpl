@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/{{module}}:__subpackages__"])
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "demo.gd",
@@ -10,5 +10,5 @@ godot_resources(
         "demo.tscn",
     ],
     prefix = "main",
-    deps = ["@{{module_name}}//{{addon}}"],
+    deps = ["@{{module_name}}//{{addon}}:content"],
 )

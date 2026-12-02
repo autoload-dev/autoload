@@ -81,6 +81,25 @@ bazel build //path/to:target //docs/... //:consumer_snippet
         }
         self.assertEqual([], self.evaluate(documents, RECORDS))
 
+    def test_replacement_label_resolves_in_the_snapshot(self) -> None:
+        self.assertEqual(
+            [],
+            self.evaluate(
+                {"README.md": "`bazel run @rules_godot//tools:replacement`"},
+                [
+                    *RECORDS,
+                    {
+                        "name": "//tools:replacement",
+                        "path": "rules_godot_replacement/tools/BUILD.bazel",
+                    },
+                ],
+                (
+                    "rules_godot_replacement/MODULE.bazel",
+                    "rules_godot_replacement/tools/BUILD.bazel",
+                ),
+            ),
+        )
+
     def test_missing_targets_and_packages_are_reported_at_their_line(self) -> None:
         documents = {
             "README.md": "Intro.\n`bazel run //tools:missing //missing:target`",

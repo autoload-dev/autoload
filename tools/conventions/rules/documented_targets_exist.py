@@ -6,14 +6,13 @@ from pathlib import Path
 
 from tools.conventions.context import Context, Location
 from tools.conventions.framework import Finding, RuleInfo
-from tools.conventions.layout import NON_CONSUMER_MODULES, RULESET_MODULE
+from tools.conventions.layout import NON_CONSUMER_MODULES
+from tools.setup.modules import CHECKOUT_RULESETS
 
-# The apparent repository consumers write for the ruleset, as in @autoload_rules_godot//godot.
-REPO = "@autoload_rules_godot"
-# Only Bazel build/run/test command arguments are labels here, not source snippets,
-# URLs, query expressions or Godot resource paths.
+# Only Bazel command arguments count. Repository names map to the files in this checkout.
 COMMAND = re.compile(r"\bbazel(?:isk)?\s+(?:build|run|test)\s+([^`\n]+)")
-LABEL = re.compile(rf"(?<![\w/@:])(?:{re.escape(REPO)})?//[\w./-]*(?::[\w.*+/-]+)?")
+REPOS = "|".join(map(re.escape, CHECKOUT_RULESETS))
+LABEL = re.compile(rf"(?<![\w/@:])(?:@(?:{REPOS}))?//[\w./-]*(?::[\w.*+/-]+)?")
 # Wildcards that name every target of a package which exists.
 WILDCARDS = {"all", "*", "all-targets"}
 
@@ -27,7 +26,7 @@ def _labels(line: str) -> Iterable[str]:
                 continue
             # A sentence may end right after the label.
             label = match[0].removesuffix(".")
-            if re.match(r"//path/to(?:[/:]|$)", label.removeprefix(REPO)):
+            if re.match(r"//path/to(?:[/:]|$)", label[label.index("//") :]):
                 continue
             yield label
 
@@ -66,8 +65,9 @@ class CommandLabels:
                     yield Finding(Location(name, line), f"{label}: {problem}")
 
     def _problem(self, context: Context, owner: Path, label: str) -> str | None:
-        local = label.removeprefix(REPO)
-        ruleset = local != label
+        repo, _, path = label.partition("//")
+        local = "//" + path
+        ruleset = CHECKOUT_RULESETS.get(repo.removeprefix("@"))
         # Root-local labels in consumer templates have no package context.
         if local.startswith("//:") and owner in NON_CONSUMER_MODULES and not ruleset:
             return None
@@ -79,9 +79,7 @@ class CommandLabels:
             if package in module.packages
         ]
         if ruleset:
-            candidates = [
-                module for module in candidates if module.path == RULESET_MODULE
-            ]
+            candidates = [module for module in candidates if module.path == ruleset]
         elif owner not in NON_CONSUMER_MODULES and owner in {
             module.path for module in candidates
         }:

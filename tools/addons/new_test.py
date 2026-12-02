@@ -50,9 +50,23 @@ class GenerateTest(RepositoryTestCase):
         self.assertEqual(
             self.read("widget/.bazelversion"), (self.root / ".bazelversion").read_text()
         )
+        self.assertIn("cpp.require(\n    classes = [", self.read("widget/MODULE.bazel"))
         build = self.read("widget/widget/BUILD.bazel")
-        self.assertIn('name = "widget_extension"', build)
-        self.assertIn("//widget/native/backends/android:plugin", build)
+        self.assertIn('name = "shared_binding"', build)
+        self.assertIn('name = "ios_binding"', build)
+        self.assertIn("entry_symbol = _ENTRY_SYMBOL", build)
+        self.assertIn(
+            'entry_symbol = "widget_extension_init"',
+            self.read("widget/widget/widget_extension.gdextension"),
+        )
+        self.assertIn(
+            "widget_extension_android_plugin = macro(",
+            self.read("widget/widget/native/backends/android/plugin.bzl"),
+        )
+        self.assertIn(
+            'bazel_dep(name = "rules_godot", version = "0.1.0")',
+            self.read("widget/MODULE.bazel"),
+        )
         self.assertIn(
             "class Widget : public godot::Object",
             self.read("widget/widget/native/widget.h"),
@@ -90,7 +104,8 @@ class GenerateTest(RepositoryTestCase):
         self.assertEqual(self.read("firebase/MODULE.bazel"), module)
         self.assertTrue(all("firebase/analytics/" in path.as_posix() for path in written))
         self.assertIn(
-            'name = "firebase_analytics"', self.read("firebase/analytics/BUILD.bazel")
+            'descriptor = "firebase_analytics.gdextension"',
+            self.read("firebase/analytics/BUILD.bazel"),
         )
 
     def test_a_module_that_is_not_released_gets_no_registry_templates(self) -> None:

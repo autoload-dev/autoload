@@ -19,7 +19,7 @@ def is_operation_test(target: Target) -> bool:
     """
     name = target.label.rpartition(":")[2]
     return (
-        target.kind == TEST_RULE
+        target.kind in {TEST_RULE, "godot_test"}
         and name == target.strings.get("generator_name")
         and "generator_function" in target.strings
     )

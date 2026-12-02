@@ -2,8 +2,8 @@
 godot-process-tests-tagged: a test that starts a Godot process carries the godot_process
 tag.
 
-godot_test, and every test operation built on it, adds the tag itself unless the test is a
-smoke test, so the rule judges the other tests: those that build or run Godot's outputs.
+Identify tests that run Godot or build resources through an editor action. Legacy
+Godot tests have their own tagging macro. Other tests may declare process use explicitly.
 """
 
 from collections.abc import Iterable
@@ -16,11 +16,16 @@ from tools.conventions.operations import TEST_RULE
 # The tag that keeps a test out of the fast tests, `--config=fast`.
 TAG = "godot_process"
 
-# The toolchain types through which a build or a test starts the Godot editor or runtime.
-TOOLCHAIN_TYPES = (
-    "@autoload_rules_godot//godot:editor_toolchain_type",
-    "@autoload_rules_godot//godot:runtime_toolchain_type",
-    "@autoload_rules_godot//godot/private/config:target_execution_toolchain_type",
+# Root rules that invoke Godot. A portable godot_pack only writes a PCK.
+PROCESS_RULES = frozenset(
+    {"godot_test", "godot_pack_test", "godot_import", "godot_export_pack"}
+)
+PROCESS_INPUTS = (
+    "kind('^(" + "|".join(sorted(PROCESS_RULES)) + ") rule$', deps($tests))",
+    # Existing legacy tests still reach these toolchain types. Select matching graph nodes
+    # so query works even in modules with no apparent repository for the embedded ruleset.
+    "filter('(/godot:(editor|runtime)_toolchain_type|"
+    "/godot/private/config:target_execution_toolchain_type)$', deps($tests))",
 )
 
 # Analysis tests, rules_testing's and those tagged analysis_only that read what analysis
@@ -43,7 +48,7 @@ class GodotProcessTests:
             godot = list(
                 pool.map(
                     lambda module: context.bazel.dependent_tests(
-                        module, TOOLCHAIN_TYPES, tuple(sorted(EXEMPT))
+                        module, PROCESS_INPUTS, tuple(sorted(EXEMPT))
                     ),
                     modules,
                 )
@@ -52,7 +57,8 @@ class GodotProcessTests:
             for target in context.bazel.rules(module):
                 if target.kind == TEST_RULE:
                     continue
-                message = target.is_test and self.problem(target, target.label in tests)
+                starts_godot = target.kind in PROCESS_RULES or target.label in tests
+                message = target.is_test and self.problem(target, starts_godot)
                 if message:
                     yield Finding(target.origin, f"{target.label} {message}")
 
@@ -61,11 +67,8 @@ class GodotProcessTests:
         tags = frozenset(target.string_lists.get("tags", ()))
         if tags & EXEMPT:
             return None
-        needs_tag = starts_godot and "smoke" not in tags
-        if (TAG in tags) == needs_tag:
-            return None
-        if "smoke" in tags:
+        if "smoke" in tags and TAG in tags:
             return f"is a smoke test, which runs with the fast tests: remove {TAG}"
-        if starts_godot:
+        if starts_godot and not tags & {"smoke", TAG}:
             return f"starts a Godot process: tag it {TAG}"
-        return f"starts no Godot process: remove {TAG}"
+        return None

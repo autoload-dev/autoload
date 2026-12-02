@@ -178,7 +178,8 @@ Markdown under `docs/` and in every README, except `AGENTS.md` files. Arguments 
 
 Each label resolves in exactly one module that contains its package:
 
-- `@autoload_rules_godot//` labels resolve in the ruleset module, `rules_godot/`.
+- `@rules_godot//` labels resolve in `rules_godot_replacement/`. During the cutover,
+  `@autoload_rules_godot//` labels resolve in the embedded `rules_godot/` module.
 - A document inside a module resolves labels in its own module first; a document in the
   root module's consumers, such as one in `examples/`, resolves them in the root module.
 - `//:target` labels in documents of the root module and the ruleset module are consumer
@@ -598,13 +599,13 @@ test without the tag.
 A smoke test starts one and still runs with the fast tests, so it carries no tag; analysis
 tests start none, and `manual` tests run only when named.
 
-`godot_test`, and every test operation built on it, such as `gdunit_test`, adds the tag
-itself unless the test is tagged `smoke`, so the check leaves the tests it declares out and
-judges the others, such as the build tests of applications and the inspection tests of
-built outputs. It queries each module's tests that depend on a Godot toolchain type (the editor, the
-runtime or the target execution toolchain type of `@autoload_rules_godot//godot`) and reports
-such a test without the tag, a test with the tag that depends on none, and a smoke test with
-the tag. Registry test modules are outside it.
+The check reads the loading graph of each module for `godot_test`, `godot_pack_test`,
+`godot_import` and `godot_export_pack`. Tests that reach these rules need the tag unless
+they carry `smoke`. Tests that launch Godot in a script declare the tag themselves, since the
+loading graph cannot see the script's behavior. `smoke` and `godot_process` are mutually
+exclusive. During the cutover, the check also recognizes dependencies on the embedded
+ruleset's Godot toolchain types and trusts the tag its test macro adds. Registry test modules
+are outside the check.
 
 ## exported-files-declare-visibility
 
