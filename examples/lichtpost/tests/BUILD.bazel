@@ -69,7 +69,7 @@ godot_resources(
 gdunit_test(
     name = "tests",
     size = "small",
-    project = "//examples/lichtpost",
+    project = "//examples/lichtpost:legacy_project",
     suites = [":suites"],
 )
 
@@ -86,17 +86,17 @@ godot_resources(
 godot_test(
     name = "record",
     main = "tests/record.gd",
-    project = "//examples/lichtpost",
+    project = "//examples/lichtpost:legacy_project",
     tags = ["manual"],
     deps = [":recorder"],
 )
 
-# `godot_app` tags its targets `manual`: only this test builds the desktop application.
+# Build the native product for the test platform.
 build_test(
     name = "app_build_test",
     size = "small",
     tags = ["godot_process"],
-    targets = ["//examples/lichtpost:app"],
+    targets = ["//examples/lichtpost:desktop_app"],
 )
 
 # The same for the application whose runtime is built from source with runtime.gdbuild:

@@ -1,0 +1,40 @@
+load("@rules_godot//godot:defs.bzl", "godot_prebuilt_engine")
+
+exports_files(["templates.BUILD.bazel"])
+
+godot_prebuilt_engine(
+    name = "linux_template",
+    artifact = select({
+        "@platforms//cpu:aarch64": "@godot_stock_templates//:linux_release.arm64",
+        "@platforms//cpu:arm": "@godot_stock_templates//:linux_release.arm32",
+        "@platforms//cpu:armv7": "@godot_stock_templates//:linux_release.arm32",
+        "@platforms//cpu:x86_32": "@godot_stock_templates//:linux_release.x86_32",
+        "@platforms//cpu:x86_64": "@godot_stock_templates//:linux_release.x86_64",
+    }),
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+# rules_apple signs the final app after the packaging hook installs this binary. The
+# hook checks that the payload and the packaging executable have the same architecture.
+genrule(
+    name = "macos_payload",
+    srcs = ["@godot_stock_templates//:macos.zip"],
+    outs = ["engine.payload"],
+    cmd = """
+      set -eu
+      universal=$$(mktemp)
+      trap 'rm -f "$$universal"' EXIT
+      /usr/bin/unzip -p "$<" macos_template.app/Contents/MacOS/godot_macos_release.universal > "$$universal"
+      /usr/bin/xcrun lipo "$$universal" -thin """ + select({
+        "@platforms//cpu:aarch64": "arm64",
+        "@platforms//cpu:x86_64": "x86_64",
+    }) + ' -output "$@"',
+    exec_compatible_with = ["@platforms//os:osx"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    visibility = ["//visibility:public"],
+)

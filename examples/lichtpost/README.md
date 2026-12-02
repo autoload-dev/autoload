@@ -13,7 +13,7 @@ animation while keeping the same controls and route.
 
 Run these commands from the repository root on macOS or Linux:
 
-1. `bazel run //examples/lichtpost:run` opens the game. Choose **Let's go** to play.
+1. `bazel run //examples/lichtpost:edit -- --game` opens the game. Choose **Let's go** to play.
 2. `bazel run //examples/lichtpost:edit` opens the project in Godot for editing.
    Use `bazel run //examples/lichtpost:test_edit` for the test context with GdUnit and suites.
 3. `bazel run //examples/lichtpost:update` writes missing metadata into the checkout:
@@ -21,10 +21,10 @@ Run these commands from the repository root on macOS or Linux:
    for the test sources in `tests/`.
 4. `bazel test //examples/lichtpost/tests` validates the production and test GDScript the
    suites use and runs the gameplay and input suites. All should pass.
-5. `bazel build //examples/lichtpost:pack` exports the production PCK.
-6. `bazel build //examples/lichtpost:app --@autoload_rules_godot//godot:macos_signing=adhoc` on macOS or
-   `bazel build //examples/lichtpost:app` on Linux builds a desktop app for the host using the
-   prebuilt Godot runtime. Find its bundle and archive under `bazel-bin/`.
+5. `bazel build //examples/lichtpost:pack` builds the production PCK with the
+   textures and font imported by the pinned stock editor.
+6. `bazel build //examples/lichtpost:desktop_app` packages the stock release
+   runtime and the PCK. Find the macOS or Linux archive under `bazel-bin/examples/lichtpost/`.
 7. `bazel build //examples/lichtpost:slim_app` builds the same desktop app with a runtime
    cut to what the game uses: the default engine compiles it from Godot's release sources
    with [`runtime.gdbuild`](runtime.gdbuild), which `MODULE.bazel` registers with
@@ -37,7 +37,8 @@ use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
+The embedded ruleset still provides mobile products, the slim runtime,
+metadata sync, the packaged `:run` target and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
 and run from the repository root:
 
 - `bazel build //examples/lichtpost:app --config=android --config=aab`

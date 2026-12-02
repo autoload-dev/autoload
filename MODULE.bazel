@@ -412,8 +412,22 @@ archive_override(
     urls = ["https://github.com/bazel-contrib/supply-chain/archive/b096bfe928df459d8a413fb970fd6b0787235eeb.tar.gz"],
 )
 
+# The official templates supply Lichtpost's stock desktop products.
 # The release source for Petri's independently declared simulation editor and runtime.
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "godot_stock_templates",
+    build_file = "//examples/engines/stock:templates.BUILD.bazel",
+    dev_dependency = True,
+    integrity = "sha512-yk1xxNe4HfwV0amLqgdTSqlbA/3aeKAHWwZnLhZI0uX0CYDJrcKNI+G5LnMu5780YZl6qASvdOwvzXqTzLhAeQ==",
+    strip_prefix = "templates",
+    type = "zip",
+    urls = [
+        "https://downloads.godotengine.org/?version=4.7.2&flavor=stable&slug=export_templates.tpz",
+        "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz",
+    ],
+)
 
 http_archive(
     name = "simulation_godot_source",

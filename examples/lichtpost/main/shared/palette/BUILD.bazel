@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
+lichtpost_resources(
     name = "palette",
     srcs = [
         "coral.tres",
@@ -17,5 +17,6 @@ godot_resources(
         "rock.tres",
         "teal.tres",
     ],
+    content_name = "palette_content",
     prefix = "main/shared/palette",
 )

@@ -1,54 +1,59 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
+lichtpost_resources(
     name = "hud",
     srcs = [
         "hud/hud.gd",
         "hud/hud.gd.uid",
         "hud/hud.tscn",
     ],
+    content_name = "hud_content",
     prefix = "main/ui",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "title_dialog",
     srcs = [
         "title_dialog/title_dialog.gd",
         "title_dialog/title_dialog.gd.uid",
         "title_dialog/title_dialog.tscn",
     ],
+    content_name = "title_dialog_content",
     prefix = "main/ui",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "result_dialog",
     srcs = [
         "result_dialog/result_dialog.gd",
         "result_dialog/result_dialog.gd.uid",
         "result_dialog/result_dialog.tscn",
     ],
+    content_name = "result_dialog_content",
     prefix = "main/ui",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "options_dialog",
     srcs = [
         "options_dialog/options_dialog.gd",
         "options_dialog/options_dialog.gd.uid",
         "options_dialog/options_dialog.tscn",
     ],
+    content_name = "options_dialog_content",
     prefix = "main/ui",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "ui",
     srcs = [
         "interface/interface.gd",
         "interface/interface.gd.uid",
         "interface/interface.tscn",
     ],
+    content_name = "ui_content",
     prefix = "main/ui",
     deps = [
         ":hud",

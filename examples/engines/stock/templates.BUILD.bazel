@@ -1,0 +1,7 @@
+exports_files([
+    "linux_release.arm32",
+    "linux_release.arm64",
+    "linux_release.x86_32",
+    "linux_release.x86_64",
+    "macos.zip",
+])

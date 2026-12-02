@@ -1,47 +1,81 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_import")
+load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
+
+_SKY_FILE = "sky.png"
 
 godot_resources(
     name = "sky",
     srcs = [
-        "sky.png",
-        "sky.png.import",
+        _SKY_FILE,
+        _SKY_FILE + ".import",
     ],
     prefix = "main/levels/level_01",
 )
+
+godot_import(
+    name = "sky_content",
+    srcs = [_SKY_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_SKY_FILE + ".import"],
+    prefix = "main/levels/level_01",
+)
+
+_GARDENS_FAR_FILE = "gardens-far.png"
 
 godot_resources(
     name = "gardens_far",
     srcs = [
-        "gardens-far.png",
-        "gardens-far.png.import",
+        _GARDENS_FAR_FILE,
+        _GARDENS_FAR_FILE + ".import",
     ],
     prefix = "main/levels/level_01",
 )
+
+godot_import(
+    name = "gardens_far_content",
+    srcs = [_GARDENS_FAR_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_GARDENS_FAR_FILE + ".import"],
+    prefix = "main/levels/level_01",
+)
+
+_GARDENS_NEAR_FILE = "gardens-near.png"
 
 godot_resources(
     name = "gardens_near",
     srcs = [
-        "gardens-near.png",
-        "gardens-near.png.import",
+        _GARDENS_NEAR_FILE,
+        _GARDENS_NEAR_FILE + ".import",
     ],
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
+godot_import(
+    name = "gardens_near_content",
+    srcs = [_GARDENS_NEAR_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_GARDENS_NEAR_FILE + ".import"],
+    prefix = "main/levels/level_01",
+)
+
+lichtpost_resources(
     name = "environment",
     srcs = [
         "garden_environment.tres",
     ],
+    content_name = "environment_content",
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "level_01",
     srcs = [
         "level_01.tres",
     ],
+    content_name = "level_01_content",
     prefix = "main/levels/level_01",
     deps = [
         ":environment",

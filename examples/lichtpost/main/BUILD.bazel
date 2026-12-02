@@ -1,14 +1,15 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
+lichtpost_resources(
     name = "main",
     srcs = [
         "game.gd",
         "game.gd.uid",
         "game.tscn",
     ],
+    content_name = "main_content",
     prefix = "main",
     deps = [
         "//examples/lichtpost/main/levels/level_01",

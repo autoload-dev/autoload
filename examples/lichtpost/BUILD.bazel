@@ -1,3 +1,7 @@
+# Gazelle manages embedded ruleset declarations. Re-enable its Godot generation
+# when it supports the replacement declarations in this project.
+# gazelle:godot_extension disabled
+
 load("@autoload_rules_godot//godot:app.bzl", "godot_app")
 load(
     "@autoload_rules_godot//godot:defs.bzl",
@@ -8,26 +12,91 @@ load(
     "godot_run",
     "godot_runtime_profile",
 )
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load(
+    "@rules_godot//godot:defs.bzl",
+    "godot_linux_distribution",
+    product_editor = "godot_editor",
+    product_pack = "godot_pack",
+    product_project = "godot_project",
+)
 load("//examples:releases.bzl", "android_release", "ios_release")
 
 package(default_visibility = ["//visibility:public"])
 
-godot_project(
+product_project(
     name = "lichtpost",
-    main_scene = "main/game.tscn",
-    project_file = "project.godot",
+    config = "project.godot",
+    deps = ["//examples/lichtpost/main:main_content"],
 )
 
-godot_editor(
+product_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
     project = ":lichtpost",
-    deps = ["//examples/lichtpost/main"],
+    tags = ["manual"],
+)
+
+product_pack(
+    name = "pack",
+    project = ":lichtpost",
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+genrule(
+    name = "macos_pack_resource",
+    srcs = [":pack"],
+    outs = ["macos_app_contents/game.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    visibility = ["//visibility:private"],
+)
+
+macos_application(
+    name = "macos_app",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    executable_name = "game",
+    ipa_post_processor = "@rules_godot//apple:install_prebuilt_engine",
+    minimum_os_version = "12.0",
+    resources = [
+        ":macos_pack_resource",
+        "//examples/engines/stock:macos_payload",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = ["@rules_godot//apple:packaging_main"],
+)
+
+alias(
+    name = "desktop_app",
+    actual = select({
+        "@platforms//os:osx": ":macos_app",
+        "//conditions:default": ":linux_app",
+    }),
+    tags = ["manual"],
+)
+
+# Mobile releases, slim runtime, metadata tools and GdUnit still use the embedded ruleset.
+
+godot_project(
+    name = "legacy_project",
+    main_scene = "main/game.tscn",
+    project_file = "project.godot",
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
 )
 
 godot_metadata_sync(
     name = "update",
     size = "small",
-    project = ":lichtpost",
+    project = ":legacy_project",
     tags = ["godot_process"],
     deps = ["//examples/lichtpost/main"],
 )
@@ -38,27 +107,28 @@ godot_runtime_profile(
     name = "update_profile",
     size = "small",
     profile = "runtime.gdbuild",
-    project = ":lichtpost",
+    project = ":legacy_project",
     tags = ["godot_process"],
     deps = ["//examples/lichtpost/main"],
 )
 
 godot_pack(
-    name = "pack",
-    project = ":lichtpost",
+    name = "legacy_pack",
+    project = ":legacy_project",
+    visibility = ["//visibility:private"],
     deps = ["//examples/lichtpost/main"],
 )
 
 godot_run(
     name = "run",
     headless = False,
-    pack = ":pack",
+    pack = ":legacy_pack",
 )
 
 godot_app(
     name = "app",
     application_id = "org.example.rulesgodot.lichtpost",
-    pack = ":pack",
+    pack = ":legacy_pack",
 )
 
 # The same game with a runtime cut to what it uses: the default engine builds it from its
@@ -68,7 +138,7 @@ godot_app(
     name = "slim_app",
     application_id = "org.example.rulesgodot.lichtpost",
     build_profile = "runtime.gdbuild",
-    pack = ":pack",
+    pack = ":legacy_pack",
     # The runtime built with runtime.gdbuild is desktop-only; the web has none.
     target_compatible_with = select({
         "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],

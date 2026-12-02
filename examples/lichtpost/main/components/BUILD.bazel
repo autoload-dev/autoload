@@ -1,14 +1,15 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("//examples/lichtpost:resources.bzl", "lichtpost_resources")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
+lichtpost_resources(
     name = "courier",
     srcs = [
         "courier/courier.gd",
         "courier/courier.gd.uid",
         "courier/courier.tscn",
     ],
+    content_name = "courier_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/shared",
@@ -16,13 +17,14 @@ godot_resources(
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "effects",
     srcs = [
         "effects/effects.gd",
         "effects/effects.gd.uid",
         "effects/effects.tscn",
     ],
+    content_name = "effects_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/shared",
@@ -30,13 +32,14 @@ godot_resources(
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "greenhouse",
     srcs = [
         "greenhouse/greenhouse.gd",
         "greenhouse/greenhouse.gd.uid",
         "greenhouse/greenhouse.tscn",
     ],
+    content_name = "greenhouse_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/shared",
@@ -44,7 +47,7 @@ godot_resources(
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "light",
     srcs = [
         "light/light.gd",
@@ -52,29 +55,32 @@ godot_resources(
         "light/light.tscn",
         "light/light_material.tres",
     ],
+    content_name = "light_content",
     prefix = "main/components",
 )
 
-godot_resources(
+lichtpost_resources(
     name = "parallax",
     srcs = [
         "parallax/parallax.gd",
         "parallax/parallax.gd.uid",
         "parallax/parallax.tscn",
     ],
+    content_name = "parallax_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/run:definitions",
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "pipe",
     srcs = [
         "pipe/pipe.gd",
         "pipe/pipe.gd.uid",
         "pipe/pipe.tscn",
     ],
+    content_name = "pipe_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/shared",
@@ -82,13 +88,14 @@ godot_resources(
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "platform",
     srcs = [
         "platform/platform.gd",
         "platform/platform.gd.uid",
         "platform/platform.tscn",
     ],
+    content_name = "platform_content",
     prefix = "main/components",
     deps = [
         "//examples/lichtpost/main/shared",
@@ -96,12 +103,13 @@ godot_resources(
     ],
 )
 
-godot_resources(
+lichtpost_resources(
     name = "sound",
     srcs = [
         "sound/sound.gd",
         "sound/sound.gd.uid",
         "sound/sound.tscn",
     ],
+    content_name = "sound_content",
     prefix = "main/components",
 )
