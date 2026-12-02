@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "sbom_library_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+linux = "libnode.so"
+macos = "libnode.dylib"

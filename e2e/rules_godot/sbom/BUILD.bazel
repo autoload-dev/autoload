@@ -1,8 +1,10 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+# gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
+# gazelle:godot_extension disabled
+
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_project")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 load("//tools/artifact_tests:spdx_packages_test.bzl", "spdx_packages_test")
@@ -19,42 +21,76 @@ package_metadata(
     visibility = ["//visibility:public"],
 )
 
-cc_library(
-    name = "node_code",
+cc_binary(
+    name = "libnode.so",
     srcs = ["native/node.cc"],
-    tags = ["manual"],
-    deps = ["@godot_cpp"],
+    linkshared = True,
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["@stock_godot_cpp//:godot_cpp"],
 )
 
-godot_extension_library(
-    name = "node_library",
-    entry_symbol = "sbom_library_init",
-    library_name = "node",
-    tags = ["manual"],
-    deps = [":node_code"],
+cc_binary(
+    name = "libnode.dylib",
+    srcs = ["native/node.cc"],
+    linkshared = True,
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = ["@stock_godot_cpp//:godot_cpp"],
 )
 
-godot_extension(
+godot_gdextension(
     name = "node",
-    library = ":node_library",
-    resource_path = "native/node.gdextension",
+    descriptor = "native/node.gdextension",
+    entry_symbol = "sbom_library_init",
+)
+
+godot_extension_binding(
+    name = "binding",
+    extension = ":node",
+    mode = "shared",
+    native = ":libnode.so",
 )
 
 godot_project(
     name = "sbom",
-    project_file = "project.godot",
-)
-
-godot_pack(
-    name = "pack",
-    project = ":sbom",
     deps = [":node"],
 )
 
-godot_app(
+godot_pack(
+    name = "game",
+    project = ":sbom",
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [":binding"],
+    pack = ":game",
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+macos_application(
+    name = "macos_app",
+    additional_contents = {":libnode.dylib": "Frameworks"},
+    bundle_id = "org.example.sbom",
+    executable_name = "game",
+    ipa_post_processor = "@rules_godot//apple:install_prebuilt_engine",
+    minimum_os_version = "12.0",
+    resources = [
+        ":game",
+        "//examples/engines/stock:macos_payload",
+    ],
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = ["@rules_godot//apple:packaging_main"],
+)
+
+alias(
     name = "app",
-    application_id = "org.example.sbom",
-    pack = ":pack",
+    actual = select({
+        "@platforms//os:osx": ":macos_app",
+        "//conditions:default": ":linux_app",
+    }),
 )
 
 sbom(
@@ -67,14 +103,14 @@ spdx(
     sbom = ":app_sbom",
 )
 
-# Build-output test: the SBOM of a desktop application names the rules, the engine whose
+# Build-output test: the SBOM of a desktop application names the application, the engine whose
 # runtime it ships, the libraries the engine's COPYRIGHT.txt lists and the godot-cpp its
 # extension links, each with its license.
 spdx_packages_test(
     name = "app_sbom_names_engine_and_godot_cpp_test",
     size = "small",
     packages = {
-        "pkg:bazel/autoload_rules_godot": "MPL-2.0",
+        "pkg:generic/sbom_e2e": "NOASSERTION",
         "pkg:generic/godot": "MIT",
         "pkg:generic/godot-cpp": "MIT",
         # Libraries of Godot's thirdparty/ and modules: a single license, a choice of

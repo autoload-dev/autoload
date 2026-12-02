@@ -414,6 +414,21 @@ http_archive(
     urls = ["https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/4.7.2-stable"],
 )
 
+# Engine provenance used by the stock products and their SPDX reports.
+godot_licenses = use_repo_rule("@rules_godot//godot:licenses.bzl", "godot_licenses")
+
+godot_licenses(
+    name = "godot_stock_licenses",
+    copyright = "@godot_stock_source//:COPYRIGHT.txt",
+    dev_dependency = True,
+    license_file = "@godot_stock_source//:LICENSE.txt",
+    version = "4.7.2",
+)
+
+stock_cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
+stock_cpp.require(classes = ["Node"])
+use_repo(stock_cpp, stock_godot_cpp = "godot_cpp")
+
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 http_file(
