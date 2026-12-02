@@ -1,5 +1,4 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load(":plugin.bzl", "app_auth_android_plugin")
 
 package(default_visibility = ["//app_auth:__subpackages__"])
 
@@ -20,10 +19,4 @@ cc_library(
         "//app_auth/native:backend_api",
         "@godot_cpp",
     ],
-)
-
-app_auth_android_plugin(
-    name = "plugin",
-    godot_api = "@autoload_rules_godot//godot/platforms:android_plugin_api",
-    visibility = ["//app_auth:__subpackages__"],
 )

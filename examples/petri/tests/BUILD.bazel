@@ -1,10 +1,10 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
+godot_content(
     name = "suites",
     srcs = [
         "DishTest.gd",
@@ -18,19 +18,19 @@ godot_resources(
     ],
     prefix = "tests",
     visibility = ["//examples/petri:__pkg__"],
-    deps = [
-        "//examples/petri/main",
-        "//examples/petri/main/dish",
-        "//examples/petri/main/hud",
-        "@autoload_gdunit//gdunit",
-    ],
 )
 
 gdunit_test(
     name = "tests",
     size = "small",
-    engine = "simulation",
-    project = "//examples/petri:legacy_project",
+    editor = "//examples/engines/simulation:editor",
+    project = "//examples/petri",
+    suite_paths = [
+        "res://tests/DishTest.gd",
+        "res://tests/FieldTest.gd",
+        "res://tests/LayoutTest.gd",
+        "res://tests/SceneTest.gd",
+    ],
     suites = [":suites"],
     tags = [
         # Its editor and engine are built from source: the Source engine workflow runs it.

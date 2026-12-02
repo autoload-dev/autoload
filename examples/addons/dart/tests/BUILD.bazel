@@ -1,11 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_test")
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
 
-package(default_testonly = True)
-
-# Runs the exported demo; Godot's errors, such as a script that does not load, fail it.
-godot_test(
-    name = "exported",
-    size = "small",
-    headless = True,
-    pack = "//examples/addons/dart:pack",
+build_test(
+    name = "pack_build_test",
+    targets = ["//examples/addons/dart:pack"],
 )

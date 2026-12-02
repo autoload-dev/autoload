@@ -1,7 +1,7 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 # The game's code under test.
-godot_resources(
+godot_content(
     name = "main",
     srcs = ["scoreboard.gd"],
     prefix = "main",

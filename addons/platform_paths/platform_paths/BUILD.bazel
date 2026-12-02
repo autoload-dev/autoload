@@ -1,4 +1,3 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
@@ -23,33 +22,6 @@ cc_library(
         "@platforms//os:ios": ["//platform_paths/native/backends/apple"],
         "//conditions:default": ["//platform_paths/native/backends/linux"],
     }),
-)
-
-godot_extension_library(
-    name = "platform_paths_library",
-    entry_symbol = _ENTRY_SYMBOL,
-    library_name = "platform_paths",
-    # Built through the extension, in its configuration, not by wildcard builds.
-    tags = ["manual"],
-    deps = [":platform_paths_code"],
-)
-
-godot_extension(
-    name = "platform_paths",
-    library = select({
-        "@platforms//os:android": ":platform_paths_library",
-        "@platforms//os:ios": ":platform_paths_library",
-        "@platforms//os:linux": ":platform_paths_library",
-        "@platforms//os:osx": ":platform_paths_library",
-        # Elsewhere, such as on the web, the extension has no library, which applications
-        # report.
-        "//conditions:default": None,
-    }),
-    platform_deps = select({
-        "@platforms//os:android": ["//platform_paths/native/backends/android:plugin"],
-        "//conditions:default": [],
-    }),
-    visibility = ["//visibility:public"],
 )
 
 godot_gdextension(

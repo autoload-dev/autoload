@@ -1,8 +1,10 @@
 """Dart scripts for a Godot project, compiled ahead of time into the project's extension."""
 
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_dart//dart:defs.bzl", "dart_binary")
+load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
 
 def _script_registry_impl(ctx):
     root = ctx.label.package + "/" if ctx.label.package else ""
@@ -35,17 +37,11 @@ _script_registry = rule(
     },
 )
 
-# The macro's attributes that the library takes too.
-_LIBRARY_KWARGS = ["tags", "testonly", "target_compatible_with"]
+_ENTRY = "dart_language_init"
+_MACOS = Label("@platforms//os:macos")
+_LINUX = Label("@platforms//os:linux")
 
-_DART_OPERATING_SYSTEMS = [
-    "android",
-    "ios",
-    "linux",
-    "macos",
-]
-
-def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
+def _compile_snapshot(name, visibility, srcs, deps):
     _script_registry(
         name = name + "_registry",
         srcs = srcs,
@@ -58,65 +54,103 @@ def _dart_extension_impl(name, visibility, srcs, deps, **kwargs):
         srcs = srcs,
         deps = [Label("//dart/godot")] + deps,
     )
-
-    # The library loads the snapshot by its file name from beside itself; the directory
-    # keeps the file in the macro's namespace.
+    snapshot = name + "_snapshot"
     copy_file(
-        name = name + "_snapshot",
+        name = snapshot,
         src = name + "_scripts",
         out = name + "_snapshot/libdart_scripts.so",
-    )
-
-    # The Dart language; its entry symbol registers every class, so the link keeps it all.
-    godot_extension_library(
-        name = name + "_library",
-        deps = [Label("//dart")],
-        entry_symbol = "dart_language_init",
-        library_name = name,
-        **{key: kwargs[key] for key in _LIBRARY_KWARGS if kwargs.get(key) != None}
-    )
-
-    # The Dart VM runs on these; elsewhere, such as on the web, the extension has no
-    # library, which applications report, and the snapshot stays behind with it.
-    godot_extension(
-        name = name,
-        library = select({
-            Label("@platforms//os:" + operating_system): name + "_library"
-            for operating_system in _DART_OPERATING_SYSTEMS
-        } | {"//conditions:default": None}),
-        data = select({
-            Label("@platforms//os:" + operating_system): [name + "_snapshot"]
-            for operating_system in _DART_OPERATING_SYSTEMS
-        } | {"//conditions:default": []}),
         visibility = visibility,
-        **kwargs
+    )
+    return snapshot
+
+def _dart_extension_impl(name, visibility, srcs, deps):
+    snapshot = _compile_snapshot(name, visibility, srcs, deps)
+    directory = "addons/" + name
+    dylib = "lib" + name + ".dylib"
+    so = "lib" + name + ".so"
+    descriptor = name + ".gdextension"
+    write_file(
+        name = name + "_descriptor",
+        out = descriptor,
+        content = [
+            "[configuration]",
+            'entry_symbol = "%s"' % _ENTRY,
+            'compatibility_minimum = "4.7.2"',
+            "",
+            "[libraries]",
+            'linux = "%s"' % so,
+            'macos = "%s"' % dylib,
+            "",
+        ],
+    )
+    godot_gdextension(
+        name = name,
+        descriptor = ":" + descriptor,
+        entry_symbol = _ENTRY,
+        path = "res://" + directory + "/" + descriptor,
+        visibility = visibility,
+    )
+
+    exports = name + ".exports.lds"
+    write_file(
+        name = name + "_exports",
+        out = exports,
+        content = ["{ global: %s; local: *; };" % _ENTRY],
+    )
+    linux = name + "_native/" + so
+    cc_binary(
+        name = linux,
+        additional_linker_inputs = [":" + exports],
+        linkopts = ["-Wl,--undefined=" + _ENTRY, "-Wl,--version-script,$(execpath :%s)" % exports],
+        linkshared = True,
+        linkstatic = True,
+        tags = ["manual"],
+        target_compatible_with = [_LINUX],
+        deps = [Label("//dart")],
+    )
+    macos = name + "_native/" + dylib
+    cc_binary(
+        name = macos,
+        linkopts = ["-Wl,-u,_" + _ENTRY, "-Wl,-exported_symbol,_" + _ENTRY],
+        linkshared = True,
+        linkstatic = True,
+        tags = ["manual"],
+        target_compatible_with = [_MACOS],
+        visibility = visibility,
+        deps = [Label("//dart")],
+    )
+    godot_extension_binding(
+        name = name + "_binding",
+        companions = {":" + snapshot: directory + "/libdart_scripts.so"},
+        extension = ":" + name,
+        mode = "shared",
+        native = select({_LINUX: ":" + linux, _MACOS: ":" + macos}),
+        tags = ["manual"],
+        target_compatible_with = select({
+            _LINUX: [],
+            _MACOS: [],
+            "//conditions:default": [Label("@platforms//:incompatible")],
+        }),
+        visibility = visibility,
     )
 
 godot_dart_extension = macro(
     doc = """
-    The Dart script language of a project, with the project's scripts compiled in.
+    Compile a project's Dart scripts ahead of time and declare their GDExtension.
 
-    Declare it in the package of the project's project.godot and list it in the deps of
-    the godot_resources whose scenes use the scripts, so that validating them loads the
-    language. Each script's resource path is its path below this package, so declare the
-    scripts' godot_resources with the prefix of their directory. Each script file declares
-    a top-level `script`, a package:godot `Script`.
-
-    The extension's library loads the scripts' AOT snapshot, libdart_scripts.so, from
-    beside itself. One project has one Dart extension. The other attributes are those of
-    godot_extension.
+    Put the target in the package containing project.godot. It contributes the
+    descriptor to the project. Each src must also appear as a Godot resource at its
+    path relative to that package and expose a top-level package:godot Script named
+    script. Give the editor or Linux distribution <name>_binding. The macOS application
+    embeds <name>_native/lib<name>.dylib and <name>_snapshot beside each other.
     """,
     implementation = _dart_extension_impl,
-    inherit_attrs = godot_extension,
     attrs = {
         "srcs": attr.label_list(
-            doc = "The project's Dart script files.",
+            doc = "The project's Dart scripts, with paths relative to project.godot.",
             allow_files = [".dart"],
             mandatory = True,
         ),
-        "deps": attr.label_list(doc = "dart_library targets the scripts import, besides package:godot."),
-        "entry_symbol": None,
-        "library": None,
-        "data": None,
+        "deps": attr.label_list(doc = "Dart libraries the scripts import besides package:godot."),
     },
 )

@@ -235,35 +235,6 @@ godot_engines.engine(
     version = "4.7.2",
 )
 
-# The engine simulation (examples/engines/simulation): the 4.7.2 release sources with the
-# reaction_diffusion module. Petri's targets select it with their engine attribute; nothing
-# is compiled until a build asks for a payload.
-godot_engines.engine(
-    name = "simulation",
-    # The build graph of every recipe, pinned on a Mac with
-    # `bazel run @simulation//:pin --config=buildbuddy`, so any host
-    # can build them, such as a Mac with remote execution the Linux editor.
-    lock_file = "//examples/engines/simulation:simulation.lock.json",
-    version = "4.7.2",
-)
-godot_engines.build(
-    # The Compatibility renderer only; Vulkan would need the MoltenVK SDK on macOS hosts.
-    build_options = {
-        "vulkan": "no",
-        "opengl3": "yes",
-    },
-    custom_modules = {"//examples/engines/simulation/modules/reaction_diffusion": "reaction_diffusion"},
-    # GdUnit's runner reads archives, so the editor that runs the suites needs zip.
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "zip",
-        "reaction_diffusion",
-    ],
-    engine = "simulation",
-)
-
 # The patched desktop engines of e2e/rules_godot/patched_engine and its source-built tests;
 # built only by the Source engine workflow, whose engines packages compose their recipes into
 # components. The snapshot of the 4.7 maintenance branch, a fork's stand-in: an immutable
@@ -357,7 +328,6 @@ use_repo(
     "patched_beta_macos_arm64_template_release",
     "patched_macos_arm64_editor",
     "patched_macos_arm64_template_release",
-    "simulation",
 )
 
 # ==== Supporting repositories =================================================

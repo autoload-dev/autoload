@@ -1,60 +1,22 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 
 package(default_visibility = ["//visibility:public"])
 
 godot_project(
     name = "platform_paths",
-    main_scene = "main/paths_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/platform_paths/main"],
 )
 
 godot_pack(
     name = "pack",
     project = ":platform_paths",
-    deps = ["//examples/addons/platform_paths/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_platform_paths//platform_paths:shared_binding",
+    ],
     project = ":platform_paths",
-    deps = ["//examples/addons/platform_paths/main"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":platform_paths",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/platform_paths/main"],
-)
-
-godot_app(
-    name = "app",
-    application_id = "org.example.platformpaths",
-    pack = ":pack",
-)
-
-android_release(
-    name = "android_release",
-    app = ":app",
-)
-
-ios_release(
-    name = "ios_release",
-    app = ":app",
 )

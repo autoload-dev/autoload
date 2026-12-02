@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Firebase"
+run/main_scene="res://main/demo.tscn"
 
 [display]
 window/size/viewport_width=540
@@ -12,3 +13,6 @@ window/handheld/orientation=1
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[autoload]
+Firebase="*res://addons/firebase_core/firebase.gd"

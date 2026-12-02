@@ -1,19 +1,8 @@
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-
-# Godot runs the Dart scripts with the Dart language extension, which also compiles them.
-# gazelle:godot_format_dep .dart //examples/addons/dart:dart_extension
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 
 package(default_visibility = ["//visibility:public"])
 
-# The Dart language, with the demo's scripts compiled in.
 godot_dart_extension(
     name = "dart_extension",
     srcs = ["//examples/addons/dart/main:scripts"],
@@ -21,32 +10,19 @@ godot_dart_extension(
 
 godot_project(
     name = "dart",
-    main_scene = "main/dart_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/dart/main"],
 )
 
 godot_pack(
     name = "pack",
     project = ":dart",
-    deps = ["//examples/addons/dart/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        ":dart_extension_binding",
+    ],
     project = ":dart",
-    deps = ["//examples/addons/dart/main"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":dart",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/dart/main"],
 )

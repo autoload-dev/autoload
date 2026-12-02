@@ -1,27 +1,8 @@
 extends SceneTree
 
-## Runs GdUnit for the suites listed in SUITES under Bazel's test contract.
-##
-##     godot --headless --script res://addons/autoload_gdunit/run.gd \
-##         -- [<GdUnit options>]
-##
-## A suite is a listed script whose base chain ends at GdUnit's GdUnitTestSuite, as GdUnit
-## itself defines one; other listed files, such as helper scripts and sidecars, are none.
-## Shards and --test_filter then select suites with rules_godot's
-## res://addons/rules_godot_test/cases.gd.
-## The JUnit report goes to XML_OUTPUT_FILE, all GdUnit reports to
-## TEST_UNDECLARED_OUTPUTS_DIR. The run fails when GdUnit fails or runs no test. Orphan
-## nodes fail no run, as GdUnit's command line judges them; the log names the tests that
-## left them.
-
-# Inferred: typed as GDScript, the constant loses the script's static members, whose calls
-# then fail strict projects; a class_name would add a global name to every project.
-@warning_ignore("inferred_declaration")
-const Cases := preload("res://addons/rules_godot_test/cases.gd")
+## Runs the named suites selected by the Bazel adapter and publishes GdUnit's reports.
 
 const REPORTS: String = "res://.godot/autoload_gdunit"
-## The `res://` paths of the suites, one per line, written by gdunit_test.
-const SUITES: String = "res://addons/autoload_gdunit/suites.txt"
 ## The script every GdUnit suite extends.
 const SUITE_BASE: String = "res://addons/gdUnit4/src/GdUnitTestSuite.gd"
 
@@ -40,16 +21,19 @@ class BazelRunner extends GdUnitTestCIRunner:
 
 
 func _initialize() -> void:
-	var selected: Variant = Cases.select(SUITES, "suite", _is_suite)
-	if selected is int:
-		var code: int = selected
-		quit(code)
+	var suites: PackedStringArray = OS.get_environment("GODOT_GDUNIT_SUITES").split("\n", false)
+	if suites.is_empty():
+		printerr("autoload_gdunit: the test lists no suite")
+		quit(1)
 		return
-	var suites: PackedStringArray = selected
 	var command: PackedStringArray = PackedStringArray(
 		["GdUnitCmdTool.gd", "--ignoreHeadlessMode", "-c", "-rd", REPORTS, "-rc", "1"]
 	)
 	for suite: String in suites:
+		if not _is_suite(suite):
+			printerr("autoload_gdunit: %s must load as a script extending GdUnitTestSuite" % suite)
+			quit(1)
+			return
 		command.append_array(["-a", suite])
 	command.append_array(OS.get_cmdline_user_args())
 	var _connected: int = GdUnitSignals.instance().gdunit_event.connect(_on_gdunit_event)
@@ -59,14 +43,9 @@ func _initialize() -> void:
 	root.add_child(runner)
 
 
-## Whether the listed file is a GdUnit suite: a script extending GdUnitTestSuite. A
-## script that does not load counts, so GdUnit reports why and the run fails.
+## Whether the named script extends GdUnitTestSuite, directly or through another suite.
 static func _is_suite(path: String) -> bool:
-	if not path.ends_with(".gd"):
-		return false
 	var script: Script = load(path) as Script
-	if script == null:
-		return true
 	while script != null:
 		if script.resource_path == SUITE_BASE:
 			return true

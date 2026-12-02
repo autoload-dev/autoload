@@ -8,7 +8,9 @@ load(
     "godot_resources",
 )
 load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension", test_project = "godot_project")
 load("@rules_python//python:defs.bzl", "py_test")
 
 # The Linux smoke path: build, inspect and boot a Linux application whose C ABI and
@@ -96,7 +98,46 @@ godot_addon(
     deps = [":counter"],
 )
 
-godot_resources(
+# This suite runs the project's own GDScript wrapper against the real native class.
+godot_gdextension(
+    name = "test_counter",
+    descriptor = "native/counter.gdextension",
+    entry_symbol = "native_counter_init",
+    path = "res://addons/native_counter/counter.gdextension",
+)
+
+cc_binary(
+    name = "libcounter_test.so",
+    srcs = ["native/counter.cc"],
+    linkshared = True,
+    linkstatic = True,
+    target_compatible_with = _LINUX,
+    deps = ["@godot_cpp"],
+)
+
+godot_extension_binding(
+    name = "test_counter_binding",
+    extension = ":test_counter",
+    mode = "shared",
+    native = ":libcounter_test.so",
+)
+
+godot_content(
+    name = "test_wrapper",
+    srcs = [
+        "main/addons/native_counter/counter.gd",
+        "main/addons/native_counter/counter.gd.uid",
+    ],
+    strip_prefix = "main",
+    deps = [":test_counter"],
+)
+
+test_project(
+    name = "counter_test_project",
+    deps = [":test_wrapper"],
+)
+
+godot_content(
     name = "suites",
     testonly = True,
     srcs = [
@@ -104,16 +145,16 @@ godot_resources(
         "tests/CounterTest.gd.uid",
     ],
     target_compatible_with = _LINUX,
-    deps = [
-        ":native_counter",
-        "@autoload_gdunit//gdunit",
-    ],
 )
 
 gdunit_test(
     name = "project_addon_counts_test",
     size = "small",
-    project = ":linux",
+    editor = "@godot_stock//:editor",
+    exec_compatible_with = _LINUX,
+    extensions = [":test_counter_binding"],
+    project = ":counter_test_project",
+    suite_paths = ["res://tests/CounterTest.gd"],
     suites = [":suites"],
     target_compatible_with = _LINUX,
 )

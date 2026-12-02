@@ -45,88 +45,32 @@ at login: tokens stay in memory, and storage, refresh and logout are the game's 
 | macOS | Yes |
 | Linux | No: every login ends with `UNSUPPORTED` |
 
-On Linux, `bazel build //examples/addons/app_auth:app` from the repository root builds the
-bundle and archive without fetching any AppAuth artifact.
-
 ## Run the demo
 
-1. Start the demo from source:
+1. From the repository root, open the desktop project with the pinned editor.
 
    ```sh
-   bazel run //examples/addons/app_auth:run
+   bazel run //examples/addons/app_auth:edit
    ```
 
-   On macOS the window shows the default redirect URI and a **Log in** button. On Linux the
-   button is disabled and the window says that login is unavailable on this operating system.
-2. Build and install the application for a device, and log in with the demo user named on
-   [Duende's demo page](https://demo.duendesoftware.com):
-   - Android, on a connected device or running emulator:
-
-     ```sh
-     bazel build //examples/addons/app_auth:app --config=android
-     adb install -r bazel-bin/examples/addons/app_auth/app.android_apk/app/app.apk
-     ```
-
-   - iOS Simulator, on a booted Simulator:
-
-     ```sh
-     bazel build //examples/addons/app_auth:app --config=simulator
-     xcrun simctl install booted bazel-bin/examples/addons/app_auth/app.ios/app.app
-     xcrun simctl launch booted org.example.appauth
-     ```
-
-   - macOS:
-
-     ```sh
-     bazel build //examples/addons/app_auth:app --platforms=@autoload_rules_godot//godot/platforms:macos_arm64 --@autoload_rules_godot//godot:macos_signing=adhoc
-     open bazel-bin/examples/addons/app_auth/app.macos_signed/app.app
-     ```
-
-   Tap **Log in**. The login page opens in the system browser on Android and in the system
-   authentication sheet on iOS and macOS. After signing in, the result screen shows the user's
-   name, or the subject identifier when the ID token has no `name` claim, as with Duende's demo
-   user, the granted scopes, the access token's expiry and the first eight characters of the
-   access token; the demo never shows or logs a whole token.
-3. Check the other outcomes the same way. Each is a manual check, because it needs a login the
-   provider holds open; the desktop tests never start one:
-
-   | Action | Shown |
-   |---|---|
-   | Close the browser tab or cancel the sheet | **Cancelled** |
-   | Tap **Log in** again while a login is open | **Busy**: the first login continues |
-   | Log in with the network disabled | **Network error** |
-
-4. Run the add-on's checks: the native unit tests and the exported demo, neither of which
-   uses the network:
+2. Press F6 from the demo scene, or F5 to run the project. The SDK-free editor binding shows the disabled login state.
+3. Check that the production content packs with its declared descriptor.
 
    ```sh
-   bazel test --build_tests_only @autoload_app_auth//... //examples/addons/app_auth/...
+   bazel test //examples/addons/app_auth/tests:pack_build_test
    ```
-
 
 ## Use the add-on
 
-Declare `//app_auth` in the `deps` of your `godot_project` or `godot_resources`. Every
-`godot_app` of that project links and packages AppAuth for its operating system; the application
-lists no AppAuth or AndroidX library itself.
+Add `@autoload_app_auth//app_auth:content` to the project deps. Use
+`:editor_binding` when editing the project. Select `:shared_binding` for a native
+desktop or Android product and `:ios_binding` for a static iOS product.
 
-On Android, give AppAuth's redirect activity its scheme on the application, as the demo does
-with one constant for the application ID and the scheme:
-
-```starlark
-godot_app(
-    name = "app",
-    android_manifest_values = {"appAuthRedirectScheme": "org.example.appauth"},
-    application_id = "org.example.appauth",
-    pack = ":pack",
-)
-```
-
-`android_manifest_values` fills the `${appAuthRedirectScheme}` placeholder of AppAuth's
-manifest and of the add-on's plugin manifest; the
-[platform guide](../../rules_godot/docs/public/platforms.md#add-on-platform-libraries) describes the
-attribute. Without the value, the Android build fails in the manifest merge naming the
-placeholder.
+On Android, load `app_auth_android_plugin` from
+`@autoload_app_auth//app_auth/native/backends/android:plugin.bzl`. Pass the
+application's Godot Java API as `godot_api` and add the plugin target to the
+Android product's deps. Supply a value for `appAuthRedirectScheme` in the
+application's `manifest_values` to fill both the AppAuth and plugin manifests.
 
 The default redirect URI is `<scheme>:/oauth2redirect`: on Android the scheme is the manifest
 value, on iOS and macOS the bundle identifier. A bundle identifier with uppercase letters or
@@ -179,15 +123,11 @@ module's [MODULE.bazel](MODULE.bazel):
 - Tokens are not stored, refreshed or revoked; there is no logout.
 - AppAuth's privacy manifest resource bundles reach iOS applications but not macOS
   applications, which take no Apple resources from extensions or platform libraries.
-- The editor itself has no login: its extension library uses the unsupported backend, so a
-  login started from an editor plugin or tool script ends with `UNSUPPORTED`. A source run
-  (`bazel run //examples/addons/app_auth:run`) logs in on macOS.
 
 ## Work on the add-on
 
 ```sh
 bazel run //examples/addons/app_auth:edit           # open the demo in the editor
-bazel run //examples/addons/app_auth:update         # write UIDs and node IDs into the checkout
 bazel test @autoload_app_auth//app_auth/native/tests  # only validation and ID-token decoding
 ```
 

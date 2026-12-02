@@ -1,6 +1,22 @@
 load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
+load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@rules_python//python:defs.bzl", "py_test")
+
+# Keep the existing browser coverage until the consumer owns a native Wasm product.
+godot_extension_library(
+    name = "sqlite_library",
+    entry_symbol = "sqlite_addon_init",
+    library_name = "sqlite",
+    tags = ["manual"],
+    deps = ["@autoload_sqlite//sqlite:sqlite_code"],
+)
+
+godot_extension(
+    name = "sqlite",
+    library = ":sqlite_library",
+    resource_path = "addons/sqlite/sqlite.gdextension",
+)
 
 # The SQLite add-on on the web: its extension builds as a side module, and the application
 # that ships it starts in this host's headless Chromium browser and queries a database.
@@ -10,7 +26,7 @@ godot_resources(
         "main/main.gd",
         "main/main.tscn",
     ],
-    deps = ["@autoload_sqlite//sqlite"],
+    deps = [":sqlite"],
 )
 
 godot_project(

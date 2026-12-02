@@ -1,5 +1,5 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
 
 # GdUnit suites that pass, fail, run no test or leave an orphan node, with launchers for the
 # suites that must not simply pass.
@@ -10,7 +10,7 @@ package(
 
 godot_project(
     name = "gdunit_suites",
-    project_file = "project.godot",
+    testonly = False,
 )
 
 genrule(
@@ -24,7 +24,7 @@ genrule(
 # Three passing suites, one of them generated, whose path order is GeneratedTest,
 # PassingTest, suites/StringTest, listed with a sidecar and a helper script that are
 # no suites.
-godot_resources(
+godot_content(
     name = "passing_suites",
     srcs = [
         "passing/PassingTest.gd",
@@ -34,73 +34,80 @@ godot_resources(
         ":generated_suite",
     ],
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )
 
-godot_resources(
+godot_content(
     name = "failing_suite_files",
     srcs = ["failing/FailingTest.gd"],
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )
 
 gdunit_test(
     name = "failing_suite",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = ":gdunit_suites",
+    suite_paths = ["res://failing/FailingTest.gd"],
     suites = [":failing_suite_files"],
     tags = ["manual"],
 )
 
-godot_resources(
+godot_content(
     name = "empty_suite_files",
     srcs = ["empty/EmptyTest.gd"],
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )
 
 gdunit_test(
     name = "empty_suite",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = ":gdunit_suites",
+    suite_paths = ["res://empty/EmptyTest.gd"],
     suites = [":empty_suite_files"],
     tags = ["manual"],
 )
 
-godot_resources(
+godot_content(
     name = "skipped_suite_files",
     srcs = ["skipped/SkippedTest.gd"],
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )
 
 gdunit_test(
     name = "skipped_suite",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = ":gdunit_suites",
+    suite_paths = ["res://skipped/SkippedTest.gd"],
     suites = [":skipped_suite_files"],
     tags = ["manual"],
 )
 
-godot_resources(
+godot_content(
     name = "orphan_suite_files",
     srcs = ["orphan/OrphanTest.gd"],
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )
 
 gdunit_test(
     name = "orphan_suite",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = ":gdunit_suites",
+    suite_paths = ["res://orphan/OrphanTest.gd"],
     suites = [":orphan_suite_files"],
     tags = ["manual"],
 )
 
-# GdUnit4 itself packed, as a game that ships its suites would pack it.
+# A test-only pack verifies the GdUnit content's runtime boundary.
+godot_project(
+    name = "gdunit4_pack_project",
+    deps = ["@autoload_gdunit//gdunit"],
+)
+
 godot_pack(
     name = "gdunit4_pack",
-    project = ":gdunit_suites",
+    project = ":gdunit4_pack_project",
     tags = ["manual"],
-    deps = ["@autoload_gdunit//gdunit"],
 )

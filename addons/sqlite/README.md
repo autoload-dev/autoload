@@ -15,33 +15,26 @@ database.close()
 
 ## Getting started
 
-1. Install Bazelisk and a native C/C++ toolchain: Xcode Command Line Tools on
-   macOS or GCC/Clang on Linux.
-   From the repository root, run:
+1. From the repository root, open the desktop project with the pinned editor.
 
    ```sh
-   bazel run //examples/addons/sqlite:run
+   bazel run //examples/addons/sqlite:edit
    ```
 
-2. The window displays **SQLite says: Hello from SQLite** after creating a table,
-   binding a string and reading it through the extension library.
-3. Run the add-on's own tests without a graphical display:
+2. Press F6 from the demo scene, or F5 to run the project. The window displays **SQLite says: Hello from SQLite**.
+3. Check that the production content packs with its declared descriptor.
 
    ```sh
-   bazel test //examples/addons/sqlite/tests:exported
+   bazel test //examples/addons/sqlite/tests:pack_build_test
    ```
-
-   Building it validates the GDScript; the test loads the extension from an exported
-   production pack and runs the demo's query.
 
 ## Reuse the add-on
 
-`//sqlite` is an add-on of only its extension. List it in the `deps` of the
-`godot_resources` whose scripts use it, or in a `godot_project`'s `deps` when no content
-of the project uses it. Its descriptor is mounted at
-`res://addons/sqlite/sqlite.gdextension`. Its `godot_extension_library`
-builds a shared library on desktop and Android, a framework on iOS and a side module on the
-web.
+Add `@autoload_sqlite//sqlite:content` to the `godot_project` or `godot_content`
+deps. The descriptor is mounted at `res://addons/sqlite/sqlite.gdextension`.
+Select `:shared_binding` for macOS, Linux or Android, or `:ios_binding` for
+a static iOS link. The browser build requires a WebAssembly side module and a
+dynamic-linking Godot template.
 
 `open()` creates a new in-memory database and returns a boolean. It rejects an
 already open connection. `execute(sql, parameters)` returns a boolean;
@@ -56,24 +49,8 @@ The class deliberately exposes no filesystem database or extension-loading API.
 
 ## Develop and package
 
-Run from the repository root:
-
-```sh
-bazel run //examples/addons/sqlite:edit
-bazel run //examples/addons/sqlite:update
-bazel build //examples/addons/sqlite:pack
-bazel run //examples/addons/sqlite:app --platforms=@autoload_rules_godot//godot/platforms:web_wasm32
-```
-
-On the web the extension builds as a side module with the ruleset's Emscripten toolchain and
-runs in the browser, with and without threads; a database in memory works there, while
-persistence in the browser's storage is untested.
-
-The [project layout guide](../../rules_godot/docs/public/project-layout.md) explains the separate
-add-on, demo and test packages, explicit dependencies and sidecars. The
-[platform guide](../../rules_godot/docs/public/platforms.md) provides the SDK setup, application
-targets, [CPU selection](../../rules_godot/docs/public/platforms.md#export-platforms),
-source-built and prerelease engines and release-symbol commands.
+The demo's `:pack` builds the production PCK. A native product adds a Godot
+runtime and the binding for its target platform.
 
 The extension's C++ code is in [`database.cc`](sqlite/database.cc). The
 [module](MODULE.bazel) depends on the Bazel Central Registry's `sqlite3` module, whose

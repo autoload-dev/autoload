@@ -1,26 +1,15 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_resources", "godot_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
-    name = "helpers",
+godot_content(
+    name = "suites",
     srcs = [
         "GameFixture.gd",
         "GameFixture.gd.uid",
-    ],
-    prefix = "tests",
-    deps = [
-        "//examples/lichtpost/main",
-        "//examples/lichtpost/main/levels/level_01",
-        "//examples/lichtpost/main/run",
-    ],
-)
-
-godot_resources(
-    name = "suites",
-    srcs = [
         "InputTest.gd",
         "InputTest.gd.uid",
         "LayoutTest.gd",
@@ -35,28 +24,6 @@ godot_resources(
         "SceneTest.gd.uid",
         "SoundTest.gd",
         "SoundTest.gd.uid",
-    ],
-    prefix = "tests",
-    visibility = ["//examples/lichtpost:__pkg__"],
-    runtime_deps = [":replays"],
-    deps = [
-        ":helpers",
-        "//examples/lichtpost/main/components:courier",
-        "//examples/lichtpost/main/components:light",
-        "//examples/lichtpost/main/components:sound",
-        "//examples/lichtpost/main/levels/level_01",
-        "//examples/lichtpost/main/rules:replay",
-        "//examples/lichtpost/main/rules:route",
-        "//examples/lichtpost/main/run:definitions",
-        "//examples/lichtpost/main/run/view",
-        "//examples/lichtpost/main/ui",
-        "@autoload_gdunit//gdunit",
-    ],
-)
-
-godot_resources(
-    name = "replays",
-    srcs = [
         "delivery.json",
         "fall.json",
         "invalid.json",
@@ -64,12 +31,23 @@ godot_resources(
         "pipe.json",
     ],
     prefix = "tests",
+    visibility = ["//examples/lichtpost:__pkg__"],
 )
 
 gdunit_test(
     name = "tests",
     size = "small",
-    project = "//examples/lichtpost:legacy_project",
+    editor = "@godot_stock//:editor",
+    project = "//examples/lichtpost",
+    suite_paths = [
+        "res://tests/InputTest.gd",
+        "res://tests/LayoutTest.gd",
+        "res://tests/LevelTest.gd",
+        "res://tests/ReplayTest.gd",
+        "res://tests/RouteTest.gd",
+        "res://tests/SceneTest.gd",
+        "res://tests/SoundTest.gd",
+    ],
     suites = [":suites"],
 )
 

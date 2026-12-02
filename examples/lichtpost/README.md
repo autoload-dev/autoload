@@ -19,7 +19,7 @@ Run these commands from the repository root on macOS or Linux:
 3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing
    `.uid` and `.import` files. Declare them in the BUILD packages that own
    their sources. `bazel test //examples/lichtpost:sidecars_test` checks the
-   production project.
+   production project. Use `:test_edit -- --sidecars write` to update the suites.
 4. `bazel test //examples/lichtpost/tests` validates the production and test GDScript the
    suites use and runs the gameplay and input suites. All should pass.
 5. `bazel build //examples/lichtpost:pack` builds the production PCK with the

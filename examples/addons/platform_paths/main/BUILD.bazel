@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/platform_paths:__subpackages__"])
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "path_results.gd",
@@ -12,5 +12,5 @@ godot_resources(
         "paths_demo.tscn",
     ],
     prefix = "main",
-    deps = ["@autoload_platform_paths//platform_paths"],
+    deps = ["@autoload_platform_paths//platform_paths:content"],
 )

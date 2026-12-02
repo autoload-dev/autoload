@@ -7,7 +7,6 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@autoload_sentry//third_party:archives.bzl", "ARCHIVES")
 load("@rules_android//rules:rules.bzl", "aar_import")
 load("@rules_apple//apple:apple.bzl", "apple_dynamic_xcframework_import")
-load("@rules_cc//cc:cc_import.bzl", "cc_import")
 
 package(
     default_package_metadata = [":package_metadata"],
@@ -30,10 +29,9 @@ license(
     text = "LICENSE.md",
 )
 
-# The GDScript user-feedback UI.
-filegroup(
-    name = "user_feedback",
-    srcs = glob(["user_feedback/**"]),
+exports_files(
+    ["sentry.gdextension"] + glob(["user_feedback/**"]),
+    visibility = ["@autoload_sentry//sentry:__pkg__"],
 )
 
 _VARIANTS = ["debug", "release"]
@@ -64,8 +62,9 @@ _ANDROID_ABIS = {
         name = "android_plugin_" + variant,
         aar = "bin/android/sentry_android_godot_plugin.%s.aar" % variant,
         target_compatible_with = ["@platforms//os:android"],
+        # The application provides the Godot runtime that this prebuilt plugin uses.
+        tags = ["incomplete-deps-this-may-cause-runtime-errors"],
         deps = [
-            "@autoload_rules_godot//godot/platforms:android_plugin_api",
             "@maven//:io_sentry_sentry_android",
             "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
         ],
@@ -102,20 +101,18 @@ filegroup(
     target_compatible_with = ["@platforms//os:linux"],
 )
 
-# macOS: the extension library loads the Sentry Cocoa SDK, libSentry.dylib, through
-# @loader_path; as a dependency of the import it lands beside the library.
-cc_import(
+# macOS: both dylibs are staged beside one another for @loader_path.
+filegroup(
     name = "sentry_cocoa_macos",
-    shared_library = "bin/macos/libSentry.dylib",
+    srcs = ["bin/macos/libSentry.dylib"],
     target_compatible_with = ["@platforms//os:macos"],
 )
 
 [
-    cc_import(
+    filegroup(
         name = "macos_" + variant,
-        shared_library = "bin/macos/libsentry.macos.%s.dylib" % variant,
+        srcs = ["bin/macos/libsentry.macos.%s.dylib" % variant],
         target_compatible_with = ["@platforms//os:macos"],
-        deps = [":sentry_cocoa_macos"],
     )
     for variant in _VARIANTS
 ]

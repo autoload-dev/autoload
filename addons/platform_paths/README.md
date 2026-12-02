@@ -14,58 +14,18 @@ else:
 
 ## Run the example
 
-1. From the repository root, start the demo:
-
-   ```sh
-   bazel run //examples/addons/platform_paths:run
-   ```
-
-   The window shows your operating system and five rows with category, purpose, scope and
-   an operating-system path or a readable reason why it is unavailable. Rows wrap and scroll for long paths.
-2. Open the project, edit a label, and save:
+1. From the repository root, open the desktop project with the pinned editor.
 
    ```sh
    bazel run //examples/addons/platform_paths:edit
    ```
 
-   A content-only change preserves unchanged native compilation and bindings.
-3. Update the checkout metadata and run the example's checks:
+2. Press F6 from the demo scene, or F5 to run the project. The window displays five storage categories and the resolved path or an explanation.
+3. Check that the production content packs with its declared descriptor.
 
    ```sh
-   bazel run //examples/addons/platform_paths:update
-   bazel test @autoload_platform_paths//platform_paths/native/backends/linux/tests //examples/addons/platform_paths/tests:exported //examples/addons/platform_paths:update.test
+   bazel test //examples/addons/platform_paths/tests:pack_build_test
    ```
-
-   The independent native policy test lives in `native/backends/linux/tests/`; the demo's
-   `tests/` owns the exported-demo check, which runs the demo PCK through its ordinary
-   startup.
-
-4. Export the production content as a PCK:
-
-   ```sh
-   bazel build //examples/addons/platform_paths:pack
-   ```
-
-   The output is `bazel-bin/examples/addons/platform_paths/pack.pck`.
-   It packages the demo's production content without test suites or their frameworks.
-   The PCK does not include the Godot engine; use the application targets below to
-   package content together with its runtime.
-5. Build a desktop application:
-
-   ```sh
-   bazel build //examples/addons/platform_paths:app
-   ```
-
-   On macOS, sign the application ad hoc:
-
-   ```sh
-   bazel build //examples/addons/platform_paths:app --@autoload_rules_godot//godot:macos_signing=adhoc
-   ```
-
-   Launch the output reported by Bazel to see the same five rows. macOS signing is local ad hoc signing.
-   Add `--@autoload_rules_godot//godot:variant=debug` to build the debug variant: the pack exports
-   as debug and the desktop and iOS templates follow. The app's Android shell library, the
-   pinned Maven AAR, is release-only, so its Android build requires the release variant.
 
 Bazel runs use isolated runtime directories. Their paths can differ from those of an
 installed application. A successful lookup describes a location; it does not guarantee
@@ -75,11 +35,11 @@ request broad storage access, use the network or save paths between launches.
 
 ## Reuse the add-on
 
-`//platform_paths` is an add-on of only its extension. List it in the `deps` of the
-`godot_resources` whose scripts use it, or in your `godot_project`'s `deps` when no content
-uses it. That target carries the selected backend, Foundation linkage and internal Android
-plugin metadata/Java dependencies. Your project uses only the common extension API;
-it does not copy the scene, test framework or platform library lists.
+Add `@autoload_platform_paths//platform_paths:content` to the project deps.
+The editor and desktop runtime select `:shared_binding`. On Android, select
+the same binding under the Android platform and add the native plugin created
+by `platform_paths_android_plugin`, passing the application's Godot Java API.
+An iOS product can link `:ios_binding` and its Foundation dependency.
 
 On desktop, configure your own stable identity in `project.godot`:
 
@@ -125,18 +85,7 @@ of the other categories.
 
 ## Mobile builds
 
-Follow [platform setup](../../rules_godot/docs/public/platforms.md) for the Android SDK/NDK, Java 21 and Xcode.
-From the repository root:
-
-```sh
-bazel build //examples/addons/platform_paths:app --config=android
-bazel build //examples/addons/platform_paths:app --config=android --config=aab
-bazel build //examples/addons/platform_paths:app --config=simulator
-```
-
-`--config=simulator` builds for the arm64 Simulator of Apple silicon Macs;
-`--config=official` builds for the x86_64 Simulator of the official templates.
-
-Replace `--config=android` with `--config=multi_abi` to request the Android distribution
-CPUs; [export platforms](../../rules_godot/docs/public/platforms.md#export-platforms) explain
-CPU selection.
+After [platform setup](../../rules_godot/docs/public/platforms.md), compose the
+mobile product with the native packaging rules. Use the Android binding and plugin
+together. For iOS, pass the static binding to `godot_apple_link` for the
+selected device or simulator template.

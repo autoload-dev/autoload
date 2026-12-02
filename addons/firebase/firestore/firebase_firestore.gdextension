@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "firebase_firestore_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+android = "libfirebase_firestore.so"
+linux = "libfirebase_firestore.so"
+macos = "libfirebase_firestore.dylib"

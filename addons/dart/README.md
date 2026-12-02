@@ -20,24 +20,18 @@ final script = Script(Spinner.new);
 
 ## Getting started
 
-1. Install Bazelisk and a native C/C++ toolchain: Xcode Command Line Tools on macOS or
-   GCC/Clang on Linux. Bazel downloads the Dart SDK.
-   From the repository root, run:
+1. From the repository root, open the desktop project with the pinned editor.
 
    ```sh
-   bazel run //examples/addons/dart:run
+   bazel run //examples/addons/dart:edit
    ```
 
-   The first build compiles the Dart VM from its sources, several hundred C++ files.
-2. The window shows **Dart says: Hello, Godot**, a button that counts its presses and a
-   turning square, each driven by a Dart script.
-3. Run the add-on's own tests without a graphical display:
+2. Press F6 from the demo scene, or F5 to run the project. The Dart scene displays a greeting, a counter and a turning square. The first editor build also compiles the embedded Dart runtime.
+3. Check that the production content packs with its declared descriptor.
 
    ```sh
-   bazel test @autoload_dart//... //examples/addons/dart/...
+   bazel test //examples/addons/dart/tests:pack_build_test
    ```
-
-   They run the exported demo and a native test of the embedded VM.
 
 ## Write scripts
 
@@ -87,7 +81,7 @@ final script = Script(
 ## Reuse the add-on
 
 Declare a project's scripts with `godot_dart_extension` in the package of its
-`project.godot`, and list the extension in the `deps` of the `godot_resources` whose scenes
+`project.godot`, and list the extension in the `deps` of the `godot_content` targets whose scenes
 use the scripts. A script's resource path is its path below that package, so declare the
 scripts' resources with the `prefix` of their directory:
 
@@ -100,11 +94,11 @@ godot_dart_extension(
 )
 ```
 
-The macro writes an entry point that registers each script under its resource path,
-compiles it with the scripts into an AOT snapshot with [rules_dart](https://github.com/aran/rules_dart),
-and builds a `godot_extension_library` and its `godot_extension`, whose library loads the snapshot from beside itself as
-`libdart_scripts.so`. `deps` adds `dart_library` targets that scripts import. A project
-has one Dart extension, since Godot registers one language per name.
+The macro generates the descriptor and an AOT snapshot with
+[rules_dart](https://github.com/aran/rules_dart). Pass `:dart_binding` to the
+editor or Linux distribution. The Dart extension loads `libdart_scripts.so`
+from beside itself. `deps` adds Dart libraries imported by the scripts.
+Each project declares one Dart extension.
 
 ## How it works
 
@@ -137,7 +131,6 @@ Run from the repository root:
 
 ```sh
 bazel run //examples/addons/dart:edit
-bazel run //examples/addons/dart:update
 bazel build //examples/addons/dart:pack
 ```
 

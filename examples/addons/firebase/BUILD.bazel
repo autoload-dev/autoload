@@ -1,14 +1,5 @@
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -25,76 +16,21 @@ firebase_config(
 
 godot_project(
     name = "firebase",
-    main_scene = "main/demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/firebase/main"],
 )
 
 godot_pack(
     name = "pack",
     project = ":firebase",
-    deps = ["//examples/addons/firebase/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_firebase//core:shared_binding",
+        "@autoload_firebase//analytics:shared_binding",
+        "@autoload_firebase//firestore:shared_binding",
+    ],
     project = ":firebase",
-    deps = ["//examples/addons/firebase/main"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":firebase",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/firebase/main"],
-)
-
-godot_app(
-    name = "app",
-    application_id = _APPLICATION_ID,
-    # A device build needs a provisioning profile for the application id. Put yours at
-    # examples/addons/firebase/signing/firebase.mobileprovision (gitignored) and build with
-    # --define=ios_signing=local, e.g. via `build:ios --define=ios_signing=local` in user.bazelrc.
-    ios_provisioning_profile = select({
-        ":local_ios_signing": "//examples/addons/firebase:provisioning_profile",
-        "//conditions:default": None,
-    }),
-    pack = ":pack",
-    # rules_godot rejects any non-empty platform_resources on desktop platforms.
-    platform_resources = select({
-        "@platforms//os:android": [":firebase_config"],
-        "@platforms//os:ios": [":firebase_config"],
-        "//conditions:default": [],
-    }),
-)
-
-config_setting(
-    name = "local_ios_signing",
-    define_values = {"ios_signing": "local"},
-)
-
-# The local, gitignored iOS provisioning profile of the example applications. Empty without
-# one; only device builds with --define=ios_signing=local select it.
-filegroup(
-    name = "provisioning_profile",
-    srcs = glob(
-        ["signing/firebase*.mobileprovision"],
-        allow_empty = True,
-    ),
-)
-
-android_release(
-    name = "android_release",
-    app = ":app",
-)
-
-ios_release(
-    name = "ios_release",
-    app = ":app",
 )

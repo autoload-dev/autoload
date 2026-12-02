@@ -1,4 +1,3 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
@@ -17,26 +16,12 @@ cc_library(
     srcs = ["database.cc"],
     # Built through the extension, in its configuration, not by wildcard builds.
     tags = ["manual"],
+    # The existing Web consumer composes its own side module until its native product is ported.
+    visibility = ["//visibility:public"],
     deps = [
         "@godot_cpp",
         "@sqlite3",
     ],
-)
-
-godot_extension_library(
-    name = "sqlite_library",
-    entry_symbol = _ENTRY_SYMBOL,
-    library_name = "sqlite",
-    # Built through the extension, in its configuration, not by wildcard builds.
-    tags = ["manual"],
-    deps = [":sqlite_code"],
-)
-
-# A library on every platform, the web included.
-godot_extension(
-    name = "sqlite",
-    library = ":sqlite_library",
-    visibility = ["//visibility:public"],
 )
 
 godot_gdextension(

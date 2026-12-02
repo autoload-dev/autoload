@@ -1,15 +1,21 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-
-# GdUnit4 (github.com/godot-gdunit-labs/gdUnit4) at addons/gdUnit4, for the suites of
-# gdunit_test: list it in the deps of the suites. Its editor part is the editor plugin and
-# the scenes it docks, which only the editor loads. Test-only, so production resources
-# cannot depend on it.
-godot_addon(
+# GdUnit4 is test-only. Runtime content and editor tooling are separate inputs.
+alias(
     name = "gdunit",
     testonly = True,
-    srcs = ["@gdunit4//:runtime"],
-    directory = "addons/gdUnit4",
-    editor_srcs = ["@gdunit4//:editor"],
-    strip_prefix = "addons/gdUnit4",
+    actual = "@gdunit4//:runtime",
     visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "editor_plugin",
+    testonly = True,
+    actual = "@gdunit4//:editor_plugin",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "report_templates",
+    testonly = True,
+    actual = "@gdunit4//:report_templates",
+    visibility = ["//gdunit/private:__pkg__"],
 )

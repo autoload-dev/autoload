@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "firebase_analytics_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+android = "libfirebase_analytics.so"
+linux = "libfirebase_analytics.so"
+macos = "libfirebase_analytics.dylib"

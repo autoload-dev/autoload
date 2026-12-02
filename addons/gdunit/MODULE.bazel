@@ -7,12 +7,10 @@ module(
     bazel_compatibility = [">=9.0.0"],
 )
 
-# gdunit_test builds on rules_godot's test adapter (godot/testing:adapter.bzl), public API that
-# may still change, which releases after 0.1.1 provide: raise the version to the release that
-# has it before this module is released, and keep the two in step. Builds in this repository
-# use the rules beside it (addons/module.bazelrc and the root MODULE.bazel).
-bazel_dep(name = "autoload_rules_godot", version = "0.1.1")
+# Consumers can resolve this dependency to a checkout during the local cutover.
+bazel_dep(name = "rules_godot", version = "0.1.0")
 bazel_dep(name = "package_metadata", version = "0.0.15")
+bazel_dep(name = "rules_python", version = "2.5.1")
 
 # The third-party archives, each declared with its version in third_party/archives.bzl.
 archives = use_extension("//third_party:archives.bzl", "archives")

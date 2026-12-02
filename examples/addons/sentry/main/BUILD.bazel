@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/sentry:__subpackages__"])
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "demo.gd",

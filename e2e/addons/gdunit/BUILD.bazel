@@ -1,6 +1,8 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@rules_python//python:defs.bzl", "py_library", "py_test")
 
+# gazelle:godot_extension disabled
+# These fixtures use the independent rules_godot Content API.
 package(default_testonly = True)
 
 _SUITES = "//e2e/addons/gdunit/gdunit_suites"
@@ -11,8 +13,14 @@ _STRICT = "//e2e/addons/gdunit/strict_warnings"
 gdunit_test(
     name = "sharded_gdunit_suites_pass_test",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = _SUITES,
     shard_count = 2,
+    suite_paths = [
+        "res://passing/GeneratedTest.gd",
+        "res://passing/PassingTest.gd",
+        "res://passing/suites/StringTest.gd",
+    ],
     suites = [_SUITES + ":passing_suites"],
 )
 
@@ -21,7 +29,9 @@ gdunit_test(
 gdunit_test(
     name = "gdunit_under_strict_warnings_test",
     size = "small",
+    editor = "@godot_stock//:editor",
     project = _STRICT,
+    suite_paths = ["res://suites/StrictTest.gd"],
     suites = [_STRICT + ":suites"],
 )
 
@@ -59,8 +69,8 @@ py_test(
     deps = [":support"],
 )
 
-# Build-output test: a pack with GdUnit4 builds without the report templates Godot ignores
-# and without the scenes its editor plugin docks.
+# Build-output test: the pack includes GdUnit4 runtime scripts and excludes editor files and
+# report templates.
 py_test(
     name = "gdunit4_pack_leaves_out_editor_scenes_test",
     size = "small",
@@ -68,6 +78,5 @@ py_test(
     args = ["$(rootpath %s:gdunit4_pack)" % _SUITES],
     data = [_SUITES + ":gdunit4_pack"],
     main = "gdunit4_pack_test.py",
-    tags = ["godot_process"],
     deps = [":support"],
 )

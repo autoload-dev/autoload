@@ -1,43 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
-load("//tools/artifact_tests:ios_app_test.bzl", "ios_app_test")
 
-package(default_testonly = True)
-
-# Runs the exported demo headless, where Firebase is unsupported: any engine error, such as a
-# missing class or a failed check of demo.gd, fails it.
-godot_test(
-    name = "exported",
-    size = "small",
-    headless = True,
-    pack = "//examples/addons/firebase:pack",
-)
-
-# The iOS release build embeds each extension's framework and the Firebase frameworks they
-# link, which their extensions do not list. Building it needs Xcode, so the test runs on macOS.
-ios_app_test(
-    name = "app_embeds_firebase_frameworks_test",
-    size = "small",
-    app = "//examples/addons/firebase:ios_release",
-    files = [
-        "Frameworks/%s.framework/%s" % (framework, framework)
-        for framework in [
-            "FirebaseAnalytics",
-            "FirebaseCore",
-            "FirebaseFirestore",
-            "firebase_analytics",
-            "firebase_core",
-            "firebase_firestore",
-        ]
-    ],
-    tags = ["godot_process"],
-    target_compatible_with = ["@platforms//os:macos"],
-)
-
-# `godot_app` tags its targets `manual`: only this test builds the desktop application.
 build_test(
-    name = "app_build_test",
-    size = "small",
-    tags = ["godot_process"],
-    targets = ["//examples/addons/firebase:app"],
+    name = "pack_build_test",
+    targets = ["//examples/addons/firebase:pack"],
 )

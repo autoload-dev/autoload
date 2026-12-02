@@ -9,34 +9,26 @@ module(
     bazel_compatibility = [">=9.0.0"],
 )
 
-# The release of rules_godot the add-ons need. They need its iOS extension frameworks, which
-# came after 0.1.1: raise the version to the release that has them before this module is
-# released. Builds in this repository use the rules beside them instead
-# (addons/module.bazelrc and the root MODULE.bazel).
-bazel_dep(name = "autoload_rules_godot", version = "0.1.1")
 bazel_dep(name = "package_metadata", version = "0.0.15")
 bazel_dep(name = "apple_support", version = "2.12.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_android", version = "0.8.1")
 bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_godot", version = "0.1.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
 bazel_dep(name = "rules_python", version = "2.5.1")
 
-# The add-ons' own godot-cpp, with the classes their native code uses.
-godot_cpp_bindings = use_repo_rule(
-    "@autoload_rules_godot//godot/extension:repositories.bzl",
-    "godot_cpp_bindings",
-)
-
-godot_cpp_bindings(
-    name = "godot_cpp",
-    enabled_classes = [
+# Contribute the C++ classes used by this module to the common bindings.
+cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp")
+cpp.require(
+    classes = [
         "Engine",
         "Object",
         "RefCounted",
     ],
 )
+use_repo(cpp, "godot_cpp")
 
 # Kotlin Multiplatform modules of androidx.datastore, which firebase-common uses for its
 # heartbeat storage, at the version Firebase selects. The gradle resolver of

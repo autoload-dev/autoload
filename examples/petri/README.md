@@ -49,7 +49,8 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
 Use `bazel run //examples/petri:edit -- --sidecars write` to create missing
 `.uid` and `.import` files. Declare the new files in the BUILD packages that
 own their sources. `bazel test //examples/petri:sidecars_test` checks the
-production project. `:test_edit` and `:test_update` use the embedded ruleset.
+production project. Use the same `--sidecars write` option on `:test_edit`
+for the suites. `bazel test //examples/petri:test_sidecars_test` checks them.
 
 ## Build for Android and iOS
 
@@ -114,8 +115,7 @@ each call with a fixed palette, so a script only updates an `ImageTexture`.
 - `main/petri.tscn` composes the dish, the scrims that keep the HUD legible over a
   full dish, and the HUD; `main/petri.gd` wires the HUD's requests to the dish.
 - Change the module's code under `examples/engines/simulation/modules/reaction_diffusion/`.
-  The editor and native products declare those files as build inputs. The embedded
-  ruleset still requires a repin when the build configuration or source list changes.
+  The editor and native products declare those files as build inputs.
   See the [simulation engine setup](../engines/simulation/README.md).
 - Add a preset in `main/dish/dish.gd`; the HUD builds its chips from that list.
 - For target placement, read the [project layout guide](../../rules_godot/docs/public/project-layout.md).

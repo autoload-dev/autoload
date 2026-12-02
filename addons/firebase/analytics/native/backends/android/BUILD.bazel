@@ -1,4 +1,3 @@
-load("@rules_android//rules:rules.bzl", "android_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//analytics:__subpackages__"])
@@ -13,17 +12,11 @@ cc_library(
     ],
 )
 
-android_library(
-    name = "plugin",
-    srcs = ["dev/autoload/firebase/analytics/FirebaseAnalyticsPlugin.java"],
-    custom_package = "dev.autoload.firebase.analytics",
-    exports_manifest = 1,
-    manifest = "AndroidManifest.xml",
-    proguard_specs = ["consumer-rules.pro"],
-    target_compatible_with = ["@platforms//os:android"],
-    deps = [
-        "@autoload_rules_godot//godot/platforms:android_plugin_api",
-        "@maven//:com_google_android_gms_play_services_measurement_api",
-        "@maven//:com_google_firebase_firebase_analytics",
+exports_files(
+    [
+        "AndroidManifest.xml",
+        "consumer-rules.pro",
+        "dev/autoload/firebase/analytics/FirebaseAnalyticsPlugin.java",
     ],
+    visibility = ["//visibility:private"],
 )

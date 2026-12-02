@@ -1,8 +1,10 @@
+load("@autoload_gdunit//third_party:archives.bzl", "ARCHIVES")
+
 # GdUnit4's release sources: the files of its add-on directory, which
 # //gdunit assembles into the add-on.
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
-load("@autoload_gdunit//third_party:archives.bzl", "ARCHIVES")
+load("@rules_godot//godot:defs.bzl", "godot_content", "godot_editor_plugin")
 
 package(
     default_package_metadata = [":package_metadata"],
@@ -28,23 +30,51 @@ license(
 # The editor plugin and the scenes it docks. Godot instantiates scenes while packing, these
 # create GdUnit's singletons, and the export then crashes at exit. GdUnit's runtime classes
 # use other classes of its UI directory, which stay in the runtime part.
+_PLUGIN_CONFIG = "addons/gdUnit4/plugin.cfg"
+
 _EDITOR = [
-    "addons/gdUnit4/plugin.cfg",
     "addons/gdUnit4/plugin.gd",
     "addons/gdUnit4/src/network/GdUnitServer.tscn",
     "addons/gdUnit4/src/ui/GdUnitConsole.tscn",
     "addons/gdUnit4/src/ui/GdUnitInspector.tscn",
 ]
 
-filegroup(
+# The HTML files are read through FileAccess during reporting. Keep them out of packs.
+_TEMPLATES = "addons/gdUnit4/src/reporters/html/template/**"
+
+godot_content(
     name = "runtime",
+    testonly = True,
     srcs = glob(
         ["addons/gdUnit4/**"],
-        exclude = _EDITOR + ["addons/gdUnit4/test/**"],
+        exclude = _EDITOR + [
+            _PLUGIN_CONFIG,
+            _TEMPLATES,
+            "addons/gdUnit4/test/**",
+        ],
     ),
 )
 
-filegroup(
-    name = "editor",
+godot_content(
+    name = "editor_files",
+    testonly = True,
     srcs = _EDITOR,
+)
+
+godot_content(
+    name = "report_templates",
+    testonly = True,
+    srcs = glob([_TEMPLATES]),
+)
+
+godot_editor_plugin(
+    name = "editor_plugin",
+    testonly = True,
+    config = _PLUGIN_CONFIG,
+    root = "res://addons/gdUnit4",
+    deps = [
+        ":editor_files",
+        ":report_templates",
+        ":runtime",
+    ],
 )

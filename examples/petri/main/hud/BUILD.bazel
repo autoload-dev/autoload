@@ -1,28 +1,15 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
 load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/petri:__subpackages__"])
 
-godot_resources(
-    name = "hud",
-    srcs = [":source_files"],
-    prefix = "main/hud",
-    deps = ["//examples/petri/main/hud/fonts"],
-)
-
-filegroup(
-    name = "source_files",
+godot_content(
+    name = "content",
     srcs = [
         "hud.gd",
         "hud.gd.uid",
         "hud.tscn",
         "hud_theme.tres",
     ],
-)
-
-godot_content(
-    name = "content",
-    srcs = [":source_files"],
     prefix = "main/hud",
     deps = [
         "//examples/petri/main/hud/fonts:content",

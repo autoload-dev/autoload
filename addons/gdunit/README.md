@@ -1,125 +1,74 @@
 # GdUnit
 
-GdUnit4 runs an application's GdUnit test suites as Bazel tests, with sharding, test filters
-and JUnit reports. The module `autoload_gdunit` brings
-[GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) as an add-on and `gdunit_test`, a
-`godot_test` that runs GdUnit suites.
+Run an application's GdUnit4 suites as named Bazel tests with test filters, sharding and
+JUnit reports.
 
-| Target | What it is |
+| Public label | Purpose |
 | --- | --- |
-| `@autoload_gdunit//gdunit` | The GdUnit4 add-on at `addons/gdUnit4`, test-only. Its editor part is the editor plugin and the scenes it docks. |
-| `@autoload_gdunit//gdunit:defs.bzl%gdunit_test` | A `godot_test` whose main script is this module's GdUnit test adapter. |
+| `@autoload_gdunit//gdunit` | Test-only [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) runtime content at `res://addons/gdUnit4`. `gdunit_test` adds it to its test view. |
+| `@autoload_gdunit//gdunit:editor_plugin` | Test-only editor plugin for a `godot_editor` view used to author suites. |
+| `@autoload_gdunit//gdunit:defs.bzl` | Loads `gdunit_test`, the Bazel test macro. |
 
 ## Setup
 
-Depend on the module, for tests only:
+1. In `MODULE.bazel`, add the module and choose the editor that executes the suites.
+   The stock extension selects an official editor for macOS or Linux.
 
-```starlark
-bazel_dep(name = "autoload_gdunit", version = "0.1.0", dev_dependency = True)
+   ```starlark
+   bazel_dep(name = "autoload_gdunit", version = "0.1.0", dev_dependency = True)
+   bazel_dep(name = "rules_godot", version = "0.1.0")
+
+   stock = use_extension("@rules_godot//godot:stock.bzl", "stock")
+   stock.editors(name = "godot_stock", version = "4.7.2")
+   use_repo(stock, "godot_stock")
+   ```
+
+2. In `BUILD.bazel`, add test-only Content for the suite files, helpers and code under
+   test. Give `gdunit_test` the `res://` path of each script that extends GdUnitTestSuite.
+   Use the path after any remapping. The project supplies the base application view.
+
+   ```starlark
+   load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
+   load("@rules_godot//godot:defs.bzl", "godot_content")
+
+   godot_content(
+       name = "unit_suites",
+       testonly = True,
+       srcs = ["InventoryTest.gd"],
+       prefix = "tests",
+   )
+
+   gdunit_test(
+       name = "unit_tests",
+       editor = "@godot_stock//:editor",
+       project = ":project",
+       suite_paths = ["res://tests/InventoryTest.gd"],
+       suites = [":unit_suites"],
+   )
+   ```
+
+3. Run `bazel test //path/to:unit_tests --test_filter=InventoryTest`. Bazel should report
+   `PASSED` and include the suite's cases in its test XML. In this repository,
+   `bazel test //examples/addons/gdunit/...` runs the example's scoreboard suites.
+
+## Results and selection
+
+`--test_filter` matches a substring of each suite's `res://` path. `shard_count` splits
+the selected suites round-robin in path order. If a filter or shard selects no suite, the
+test passes. When a suite is selected, the test fails if GdUnit fails or executes no
+cases, including an all-skipped run. Orphan nodes produce a warning that names the
+affected tests. Bazel receives the original JUnit XML and keeps GdUnit's reports among its
+undeclared outputs under `gdunit/`. The `godot/` directory holds the editor logs.
+
+Use `args` for Godot options before `--` and GdUnit options after it. Bazel's
+`--test_arg` values go to GdUnit. Give separate Bazel test targets to suites you want to
+run or cache independently.
+
+## Local ruleset checkout
+
+The checkout resolves the declared ruleset to its local snapshot. Run the independent
+registry smoke from the repository root.
+
+```sh
+python3 -m tools.ci.release_archive --in-place addons/gdunit
 ```
-
-Give the suites their own `godot_resources`, with GdUnit among their deps, and run them with
-`gdunit_test`:
-
-```starlark
-load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
-
-godot_resources(
-    name = "unit_suites",
-    testonly = True,
-    srcs = glob(["test/**/*_test.gd"]),
-    deps = [":game", "@autoload_gdunit//gdunit"],
-)
-
-gdunit_test(
-    name = "unit_tests",
-    project = ":project",
-    suites = [":unit_suites"],
-    shard_count = 4,
-)
-```
-
-`gdunit_test` is a `godot_test` whose main script is this module's GdUnit test adapter, as
-`py_pytest_test` is a `py_test` that runs pytest. A suite is a script of a `suites` target,
-generated ones included, that extends GdUnit's `GdUnitTestSuite`, as GdUnit itself defines
-one; helper scripts and sidecars beside the suites are none. The suites bring what they use
-through their own `deps`, the GdUnit add-on included. Arguments after Godot's `--` in
-`args`, and those from `--test_arg`, are GdUnit options. The test adapter
-
-- runs only the suites whose `res://` path contains the `--test_filter` value,
-- distributes those round-robin over `shard_count` shards,
-- hands GdUnit's JUnit report to Bazel and keeps all its reports among the undeclared
-  outputs under `gdunit/`,
-- fails when a test fails or none runs, including when all are skipped, and when its
-  `suites` hold no suite; a shard or `--test_filter` that leaves no suite passes,
-- passes with orphan nodes, as GdUnit's command line does, and names the tests that left
-  them in the log.
-
-GdUnit's assertions provoke engine errors deliberately, so only its results decide.
-
-`bazel test //path/to:unit_tests --test_filter=inventory_test` runs one suite. Bazel caches
-a test target as a whole: split suites into several targets where a change should rerun
-only some of them.
-
-A `gdunit_test` runs every suite of its `suites` targets, so give each test environment its
-own suites target, such as host unit suites and device integration suites. Where suites of
-both environments use the same classes, move those classes into a third `godot_resources`
-target that both depend on, as a Bazel package splits shared test helpers into a `testonly`
-library. Keep the device test out of host runs with `tags = ["manual"]`:
-
-```starlark
-godot_resources(
-    name = "test_support",
-    testonly = True,
-    srcs = glob(["test/support/**/*.gd"]),
-    deps = [":game", "@autoload_gdunit//gdunit"],
-)
-
-godot_resources(
-    name = "unit_suites",
-    testonly = True,
-    srcs = glob(["test/unit/**/*_test.gd"]),
-    deps = [":test_support"],
-)
-
-godot_resources(
-    name = "device_suites",
-    testonly = True,
-    srcs = glob(["test/device/**/*_test.gd"]),
-    deps = [":test_support"],
-)
-
-gdunit_test(name = "unit_tests", project = ":project", suites = [":unit_suites"])
-
-gdunit_test(
-    name = "device_tests",
-    project = ":project",
-    suites = [":device_suites"],
-    tags = ["manual"],
-)
-```
-
-## rules_godot version
-
-`gdunit_test` builds on rules_godot's test adapter, `adapter_test` in
-`@autoload_rules_godot//godot/testing:adapter.bzl`, which rules_godot releases after 0.1.1
-provide. It is public API that may still change, so each release of this module pins the
-rules_godot release it works with; use a rules_godot at least that new.
-
-## Design
-
-GdUnit4 is a GDScript add-on without native code, so the module has no backends; this
-repository verifies it on the host only.
-`third_party/gdunit4.BUILD.bazel` splits GdUnit's sources into the runtime part and the
-editor part, and `//gdunit` assembles them into the add-on. `gdunit_test` is a macro over
-rules_godot's test adapter: the adapter lists the suites, and `gdunit/private/run.gd` runs them with
-GdUnit and reports to Bazel.
-
-The example application in `examples/addons/gdunit/` at the repository root consumes the
-module as applications do: the project tests its scripts with GdUnit, such as
-[ScoreboardTest.gd](../../examples/addons/gdunit/tests/ScoreboardTest.gd), and
-`bazel test //examples/addons/gdunit/...` runs them. The module's end-to-end tests check
-`gdunit_test` the same way: GdUnit runs that pass, fail, shard, filter and report the way
-Bazel's test encyclopedia requires, a pack with GdUnit, and a GdUnit run in a project with
-strict warnings.

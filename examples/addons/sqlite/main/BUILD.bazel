@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/sqlite:__subpackages__"])
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "database_demo.gd",
@@ -10,5 +10,5 @@ godot_resources(
         "database_demo.tscn",
     ],
     prefix = "main",
-    deps = ["@autoload_sqlite//sqlite"],
+    deps = ["@autoload_sqlite//sqlite:content"],
 )

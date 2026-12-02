@@ -1,4 +1,3 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
 load("@rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
 package(default_visibility = ["//examples/petri:__subpackages__"])
@@ -16,12 +15,6 @@ _LICENSES = [
     "IBMPlexMono-OFL.txt",
     "Sora-OFL.txt",
 ]
-
-godot_resources(
-    name = "fonts",
-    srcs = _FONTS + _SIDECARS + _LICENSES,
-    prefix = "main/hud/fonts",
-)
 
 godot_import(
     name = "imported_fonts",

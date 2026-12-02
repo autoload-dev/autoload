@@ -1,5 +1,4 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load(":plugin.bzl", "platform_paths_android_plugin")
 
 package(default_visibility = ["//platform_paths:__subpackages__"])
 
@@ -20,11 +19,4 @@ cc_library(
         "//platform_paths/native:backend_api",
         "@godot_cpp",
     ],
-)
-
-platform_paths_android_plugin(
-    name = "plugin",
-    godot_api = "@autoload_rules_godot//godot/platforms:android_plugin_api",
-    tags = ["manual"],
-    visibility = ["//platform_paths:__subpackages__"],
 )

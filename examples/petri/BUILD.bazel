@@ -2,12 +2,6 @@
 # when it can maintain the replacement content targets and remaining legacy targets.
 # gazelle:godot_extension disabled
 
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_project",
-)
 load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
@@ -109,41 +103,38 @@ alias(
     tags = ["manual"],
 )
 
-# The embedded ruleset still supplies the GdUnit test workflows.
-
-godot_project(
-    name = "legacy_project",
-    main_scene = "main/petri.tscn",
-    project_file = "project.godot",
-    visibility = ["//examples/petri/tests:__pkg__"],
-)
-
-godot_project(
+product_project(
     name = "test_project",
-    project_file = "project.godot",
-    visibility = ["//visibility:private"],
-)
-
-godot_metadata_sync(
-    name = "test_update",
-    size = "small",
     testonly = True,
-    engine = "simulation",
-    project = ":test_project",
-    tags = [
-        "godot_process",
-        # Its editor and engine are built from source: the Source engine workflow runs it.
-        "source_engine",
-    ],
+    config = "project.godot",
+    requires_capabilities = ["class:GrayScottField"],
     visibility = ["//visibility:private"],
-    deps = ["//examples/petri/tests:suites"],
+    deps = [
+        "//examples/petri/main:content",
+        "//examples/petri/tests:suites",
+        "@autoload_gdunit//gdunit",
+    ],
 )
 
-godot_editor(
+product_editor(
     name = "test_edit",
     testonly = True,
-    engine = "simulation",
+    editor = _SIMULATION_EDITOR,
+    plugins = ["@autoload_gdunit//gdunit:editor_plugin"],
     project = ":test_project",
-    visibility = ["//visibility:private"],
-    deps = ["//examples/petri/tests:suites"],
+    tags = ["manual"],
+)
+
+native_test(
+    name = "test_sidecars_test",
+    size = "small",
+    src = ":test_edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
 )

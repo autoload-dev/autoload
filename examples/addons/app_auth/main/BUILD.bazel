@@ -1,8 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/addons/app_auth:__subpackages__"])
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "login_demo.gd",
@@ -10,5 +10,5 @@ godot_resources(
         "login_demo.tscn",
     ],
     prefix = "main",
-    deps = ["@autoload_app_auth//app_auth"],
+    deps = ["@autoload_app_auth//app_auth:content"],
 )

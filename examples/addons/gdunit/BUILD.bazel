@@ -1,22 +1,29 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
 
+# gazelle:godot_extension disabled
+# This project uses the independent rules_godot Content API.
 package(default_visibility = ["//examples/addons/gdunit:__subpackages__"])
 
 godot_project(
     name = "gdunit",
-    project_file = "project.godot",
+    deps = ["//examples/addons/gdunit/main"],
 )
 
-# The game without its suites, which only its tests and the editor load.
 godot_pack(
     name = "pack",
     project = ":gdunit",
-    deps = ["//examples/addons/gdunit/main"],
+)
+
+godot_project(
+    name = "editor_project",
+    testonly = True,
+    deps = ["//examples/addons/gdunit/tests:suites"],
 )
 
 godot_editor(
     name = "edit",
     testonly = True,
-    project = ":gdunit",
-    deps = ["//examples/addons/gdunit/tests:suites"],
+    editor = "@godot_stock//:editor",
+    plugins = ["@autoload_gdunit//gdunit:editor_plugin"],
+    project = ":editor_project",
 )
