@@ -1,0 +1,6 @@
+exports_files([
+    "MoltenVK.xcframework/ios-arm64_x86_64-simulator/libMoltenVK.a",
+    "PrivacyInfo.xcprivacy",
+    "libgodot.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot.a",
+    "libgodot_camera.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot_camera.a",
+])

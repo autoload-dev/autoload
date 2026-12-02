@@ -1,6 +1,8 @@
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_godot//godot:defs.bzl", "godot_prebuilt_engine")
 
 exports_files([
+    "ios_templates.BUILD.bazel",
     "source.BUILD.bazel",
     "templates.BUILD.bazel",
 ])
@@ -47,6 +49,47 @@ godot_prebuilt_engine(
     artifact = "@godot_stock_android//file",
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:android"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+_IOS_SIMULATOR_X86_64 = select({
+    "@rules_apple//apple:ios_x86_64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+cc_import(
+    name = "ios_simulator_vulkan",
+    static_library = "@godot_stock_ios//:MoltenVK.xcframework/ios-arm64_x86_64-simulator/libMoltenVK.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+)
+
+cc_import(
+    name = "ios_simulator_camera",
+    static_library = "@godot_stock_ios//:libgodot_camera.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot_camera.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+)
+
+cc_import(
+    name = "ios_simulator_engine",
+    static_library = "@godot_stock_ios//:libgodot.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+    deps = [
+        ":ios_simulator_camera",
+        ":ios_simulator_vulkan",
+    ],
+)
+
+# The shipped Godot 4.7.2 simulator engine contains only the x86_64 slice.
+godot_prebuilt_engine(
+    name = "ios_simulator_template",
+    artifact = ":ios_simulator_engine",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
     variant = "template_release",
     version = "4.7.2",
     visibility = ["//visibility:public"],

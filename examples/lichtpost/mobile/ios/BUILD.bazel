@@ -1,0 +1,38 @@
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("@rules_godot//apple:defs.bzl", "godot_apple_link")
+
+godot_apple_link(
+    name = "runtime",
+    tags = ["manual"],
+    template = "//examples/engines/stock:ios_simulator_template",
+)
+
+# Godot opens the pack named after the bundle executable.
+genrule(
+    name = "pack_resource",
+    srcs = ["//examples/lichtpost:pack"],
+    outs = ["Lichtpost.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+)
+
+ios_application(
+    name = "stock_simulator",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    bundle_name = "Lichtpost",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "15.0",
+    resources = [
+        ":pack_resource",
+        "@godot_stock_ios//:PrivacyInfo.xcprivacy",
+    ],
+    tags = ["manual"],
+    deps = [
+        ":runtime",
+        "//examples/engines/ios_host:host",
+    ],
+)

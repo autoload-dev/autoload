@@ -51,8 +51,16 @@ aspect exec -- bazel build //examples/lichtpost/mobile/android:bundle \
 Find `apk.apk` and the unsigned `bundle_unsigned.aab` under
 `bazel-bin/examples/lichtpost/mobile/android/`.
 
-The embedded ruleset still supplies the iOS app and the mobile release
-workflows with their debug-symbol outputs. Build the arm64 Simulator app with
+For the stock x86_64 iOS Simulator runtime, build the native app and its dSYM:
+
+```sh
+bazel build //examples/lichtpost/mobile/ios:stock_simulator \
+  --ios_multi_cpus=x86_64 --apple_generate_dsym --output_groups=+dsyms
+```
+
+The embedded ruleset still supplies the arm64 Simulator path, device signing
+and the existing release wrappers, including Android's unstripped symbols ZIP.
+Build the arm64 Simulator app with
 `bazel build //examples/lichtpost:app --config=simulator`.
 [iOS device signing](../../rules_godot/docs/public/platforms.md#ios)
 

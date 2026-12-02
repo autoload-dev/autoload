@@ -425,6 +425,15 @@ http_archive(
     ],
 )
 
+ios_templates = use_repo_rule("//examples/engines/stock:archives.bzl", "ios_templates")
+
+ios_templates(
+    name = "godot_stock_ios",
+    archive = "@godot_stock_templates//:ios.zip",
+    build_file = "//examples/engines/stock:ios_templates.BUILD.bazel",
+    dev_dependency = True,
+)
+
 http_archive(
     name = "godot_stock_source",
     build_file = "//examples/engines/stock:source.BUILD.bazel",
