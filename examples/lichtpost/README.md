@@ -38,18 +38,23 @@ use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-The embedded ruleset still provides mobile products and the GdUnit test workflows. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
-and run from the repository root:
+For Android, use the [Android prerequisites](../../rules_godot/docs/public/platforms.md)
+and build the native APK or AAB from the repository root:
 
-- `bazel build //examples/lichtpost:app --config=android --config=aab`
-  produces the unsigned App Bundle. Omit `--config=aab` for a signed APK.
-- `bazel build //examples/lichtpost:app --config=simulator` produces the arm64 simulator app;
-  Bazel prints its path. For device signing, follow the
-  [iOS signing guide](../../rules_godot/docs/public/platforms.md#ios).
+```sh
+aspect exec -- bazel build //examples/lichtpost/mobile/android:apk \
+  --android_platforms=@rules_android//:arm64-v8a
+aspect exec -- bazel build //examples/lichtpost/mobile/android:bundle \
+  --android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64
+```
 
-Replace `--config=android` with `--config=multi_abi` to request the Android distribution
-CPUs; [export platforms](../../rules_godot/docs/public/platforms.md#export-platforms) explain
-CPU selection.
+Find `apk.apk` and the unsigned `bundle_unsigned.aab` under
+`bazel-bin/examples/lichtpost/mobile/android/`.
+
+The embedded ruleset still supplies the iOS app and the mobile release
+workflows with their debug-symbol outputs. Build the arm64 Simulator app with
+`bazel build //examples/lichtpost:app --config=simulator`.
+[iOS device signing](../../rules_godot/docs/public/platforms.md#ios)
 
 Lichtpost plays in portrait on phones and opens a portrait window on desktop; a landscape window
 shows more of the route ahead. Mobile uses the same playfield tap and hold controls; tap **Pause**

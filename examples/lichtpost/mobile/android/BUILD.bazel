@@ -1,0 +1,47 @@
+load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
+load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
+
+_APPLICATION_ID = "org.example.rulesgodot.lichtpost"
+
+godot_android_runtime(
+    name = "runtime",
+    tags = ["manual"],
+    template = "//examples/engines/stock:android_template",
+)
+
+godot_android_assets(
+    name = "game_assets",
+    pack = "//examples/lichtpost:pack",
+    tags = ["manual"],
+)
+
+android_library(
+    name = "host",
+    srcs = ["LichtpostActivity.java"],
+    tags = ["manual"],
+    deps = [":runtime"] + GODOT_ANDROID_JAVA_DEPS,
+)
+
+android_binary(
+    name = "apk",
+    assets = [":game_assets"],
+    assets_dir = "assets",
+    custom_package = _APPLICATION_ID,
+    manifest = "AndroidManifest.xml",
+    tags = ["manual"],
+    deps = [":host"],
+)
+
+android_application(
+    name = "bundle",
+    assets = [":game_assets"],
+    assets_dir = "assets",
+    # rules_android uses its APK path when no bundle configuration is supplied.
+    bundle_config_file = "BundleConfig.pb.json",
+    custom_package = _APPLICATION_ID,
+    manifest = "AndroidManifest.xml",
+    manifest_values = {"applicationId": _APPLICATION_ID},
+    tags = ["manual"],
+    deps = [":host"],
+)

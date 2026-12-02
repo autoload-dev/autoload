@@ -41,3 +41,13 @@ genrule(
     target_compatible_with = ["@platforms//os:osx"],
     visibility = ["//visibility:public"],
 )
+
+godot_prebuilt_engine(
+    name = "android_template",
+    artifact = "@godot_stock_android//file",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)

@@ -1,5 +1,6 @@
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
 load("@rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 
 _APPLICATION_ID = "org.example.rulesgodot.petri"
 
@@ -19,13 +20,7 @@ android_library(
     name = "host",
     srcs = ["PetriActivity.java"],
     tags = ["manual"],
-    deps = [
-        ":runtime",
-        "@maven//:androidx_annotation_annotation_jvm",
-        "@maven//:androidx_documentfile_documentfile",
-        "@maven//:androidx_fragment_fragment",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-    ],
+    deps = [":runtime"] + GODOT_ANDROID_JAVA_DEPS,
 )
 
 android_binary(

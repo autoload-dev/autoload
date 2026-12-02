@@ -437,6 +437,14 @@ http_archive(
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
+http_file(
+    name = "godot_stock_android",
+    dev_dependency = True,
+    downloaded_file_path = "godot.aar",
+    integrity = "sha256-h5Huz+fJak3i0YigvM/puDuSWJpaaCWEdHNBapkOhik=",
+    urls = ["https://repo.maven.apache.org/maven2/org/godotengine/godot/4.7.2.stable/godot-4.7.2.stable.aar"],
+)
+
 # Inspects App Bundles: the all-in-one release carries aapt2 for macOS and Linux.
 http_file(
     name = "bundletool",
