@@ -80,7 +80,10 @@ hosts, compatibility permitting, such as the `<app>_build_test` of each example'
 The root module and the
 ruleset each run one `bazel test`, one after the other, the root module's over its add-on
 modules too: two servers that fetch the same repository at once can fail to move it into the
-shared repository contents cache. On Linux the formatter, the checks that are no Bazel
+shared repository contents cache. During the cutover, both hosts also run the replacement's
+fixture-independent API, pack, native descriptor and editor tests in its own workspace
+(`aspect work replacement:fast`). The replacement's editor and engine examples depend on
+separately prepared fixtures. On Linux the formatter, the checks that are no Bazel
 targets, the lint check of every target and the file lint run first; the add-on generator's self-test
 follows in a server of its own: it tests a fresh module with `--config=ci-<host>` and, on
 Linux, its `bcr/smoke` module. Last, the macOS job runs every registry test

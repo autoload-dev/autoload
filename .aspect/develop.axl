@@ -4,8 +4,8 @@ The repository's development verbs, which a developer, the Git hooks and CI shar
 `aspect check` runs every check and the fast tests, as the pre-push hook does; `aspect tests`
 runs one tier of tests; `aspect fix` formats the changed files and regenerates what the
 checks compare. Each is a thin layer over Bazel targets and the `.bazelrc` configs `check`
-and `fast`, run in the two workspaces of development: the root module, which builds the
-add-on modules and the consumers, and the ruleset with its own tests.
+and `fast`, run in the root module and the embedded ruleset. During the cutover,
+`replacement:fast` also verifies the upstream snapshot in its own workspace.
 """
 
 load("./work.axl", "python", "run", "run_work", "spawn")
@@ -138,6 +138,7 @@ def run_checks(ctx: TaskContext, every: bool):
         ("format", lambda: run(ctx, aspect, ["format", "--severity=fail"] + scope)),
         ("lint", lambda: file_lint(ctx, scope)),
         ("bazel", lambda: bazel_tests(ctx, ["--config=check", "--config=fast"])),
+        ("replacement", lambda: run_work(ctx, "replacement:fast")),
         ("tools", lambda: tool_checks(ctx)),
         ("code-health", lambda: run(ctx, aspect, ["code-health", "--if-available"])),
     ])
@@ -177,6 +178,7 @@ def _ci_steps(ctx: TaskContext, host: str):
     ]
     return steps(ctx, [("android-setup", lambda: run_work(ctx, "android:setup"))] + (checks if linux else []) + [
         ("tests", lambda: bazel(ctx, "test", ["--config=ci-" + host], env = android, parallel = False)),
+        ("replacement", lambda: run_work(ctx, "replacement:fast")),
         ("selftest", lambda: run_work(ctx, "addon-template")),
     ] + ([] if linux else [
         # The registry test modules in place (tools/ci/release_archive.py), on macOS only:
@@ -211,7 +213,8 @@ source_engine = task(
 )
 
 def _test_impl(ctx: TaskContext) -> int:
-    return bazel_tests(ctx, ["--config=" + ctx.args.tier])
+    status = bazel_tests(ctx, ["--config=" + ctx.args.tier])
+    return status or run_work(ctx, "replacement:fast")
 
 tests = task(
     implementation = _test_impl,

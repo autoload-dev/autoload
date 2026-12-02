@@ -4,7 +4,8 @@ Whether a pull request reaches the source-engine tests, for the Source engine wo
 
 A change reaches them when it touches what builds a source engine or the tests themselves:
 the engine recipes and repositories (rules_godot/godot/engine) and their tools
-(rules_godot/tools/engine), the engines of the examples and of the patched-engine scenario
+(rules_godot/tools/engine), the replacement's source builder, the engines of the examples
+and of the patched-engine scenario
 with their lock files, modules and patches, the workflow and this file, and each package that
 declares a test tagged `source_engine`, with its subpackages, or for an example's package
 the whole example. The tagged packages are read
@@ -38,6 +39,9 @@ ENGINE_PATHS = (
     "rules_godot/godot/engine/",
     "rules_godot/godot/extensions.bzl",
     "rules_godot/tools/engine/",
+    "rules_godot_replacement/godot/private/engine.bzl",
+    "rules_godot_replacement/engine_support/",
+    "rules_godot_replacement/tools/engine.py",
     "examples/engines/",
     "e2e/rules_godot/patched_engine/",
     ".github/workflows/source-engine.yml",

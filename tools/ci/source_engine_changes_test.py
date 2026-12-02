@@ -54,6 +54,24 @@ class SourceEngineChangesTest(unittest.TestCase):
             ),
         )
 
+    def test_replacement_source_engine_inputs_reach_the_workflow(self) -> None:
+        self.assertEqual(
+            [
+                "rules_godot_replacement/godot/private/engine.bzl",
+                "rules_godot_replacement/tools/engine.py",
+                "rules_godot_replacement/engine_support/scons.BUILD.bazel",
+            ],
+            reaching(
+                [
+                    "rules_godot_replacement/godot/private/engine.bzl",
+                    "rules_godot_replacement/tools/engine.py",
+                    "rules_godot_replacement/engine_support/scons.BUILD.bazel",
+                    "rules_godot_replacement/docs/editor.md",
+                ],
+                watched(self.root),
+            ),
+        )
+
     def test_a_package_with_a_source_engine_test_reaches_them_with_its_example(
         self,
     ) -> None:

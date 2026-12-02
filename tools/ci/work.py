@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tools.addons.modules import ROOT
-from tools.setup.modules import RULESET
+from tools.setup.modules import REPLACEMENT_RULESET, RULESET
 
 RULESET_DIR = RULESET.as_posix()
 
@@ -93,6 +93,16 @@ SOURCE_ENGINE = "source-engine"
 # The named work. Both CI host jobs run the Android SDK's setup and the self-test
 # (.aspect/develop.axl); the checks are tasks of their own.
 WORK = (
+    # The upstream snapshot's fixture-independent tests. The main host jobs also run
+    # the root's real consumers. Keep the legacy coverage until its consumers are gone.
+    Work(
+        "replacement:fast",
+        REPLACEMENT_RULESET.as_posix(),
+        (
+            "bazel test //tests/api:contract_test //tests/pack:pack_test"
+            " //tests/native_symbols:descriptor_test //tools:editor_unit_test",
+        ),
+    ),
     # The add-on generator's self-test: a fresh module from the template, whose tests this
     # host's CI config selects (tools/addons/selftest.py). Its declaration changes the root's
     # module graph, which would discard the analysis of the server it runs in.
