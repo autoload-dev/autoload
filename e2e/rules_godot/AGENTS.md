@@ -2,8 +2,7 @@
 
 This directory of the repository's root module holds the ruleset's consumer scenarios and
 builds them as a consumer builds: through the root module's `MODULE.bazel`, with public
-`@autoload_rules_godot` labels only. The patched engine and migrated scenarios use the public
-`@rules_godot` labels during the module cutover. Where a new test goes is owned by the
+`@rules_godot` labels. Where a new test goes is owned by the
 [verification architecture](../../docs/internal/verification-architecture.md).
 
 ## Layout
@@ -25,8 +24,8 @@ bazel test //e2e/rules_godot/...
 
 The Android and iOS tests are tagged `android` and `ios`, and CI's Linux and macOS jobs
 select them by tag (`--config=ci-linux`, `--config=ci-macos`); to run them alone, pass
-`--test_tag_filters=android` or `--test_tag_filters=ios`. Their applications carry their
-configuration, so they run without `--config`. The [fixture
+`--config=android --test_tag_filters=android` or `--test_tag_filters=ios`.
+The Android config selects the local NDK. The [fixture
 catalogue](../../docs/internal/verification-recipes.md#mobile-artifact-checks) lists them.
 
 For a reproducer or existing fixture, use the relevant entry in the

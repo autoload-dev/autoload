@@ -22,7 +22,7 @@ maven.install(
     name = "maven",
     artifacts = [
         "io.sentry:sentry-android:8.64.0",
-        "org.jetbrains.kotlin:kotlin-stdlib:2.0.21",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.1.21",
     ],
     repositories = [
         "https://repo.maven.apache.org/maven2",

@@ -212,20 +212,19 @@ failure the other fast tests would miss.
 ## Ruleset and consumer modules
 
 A test belongs to a consumer module only if a user could write it with the public API. Every
-other test belongs to the ruleset module, in the `tests` subpackage of the implementation
-package it tests. Fixtures that serve several packages go to the package whose behavior they
-reproduce. The ruleset module has no second test tree at its root.
+other ruleset test belongs to the standalone ruleset module. Its `tests/` packages and
+standalone examples own its API and implementation fixtures.
 
 The reason is Bazel's visibility model. [Load visibility](https://bazel.build/concepts/visibility#load-visibility)
 names packages of the same repository only, so another module can reach a private file
 only through a public re-export. Every surveyed ruleset with white-box infrastructure keeps
 those tests in its own module. The consumers need only another repository than the
 ruleset's, so they live in the repository's root module, which sees the ruleset as
-`@autoload_rules_godot` and runs them in one Bazel server with the tooling.
+`@rules_godot` and runs them in one Bazel server with the tooling.
 
 | Location | Purpose | Contents |
 |---|---|---|
-| `autoload_rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `godot/**/tests/`, `tools/**/tests/` |
+| `rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `tests/`, `examples/` |
 | `autoload_dev`, the repository root, `tools/` | The repository's tooling and its tests | Tooling tests beside their tools in `tools/` |
 | `autoload_dev`, `examples/` | Demonstrations of the ruleset, each with tests for its own behavior | Example tests |
 | `autoload_dev`, `e2e/rules_godot/` | What a user can do with the public API | One smoke scenario per platform and focused consumer scenarios |

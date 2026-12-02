@@ -138,20 +138,21 @@ class SharedFilesTest(RepositoryTestCase):
     def test_each_local_entry_point_imports_only_its_declared_rulesets(self) -> None:
         generate("widget", root=self.root)
         module = self.root / "addons/widget"
-        (module / "MODULE.bazel").write_text(
-            'bazel_dep(name = "rules_godot")\n'
-            'bazel_dep(name = "autoload_rules_godot", dev_dependency = True)\n'
-        )
-        (module / "bcr/smoke/MODULE.bazel").write_text(
-            'bazel_dep(name = "rules_godot")\n'
-        )
-        shared = shared_files("widget", self.root)
-        addon = shared[Path("addons/widget/.bazelrc")]
-        smoke = shared[Path("addons/widget/bcr/smoke/.bazelrc")]
-        self.assertIn("module.autoload_rules_godot.bazelrc", addon)
-        self.assertIn("module.rules_godot.bazelrc", addon)
-        self.assertNotIn("bcr.autoload_rules_godot.bazelrc", smoke)
-        self.assertIn("bcr.rules_godot.bazelrc", smoke)
+        regular = 'bazel_dep(name = "rules_godot")\n'
+        development = 'bazel_dep(name = "rules_godot", dev_dependency = True)\n'
+        for addon_dep, smoke_dep, addon_override, smoke_override in (
+            (regular, "", True, True),
+            (development, "", True, False),
+            ("", regular, False, True),
+        ):
+            with self.subTest(addon=addon_dep, smoke=smoke_dep):
+                (module / "MODULE.bazel").write_text(addon_dep)
+                (module / "bcr/smoke/MODULE.bazel").write_text(smoke_dep)
+                shared = shared_files("widget", self.root)
+                addon = shared[Path("addons/widget/.bazelrc")]
+                smoke = shared[Path("addons/widget/bcr/smoke/.bazelrc")]
+                self.assertEqual(addon_override, "module.rules_godot.bazelrc" in addon)
+                self.assertEqual(smoke_override, "bcr.rules_godot.bazelrc" in smoke)
 
     def test_every_module_carries_the_repository_license(self) -> None:
         generate("widget", root=self.root)
