@@ -97,7 +97,7 @@ and the [Aspect CLI](https://docs.aspect.build/cli):
 git clone https://github.com/autoload-dev/autoload.git
 cd autoload
 ./bootstrap.sh --hooks=false --android=false
-aspect exec -- bazel run //examples/lichtpost:run
+aspect exec -- bazel run //examples/lichtpost:desktop_app
 ```
 
 Choose **Let's go**, then press Space to jump over gaps and pipes. The

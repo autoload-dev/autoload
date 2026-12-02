@@ -25,6 +25,7 @@ Run these commands from the repository root on macOS or Linux:
    textures and font imported by the pinned stock editor.
 6. `bazel build //examples/lichtpost:desktop_app` packages the stock release
    runtime and the PCK. Find the macOS or Linux archive under `bazel-bin/examples/lichtpost/`.
+   `bazel run //examples/lichtpost:desktop_app` opens the packaged game.
 7. `bazel build //examples/lichtpost:slim_app` builds the same desktop app with a runtime
    cut to what the game uses: the default engine compiles it from Godot's release sources
    with [`runtime.gdbuild`](runtime.gdbuild), which `MODULE.bazel` registers with
@@ -38,7 +39,7 @@ alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
 The embedded ruleset still provides mobile products, the slim runtime,
-metadata sync, the packaged `:run` target and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
+metadata sync and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
 and run from the repository root:
 
 - `bazel build //examples/lichtpost:app --config=android --config=aab`

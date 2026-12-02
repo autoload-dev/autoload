@@ -39,13 +39,14 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
    The `inventory` output group lists the packed resources.
 3. `bazel build //examples/petri:desktop_app` packages the source-built runtime. Find
    the macOS or Linux archive under `bazel-bin/examples/petri/`.
+   `bazel run //examples/petri:desktop_app` opens the packaged game.
 4. `bazel run //examples/petri:edit` opens the source-built editor. To keep an editing
    view, run `:edit -- --view /path/to/view`. After closing Godot, run
    `:edit -- --apply-edits /path/to/view` to copy changes back to the checkout.
 5. `bazel test //examples/petri/tests:tests` runs the field, dish, layout and scene suites
    through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
 
-`:app`, `:run`, `:update`, `:test_edit` and `:test_update` use the embedded ruleset.
+`:update`, `:test_edit` and `:test_update` use the embedded ruleset.
 
 ## Build for Android and iOS
 

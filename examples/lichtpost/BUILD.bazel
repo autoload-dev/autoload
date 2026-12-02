@@ -9,7 +9,6 @@ load(
     "godot_metadata_sync",
     "godot_pack",
     "godot_project",
-    "godot_run",
     "godot_runtime_profile",
 )
 load("@rules_apple//apple:macos.bzl", "macos_application")
@@ -117,12 +116,6 @@ godot_pack(
     project = ":legacy_project",
     visibility = ["//visibility:private"],
     deps = ["//examples/lichtpost/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":legacy_pack",
 )
 
 godot_app(

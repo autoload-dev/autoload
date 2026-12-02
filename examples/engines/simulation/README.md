@@ -7,8 +7,8 @@ products use the `:runtime` target in [`BUILD.bazel`](BUILD.bazel). The `:editor
 and `:runtime` targets build the module from the pinned release sources in
 [`MODULE.bazel`](../../../MODULE.bazel).
 
-The embedded ruleset still provides Petri's legacy app, packaged run, metadata
-sync and GdUnit suites through the `simulation` engine extension in `MODULE.bazel`.
+The embedded ruleset still provides Petri's metadata sync and GdUnit suites
+through the `simulation` engine extension in `MODULE.bazel`.
 
 | Part | Where | Role |
 | --- | --- | --- |

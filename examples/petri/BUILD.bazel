@@ -2,14 +2,11 @@
 # when it can maintain the replacement content targets and remaining legacy targets.
 # gazelle:godot_extension disabled
 
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
 load(
     "@autoload_rules_godot//godot:defs.bzl",
     "godot_editor",
     "godot_metadata_sync",
-    "godot_pack",
     "godot_project",
-    "godot_run",
 )
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_godot//apple:defs.bzl", "godot_apple_link")
@@ -97,7 +94,7 @@ alias(
     tags = ["manual"],
 )
 
-# The embedded ruleset still supplies mobile builds, packaged runs, metadata sync and GdUnit.
+# The embedded ruleset still supplies metadata sync and GdUnit.
 
 godot_project(
     name = "legacy_project",
@@ -117,33 +114,6 @@ godot_metadata_sync(
         "source_engine",
     ],
     deps = ["//examples/petri/main"],
-)
-
-godot_pack(
-    name = "legacy_pack",
-    engine = "simulation",
-    project = ":legacy_project",
-    visibility = ["//visibility:private"],
-    deps = ["//examples/petri/main"],
-)
-
-godot_run(
-    name = "run",
-    engine = "simulation",
-    headless = False,
-    pack = ":legacy_pack",
-)
-
-godot_app(
-    name = "app",
-    application_id = "org.example.rulesgodot.petri",
-    engine = "simulation",
-    pack = ":legacy_pack",
-    # The engine simulation builds no web runtime.
-    target_compatible_with = select({
-        "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    }),
 )
 
 godot_project(
