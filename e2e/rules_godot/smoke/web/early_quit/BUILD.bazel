@@ -8,6 +8,7 @@ godot_project(
         "main/main.gd",
         "main/main.tscn",
     ],
+    config = "project.godot",
 )
 
 godot_pack(
