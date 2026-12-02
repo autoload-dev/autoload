@@ -12,8 +12,10 @@ load(
     "godot_runtime_profile",
 )
 load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
     "@rules_godot//godot:defs.bzl",
+    "godot_engine",
     "godot_linux_distribution",
     product_editor = "godot_editor",
     product_pack = "godot_pack",
@@ -83,7 +85,58 @@ alias(
     tags = ["manual"],
 )
 
-# Mobile releases, slim runtime, metadata tools and GdUnit still use the embedded ruleset.
+godot_engine(
+    name = "slim_runtime",
+    build_options = {"opengl3": "yes"},
+    build_profile = "runtime.gdbuild",
+    source = "@godot_stock_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:osx": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    variant = "template_release",
+    visibility = ["//visibility:private"],
+)
+
+godot_linux_distribution(
+    name = "slim_linux_app",
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = ":slim_runtime",
+)
+
+godot_apple_link(
+    name = "slim_macos_link",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    template = ":slim_runtime",
+    visibility = ["//visibility:private"],
+)
+
+macos_application(
+    name = "slim_macos_app",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    executable_name = "game",
+    minimum_os_version = "12.0",
+    resources = [":macos_pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = [":slim_macos_link"],
+)
+
+alias(
+    name = "slim_app",
+    actual = select({
+        "@platforms//os:osx": ":slim_macos_app",
+        "//conditions:default": ":slim_linux_app",
+    }),
+    tags = ["manual"],
+)
+
+# Mobile releases, metadata tools and GdUnit still use the embedded ruleset.
 
 godot_project(
     name = "legacy_project",
@@ -122,21 +175,6 @@ godot_app(
     name = "app",
     application_id = "org.example.rulesgodot.lichtpost",
     pack = ":legacy_pack",
-)
-
-# The same game with a runtime cut to what it uses: the default engine builds it from its
-# release's sources with runtime.gdbuild, which MODULE.bazel registers. Desktop only; the
-# mobile releases ship :app.
-godot_app(
-    name = "slim_app",
-    application_id = "org.example.rulesgodot.lichtpost",
-    build_profile = "runtime.gdbuild",
-    pack = ":legacy_pack",
-    # The runtime built with runtime.gdbuild is desktop-only; the web has none.
-    target_compatible_with = select({
-        "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    }),
 )
 
 godot_project(

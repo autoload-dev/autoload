@@ -351,9 +351,6 @@ godot_engines.runtime_profile(
     engine = "patched_beta",
     profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
 )
-
-# Lichtpost's runtime profile, as godot_runtime_profile derives it; its slim_app takes it.
-godot_engines.runtime_profile(profile = "//examples/lichtpost:runtime.gdbuild")
 use_repo(
     godot_engines,
     "godot",
@@ -412,8 +409,7 @@ archive_override(
     urls = ["https://github.com/bazel-contrib/supply-chain/archive/b096bfe928df459d8a413fb970fd6b0787235eeb.tar.gz"],
 )
 
-# The official templates supply Lichtpost's stock desktop products.
-# The release source for Petri's independently declared simulation editor and runtime.
+# Official Godot artifacts and sources used by the native product targets.
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 http_archive(
@@ -430,8 +426,8 @@ http_archive(
 )
 
 http_archive(
-    name = "simulation_godot_source",
-    build_file = "//examples/engines/simulation:source.BUILD.bazel",
+    name = "godot_stock_source",
+    build_file = "//examples/engines/stock:source.BUILD.bazel",
     dev_dependency = True,
     sha256 = "e954996374cbd1cb5d72e0e3781cc537408e6ce73b010b12c6c2f308a820690a",
     strip_prefix = "godot-4.7.2-stable",

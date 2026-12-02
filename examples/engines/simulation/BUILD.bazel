@@ -3,10 +3,7 @@ load("@rules_godot//godot:defs.bzl", "godot_engine")
 
 # The embedded ruleset pins the engine recipes used by Petri's remaining legacy targets.
 exports_files(
-    [
-        "simulation.lock.json",
-        "source.BUILD.bazel",
-    ],
+    ["simulation.lock.json"],
     visibility = ["//visibility:public"],
 )
 
@@ -47,7 +44,7 @@ godot_engine(
     ),
     capabilities = ["class:GrayScottField"],
     modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
-    source = "@simulation_godot_source//:sources",
+    source = "@godot_stock_source//:sources",
     tags = ["manual"],
     target_compatible_with = select(_DESKTOP),
     variant = "editor",
@@ -65,7 +62,7 @@ godot_engine(
     }),
     capabilities = ["class:GrayScottField"],
     modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
-    source = "@simulation_godot_source//:sources",
+    source = "@godot_stock_source//:sources",
     tags = ["manual"],
     target_compatible_with = select(_DESKTOP | {
         "@platforms//os:android": [],

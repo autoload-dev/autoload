@@ -1,6 +1,9 @@
 load("@rules_godot//godot:defs.bzl", "godot_prebuilt_engine")
 
-exports_files(["templates.BUILD.bazel"])
+exports_files([
+    "source.BUILD.bazel",
+    "templates.BUILD.bazel",
+])
 
 godot_prebuilt_engine(
     name = "linux_template",

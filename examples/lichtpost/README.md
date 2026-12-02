@@ -27,9 +27,8 @@ Run these commands from the repository root on macOS or Linux:
    runtime and the PCK. Find the macOS or Linux archive under `bazel-bin/examples/lichtpost/`.
    `bazel run //examples/lichtpost:desktop_app` opens the packaged game.
 7. `bazel build //examples/lichtpost:slim_app` builds the same desktop app with a runtime
-   cut to what the game uses: the default engine compiles it from Godot's release sources
-   with [`runtime.gdbuild`](runtime.gdbuild), which `MODULE.bazel` registers with
-   `godot_engines.runtime_profile`. `bazel run //examples/lichtpost:update_profile`
+   cut to what the game uses. The `slim_runtime` target compiles Godot's release sources
+   with [`runtime.gdbuild`](runtime.gdbuild). `bazel run //examples/lichtpost:update_profile`
    derives that file from the project again after the game changes;
    `update_profile.test` fails until it does.
 
@@ -38,8 +37,7 @@ use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-The embedded ruleset still provides mobile products, the slim runtime,
-metadata sync and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
+The embedded ruleset still provides mobile products, metadata tools and GdUnit. For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
 and run from the repository root:
 
 - `bazel build //examples/lichtpost:app --config=android --config=aab`
