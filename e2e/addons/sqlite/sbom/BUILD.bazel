@@ -4,9 +4,17 @@ load("//tools/artifact_tests:spdx_packages_test.bzl", "spdx_packages_test")
 
 package(default_testonly = True)
 
+alias(
+    name = "app",
+    actual = select({
+        "@platforms//os:macos": "//examples/addons/sqlite:macos_app",
+        "//conditions:default": "//examples/addons/sqlite:linux_app",
+    }),
+)
+
 sbom(
     name = "sbom",
-    target = "@autoload_sqlite//sqlite:shared_binding",
+    target = ":app",
 )
 
 spdx(
@@ -14,9 +22,9 @@ spdx(
     sbom = ":sbom",
 )
 
-# The shared binding links SQLite. Its SBOM names the add-on and library with their licenses.
+# The shipped SQLite demo names the add-on and the SQLite library it links, with their licenses.
 spdx_packages_test(
-    name = "sqlite_binding_sbom_names_licensed_packages_test",
+    name = "sqlite_pack_sbom_names_licensed_packages_test",
     size = "small",
     packages = {
         "pkg:bazel/autoload_sqlite": "MPL-2.0",

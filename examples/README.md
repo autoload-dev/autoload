@@ -1,17 +1,19 @@
 # rules_godot examples
 
-This standalone Bazel module shows how to consume rules_godot through its public rules.
+These examples show how to consume rules_godot through its public rules. Build them from the repository root.
 [Project layout](../rules_godot/docs/public/project-layout.md) explains how its add-ons, demos and
 tests are organized.
 
-Add-ons, each with a `demo/` project and a `tests/` project:
+Add-on demos:
 
 - [AppAuth](../addons/app_auth/README.md) logs a player in with OpenID Connect through the
   AppAuth SDKs on Android, iOS and macOS.
 - [Dart scripts](../addons/dart/README.md) adds Dart as a script language, compiled ahead of
   time into the project's extension with an embedded Dart VM built from source.
+- [Firebase](../addons/firebase/README.md) includes Analytics and Firestore examples.
 - [Platform Paths](../addons/platform_paths/README.md) exposes operating-system storage
   locations through one typed API on macOS, Linux, iOS and Android.
+- [Sentry](../addons/sentry/README.md) captures messages and breadcrumbs through the Sentry SDK.
 - [SQLite](../addons/sqlite/README.md) builds the SQLite C library and exposes parameterized
   in-memory queries to GDScript.
 
@@ -29,10 +31,20 @@ Projects:
 2. From the repository root, run:
 
    ```sh
-   bazel run //examples/addons/sqlite:run
+   bazel test //examples/addons/sqlite/tests:exported
    ```
 
-   The window shows **SQLite says: Hello from SQLite**.
+   Bazel reports a passing test after starting the shipped demo and reading its database.
+
+Build an archive for interactive use:
+
+```sh
+bazel build //examples/addons/sqlite:macos_app  # macOS
+bazel build //examples/addons/sqlite:linux_app  # Linux
+```
+
+Open the extracted macOS app or run the extracted Linux launcher to see
+**SQLite says: Hello from SQLite**.
 
 Follow the add-on README for its API and tests and the
 [platform guide](../rules_godot/docs/public/platforms.md) for Android/iOS SDK setup, source-built

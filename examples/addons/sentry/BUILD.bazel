@@ -1,6 +1,8 @@
 # gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -21,4 +23,52 @@ godot_editor(
         "@autoload_sentry//sentry:debug_binding",
     ],
     project = ":sentry",
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_sentry//sentry:release_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+# Keep the release extension and its @loader_path dependency at the bundle's Frameworks root.
+genrule(
+    name = "sentry_macos_libraries",
+    srcs = [
+        "@autoload_sentry//sentry:macos_release",
+        "@autoload_sentry//sentry:macos_sdk",
+    ],
+    outs = [
+        "libSentry.dylib",
+        "libsentry.macos.release.dylib",
+    ],
+    cmd = """
+      cp "$(execpath @autoload_sentry//sentry:macos_release)" "$(RULEDIR)/libsentry.macos.release.dylib"
+      cp "$(execpath @autoload_sentry//sentry:macos_sdk)" "$(RULEDIR)/libSentry.dylib"
+    """,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        ":sentry_macos_libraries": "Frameworks",
+    },
+    bundle_id = "dev.autoload.examples.sentry",
+    pack = ":pack",
+)
+
+stock_android_app(
+    name = "android",
+    application_id = "dev.autoload.examples.sentry",
+    display_name = "Sentry",
+    extensions = ["@autoload_sentry//sentry:release_binding"],
+    pack = ":pack",
+    plugins = ["@autoload_sentry//sentry:android_plugin_release"],
 )

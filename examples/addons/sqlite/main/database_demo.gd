@@ -15,6 +15,10 @@ func _ready() -> void:
 		push_error("SQLite demo failed")
 	else:
 		print("SQLITE_DEMO_OK")
+		if DisplayServer.get_name() == "headless":
+			var marker := FileAccess.open("user://sqlite_probe.json", FileAccess.WRITE)
+			marker.store_string(JSON.stringify(rows[0]))
+			marker.close()
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(0 if success else 1)
 

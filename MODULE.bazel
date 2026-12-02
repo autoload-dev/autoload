@@ -314,10 +314,6 @@ godot_licenses(
     version = "4.7.2",
 )
 
-stock_cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
-stock_cpp.require(classes = ["Node"])
-use_repo(stock_cpp, stock_godot_cpp = "godot_cpp")
-
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 http_file(

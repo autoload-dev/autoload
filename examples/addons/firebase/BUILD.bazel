@@ -1,7 +1,12 @@
 # gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
+load("@autoload_firebase//analytics/native/backends/android:plugin.bzl", "firebase_analytics_android_plugin")
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
+load("@autoload_firebase//core/native/backends/android:plugin.bzl", "firebase_core_android_plugin")
+load("@autoload_firebase//firestore/native/backends/android:plugin.bzl", "firebase_firestore_android_plugin")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -35,4 +40,61 @@ godot_editor(
         "@autoload_firebase//firestore:shared_binding",
     ],
     project = ":firebase",
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_firebase//analytics:shared_binding",
+        "@autoload_firebase//core:shared_binding",
+        "@autoload_firebase//firestore:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        "@autoload_firebase//analytics:libfirebase_analytics.dylib": "Frameworks",
+        "@autoload_firebase//core:libfirebase_core.dylib": "Frameworks",
+        "@autoload_firebase//firestore:libfirebase_firestore.dylib": "Frameworks",
+    },
+    bundle_id = "dev.autoload.firebase",
+    pack = ":pack",
+)
+
+firebase_analytics_android_plugin(
+    name = "firebase_analytics_plugin",
+    godot_api = ":android_runtime",
+)
+
+firebase_core_android_plugin(
+    name = "firebase_core_plugin",
+    godot_api = ":android_runtime",
+)
+
+firebase_firestore_android_plugin(
+    name = "firebase_firestore_plugin",
+    godot_api = ":android_runtime",
+)
+
+stock_android_app(
+    name = "android",
+    application_id = _APPLICATION_ID,
+    display_name = "Firebase",
+    extensions = [
+        "@autoload_firebase//analytics:shared_binding",
+        "@autoload_firebase//core:shared_binding",
+        "@autoload_firebase//firestore:shared_binding",
+    ],
+    pack = ":pack",
+    plugins = [
+        ":firebase_analytics_plugin",
+        ":firebase_core_plugin",
+        ":firebase_firestore_plugin",
+    ],
+    resources = [":firebase_config"],
 )

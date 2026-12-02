@@ -1,6 +1,10 @@
 # gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
+load("@autoload_platform_paths//platform_paths/native/backends/android:plugin.bzl", "platform_paths_android_plugin")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:ios_app.bzl", "stock_ios_simulator_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -21,4 +25,47 @@ godot_editor(
         "@autoload_platform_paths//platform_paths:shared_binding",
     ],
     project = ":platform_paths",
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_platform_paths//platform_paths:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        "@autoload_platform_paths//platform_paths:libplatform_paths.dylib": "Frameworks",
+    },
+    bundle_id = "org.example.platformpaths",
+    pack = ":pack",
+)
+
+platform_paths_android_plugin(
+    name = "platform_paths_plugin",
+    godot_api = ":android_runtime",
+    tags = ["manual"],
+)
+
+stock_android_app(
+    name = "android",
+    application_id = "org.example.platformpaths",
+    display_name = "Platform Paths",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
+    pack = ":pack",
+    plugins = [":platform_paths_plugin"],
+)
+
+stock_ios_simulator_app(
+    name = "ios_simulator",
+    bundle_id = "org.example.platformpaths",
+    bundle_name = "PlatformPathsDemo",
+    extension = "@autoload_platform_paths//platform_paths:ios_binding",
+    pack = ":pack",
 )

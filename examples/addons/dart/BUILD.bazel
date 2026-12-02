@@ -1,7 +1,8 @@
 # gazelle:map_kind godot_project godot_project @rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
-load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_pack", "godot_project")
+load("@rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -27,4 +28,43 @@ godot_editor(
         ":dart_extension_binding",
     ],
     project = ":dart",
+)
+
+# Dart opens its snapshot through the extension's own library path.
+genrule(
+    name = "dart_macos_libraries",
+    srcs = [
+        ":dart_extension_native/libdart_extension.dylib",
+        ":dart_extension_snapshot",
+    ],
+    outs = [
+        "libdart_extension.dylib",
+        "libdart_scripts.so",
+    ],
+    cmd = """
+      cp "$(execpath :dart_extension_native/libdart_extension.dylib)" "$(RULEDIR)/libdart_extension.dylib"
+      cp "$(execpath :dart_extension_snapshot)" "$(RULEDIR)/libdart_scripts.so"
+    """,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        ":dart_extension_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        ":dart_macos_libraries": "Frameworks",
+    },
+    bundle_id = "org.example.dart",
+    pack = ":pack",
 )

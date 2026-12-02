@@ -27,7 +27,7 @@ cc_binary(
     linkshared = True,
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
-    deps = ["@stock_godot_cpp//:godot_cpp"],
+    deps = ["@godot_cpp"],
 )
 
 cc_binary(
@@ -36,7 +36,7 @@ cc_binary(
     linkshared = True,
     linkstatic = True,
     target_compatible_with = ["@platforms//os:osx"],
-    deps = ["@stock_godot_cpp//:godot_cpp"],
+    deps = ["@godot_cpp"],
 )
 
 godot_gdextension(

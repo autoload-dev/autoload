@@ -1,6 +1,24 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_godot//godot:defs.bzl", "godot_pack_test")
 
 build_test(
     name = "pack_build_test",
     targets = ["//examples/addons/sqlite:pack"],
+)
+
+godot_pack_test(
+    name = "exported",
+    size = "small",
+    app = select({
+        "@platforms//os:macos": "//examples/addons/sqlite:macos_app",
+        "//conditions:default": "//examples/addons/sqlite:linux_app",
+    }),
+    expect = "sqlite_probe.json",
+    pack = "//examples/addons/sqlite:pack",
+    tags = ["godot_process"],
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
 )

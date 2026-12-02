@@ -1,0 +1,6 @@
+exports_files([
+    "AndroidManifest.xml",
+    "BundleConfig.pb.json",
+    "DemoActivity.java",
+    "LibraryManifest.xml",
+])
