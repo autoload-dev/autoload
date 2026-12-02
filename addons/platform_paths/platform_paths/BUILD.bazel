@@ -1,7 +1,15 @@
 load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
 
 package(default_visibility = ["//visibility:private"])
+
+_ENTRY_SYMBOL = "platform_paths_addon_init"
+
+_PUBLIC = ["//visibility:public"]
+
+_MANUAL = ["manual"]
 
 # The extension's code; its entry symbol registers every class, so the link keeps it all.
 cc_library(
@@ -19,7 +27,7 @@ cc_library(
 
 godot_extension_library(
     name = "platform_paths_library",
-    entry_symbol = "platform_paths_addon_init",
+    entry_symbol = _ENTRY_SYMBOL,
     library_name = "platform_paths",
     # Built through the extension, in its configuration, not by wildcard builds.
     tags = ["manual"],
@@ -42,4 +50,72 @@ godot_extension(
         "//conditions:default": [],
     }),
     visibility = ["//visibility:public"],
+)
+
+godot_gdextension(
+    name = "content",
+    descriptor = "platform_paths.gdextension",
+    entry_symbol = _ENTRY_SYMBOL,
+    path = "res://addons/platform_paths/platform_paths.gdextension",
+    visibility = _PUBLIC,
+)
+
+cc_binary(
+    name = "libplatform_paths.so",
+    additional_linker_inputs = ["exports.lds"],
+    linkopts = [
+        "-Wl,--undefined=" + _ENTRY_SYMBOL,
+        "-Wl,--version-script,$(execpath exports.lds)",
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = [":platform_paths_code"],
+)
+
+cc_binary(
+    name = "libplatform_paths.dylib",
+    linkopts = [
+        "-Wl,-u,_" + _ENTRY_SYMBOL,
+        "-Wl,-exported_symbol,_" + _ENTRY_SYMBOL,
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = _PUBLIC,
+    deps = [":platform_paths_code"],
+)
+
+godot_extension_binding(
+    name = "shared_binding",
+    extension = ":content",
+    mode = "shared",
+    native = select({
+        "@platforms//os:macos": ":libplatform_paths.dylib",
+        "//conditions:default": ":libplatform_paths.so",
+    }),
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = _PUBLIC,
+)
+
+godot_extension_binding(
+    name = "ios_binding",
+    extension = ":content",
+    mode = "static",
+    native = ":platform_paths_code",
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:ios"],
+    visibility = _PUBLIC,
 )

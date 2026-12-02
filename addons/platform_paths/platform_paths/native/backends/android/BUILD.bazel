@@ -1,7 +1,16 @@
-load("@rules_android//rules:rules.bzl", "android_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load(":plugin.bzl", "platform_paths_android_plugin")
 
 package(default_visibility = ["//platform_paths:__subpackages__"])
+
+exports_files(
+    [
+        "AndroidManifest.xml",
+        "consumer-rules.pro",
+        "org/example/platformpaths/PlatformPathsAndroidPlugin.java",
+    ],
+    visibility = ["//visibility:private"],
+)
 
 cc_library(
     name = "android",
@@ -13,16 +22,9 @@ cc_library(
     ],
 )
 
-android_library(
+platform_paths_android_plugin(
     name = "plugin",
-    srcs = ["org/example/platformpaths/PlatformPathsAndroidPlugin.java"],
-    custom_package = "org.example.platformpaths",
-    exports_manifest = 1,
-    manifest = "AndroidManifest.xml",
-    proguard_specs = ["consumer-rules.pro"],
+    godot_api = "@autoload_rules_godot//godot/platforms:android_plugin_api",
     tags = ["manual"],
-    target_compatible_with = ["@platforms//os:android"],
-    deps = [
-        "@autoload_rules_godot//godot/platforms:android_plugin_api",
-    ],
+    visibility = ["//platform_paths:__subpackages__"],
 )
