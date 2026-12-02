@@ -38,16 +38,13 @@ py_test(
     deps = ["//tools/addons:new_lib"],
 )
 
-# The license of every released module names as its text a copy of the repository's LICENSE
+# The license of every currently released module names as its text a copy of the repository's LICENSE
 # at the module's root, which its release archive holds.
 license_texts_test(
     name = "released_modules_carry_the_license_test",
     size = "small",
     expected = "//:LICENSE",
-    package_licenses = [
-        "@autoload_rules_godot//:license",
-        "@rules_godot//:license",
-    ] + [
+    package_licenses = ["@rules_godot//:license"] + [
         repository + "//:license"
         for repository in ADDON_REPOSITORIES
     ],

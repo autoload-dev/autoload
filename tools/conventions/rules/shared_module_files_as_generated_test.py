@@ -6,6 +6,7 @@ shares.
 import unittest
 
 from tools.addons.modules import ROOT
+from tools.addons.registry import RULESET_METADATA
 from tools.addons.new import generate
 from tools.conventions.rules.shared_module_files_as_generated import SharedModuleFiles
 from tools.conventions.test_support import RepositoryTest
@@ -17,8 +18,8 @@ class SharedModuleFilesTest(RepositoryTest):
         self.write(".bazelversion", "9.3.0\n")
         self.write("LICENSE", "license\n")
         self.write(
-            ".bcr/rules_godot/metadata.template.json",
-            (ROOT / ".bcr/rules_godot/metadata.template.json").read_text(),
+            RULESET_METADATA.as_posix(),
+            (ROOT / RULESET_METADATA).read_text(),
         )
         for path in generate("widget", root=self.root):
             self.files.add(path.relative_to(self.root).as_posix())

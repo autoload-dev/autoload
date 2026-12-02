@@ -21,3 +21,18 @@ license(
     text = "LICENSE",
     visibility = ["//visibility:public"],
 )
+
+# Setup tools copy these files without enrolling the snapshot's upstream pins.
+filegroup(
+    name = "module_files",
+    srcs = [
+        ".bazelignore",
+        ".bazelrc",
+        ".bazelversion",
+        "MODULE.bazel",
+        "UPSTREAM_REVISION",
+        "bcr/smoke/.bazelversion",
+        "bcr/smoke/MODULE.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)

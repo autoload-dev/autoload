@@ -1,6 +1,5 @@
 # The module roots publish-to-bcr knows when no module_roots input overrides them. Every
 # release overrides them with its tag's module (publish.yaml), whose templates lie in
-# .bcr/<root>/. Keep the legacy root as the fallback during the consumer cutover.
-# The explicit rules_godot tag selects .bcr/rules_godot_replacement/.
+# .bcr/<root>/. Use the standalone ruleset as the default release root.
 moduleRoots:
-  - "rules_godot"
+  - "rules_godot_replacement"

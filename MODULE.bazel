@@ -108,6 +108,7 @@ bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_java", version = "9.9.0")
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2", dev_dependency = True)
+bazel_dep(name = "apple_support", version = "2.12.0", dev_dependency = True)
 bazel_dep(name = "rules_android_ndk", version = "0.1.5", dev_dependency = True)
 bazel_dep(name = "rules_cc", version = "0.2.28", dev_dependency = True)
 bazel_dep(name = "rules_swift", version = "4.3.0", dev_dependency = True)
@@ -215,9 +216,17 @@ android_sdk.configure(
 )
 use_repo(android_sdk, "androidsdk")
 
-# This host's NDK and, for remote Linux executors, the Linux SDK and NDK. Godot 4.7 source
-# builds and extension libraries require NDK 29.0.14206865: set ANDROID_NDK_HOME to that
-# installation; CI reuses or installs the same pinned revision.
+# Root products use the installed SDK and NDK provisioned by tools/android.
+android_ndk = use_extension(
+    "@rules_android_ndk//:extension.bzl",
+    "android_ndk_repository_extension",
+    dev_dependency = True,
+)
+android_ndk.configure(api_level = 24)
+use_repo(android_ndk, "androidndk")
+
+# Remove the embedded hub when the remaining legacy artifact and engine scenarios move off
+# its explicit targets. Native Android builds select the installed NDK in .bazelrc.
 godot_android_toolchains = use_extension(
     "@autoload_rules_godot//godot:extensions.bzl",
     "godot_android_toolchains",
@@ -226,11 +235,7 @@ godot_android_toolchains = use_extension(
 godot_android_toolchains.configure(ndk_api_level = 24)
 use_repo(godot_android_toolchains, "android_toolchains")
 
-# Registered here rather than with --extra_toolchains, so that applications built under an
-# Android configuration of their own (godot_configured_app) find them in every build. The
-# hub's precede the host SDK's.
 register_toolchains(
-    "@android_toolchains//:all",
     "@androidsdk//:all",
     dev_dependency = True,
 )

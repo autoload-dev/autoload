@@ -10,12 +10,12 @@ import re
 from pathlib import Path
 
 from tools.addons.modules import ROOT, module_path
-from tools.setup.modules import RULESET
+from tools.setup.modules import REPLACEMENT_RULESET
 
 METADATA = "metadata.template.json"
 SOURCE = "source.template.json"
 # The ruleset's metadata template, whose maintainers and repositories every module shares.
-RULESET_METADATA = Path(".bcr") / RULESET / METADATA
+RULESET_METADATA = Path(".bcr") / REPLACEMENT_RULESET / METADATA
 PRESUBMIT = "presubmit.yml"
 _MODULE_PATH = re.compile(r'^\s*module_path:\s*"?([^"\s]+)"?\s*$', re.MULTILINE)
 
