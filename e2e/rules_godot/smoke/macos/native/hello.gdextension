@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "rules_godot_library_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+macos = "libhello.dylib"

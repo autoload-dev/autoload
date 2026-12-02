@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "marker": "user://startup.json",
+  "equals": {"extensions_loaded": true, "texture_width": 64}
+}

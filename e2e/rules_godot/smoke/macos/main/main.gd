@@ -23,5 +23,7 @@ func _ready() -> void:
 		push_error("The imported texture is not usable in the exported pack")
 		get_tree().quit(1)
 		return
-	print("rules_godot smoke: C ABI and godot-cpp extensions loaded, imported texture usable")
+	var marker := FileAccess.open("user://startup.json", FileAccess.WRITE)
+	marker.store_string(JSON.stringify({"extensions_loaded": true, "texture_width": texture.get_width()}))
+	marker.close()
 	get_tree().quit(0)

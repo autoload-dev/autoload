@@ -249,18 +249,9 @@ go_sdk = use_extension(
 )
 go_sdk.download(version = "1.27.0")
 
-godot_cpp_bindings = use_repo_rule(
-    "@autoload_rules_godot//godot/extension:repositories.bzl",
-    "godot_cpp_bindings",
-)
-
-# The default API, 4.7, stays independent of the engine pin to exercise forward
-# compatibility; the scenarios' extension needs Node only.
-godot_cpp_bindings(
-    name = "godot_cpp",
-    dev_dependency = True,
-    enabled_classes = ["Node"],
-)
+cpp = use_extension("@rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
+cpp.require(classes = ["Node"])
+use_repo(cpp, "godot_cpp")
 
 # rules_dart, whose analysis summaries setting the root's .bazelrc propagates to the exec
 # configuration for the Dart add-on (autoload_dart).
