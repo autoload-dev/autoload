@@ -90,11 +90,15 @@ py_test(
 py_library(
     name = "source_engine_changes_lib",
     srcs = ["source_engine_changes.py"],
+    deps = ["//tools/setup:modules_lib"],
 )
 
 py_test(
     name = "source_engine_changes_test",
     size = "small",
     srcs = ["source_engine_changes_test.py"],
-    deps = [":source_engine_changes_lib"],
+    deps = [
+        ":source_engine_changes_lib",
+        "//tools/setup:modules_lib",
+    ],
 )

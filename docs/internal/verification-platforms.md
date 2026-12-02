@@ -25,17 +25,10 @@ Godot features are covered from one passing cell.
 | Mobile operating-system behavior | Matching Android device/emulator or iOS device/simulator | One representative environment for the changed operating-system behavior | Focused runtime acceptance only if that behavior or explicit feature acceptance requires it |
 | Signing/distribution | Appropriate identity, provisioning and environment | Configuration explicitly selected for the task | Only the signing/distribution operation in scope; never infer Store acceptance |
 
-Each test runs in the host jobs that its tags select. The ruleset's tests, its Android and
-iOS build-output tests included, run in both host jobs, which provision the Android SDK; the
-Source engine workflow runs those tagged `source_engine`, which build an engine from source.
-The ruleset's `.bazelrc` leaves them out of every build and test unless `--config=source-engine`
-selects them, so the host jobs do not analyze their source recipes; one named by its label
-runs only with that config too. CI runs them only in the
-[Source engine](#source-engine-workflow) workflow; locally, `aspect work source-engine`
-runs `--config=source-engine-main`, which leaves out the tests also tagged
-`source_engine_extended`.
-The tests tagged `android` and `ios` are the scenarios' mobile smoke tests and the mobile
-release builds.
+Each test runs in the host jobs that its tags select. The Android and iOS mobile artifact tests
+run in jobs with their SDKs. The [Source engine](#source-engine-workflow) workflow selects the
+root module's `source_engine` tests. Locally, `aspect work source-engine` selects
+`--config=source-engine-main`, which excludes tests tagged `source_engine_extended`.
 
 The web tests that start an application run it in the host's Chromium browser, which is no
 declared input: Bazel caches their results against the application, not the browser, so a
@@ -125,36 +118,25 @@ and shell scripts, are linted by the [file lint](verification-recipes.md#the-fil
 
 ### Source engine workflow
 
-The source-engine tests are the most expensive and the least likely to change with a
-commit, so CI has no host job for them. The
-[Source engine](../../.github/workflows/source-engine.yml) workflow runs all of them on
-macOS, `source-engine:full`, and on Linux those Linux can build, `source-engine:linux`: the
-Android engines and the applications' Linux engines, without the iOS cases and the
-macOS-only patched-engine scenario (`aspect ci source-engine --host=<host>`, macOS by
-default). It runs them on each push of a pull request whose
-changes reach them or that carries the label `source-engine`, and on manual dispatch for any
-branch. A change reaches them when it touches the engine recipes, repositories or their tools, the engines of the examples or of the patched-engine scenario, or a package
-with a test tagged `source_engine`
-([source_engine_changes.py](../../tools/ci/source_engine_changes.py) holds the list and reads
-the tagged packages from their BUILD files). Its job is skipped, not failed, on other pull
-requests; it is no required check. Code that every build shares, such as the ruleset's rules
-or `shared.bazelrc`, does not reach them, nor does a change of how the workflow runs them,
-such as the work `source-engine:full` or `source-engine:linux`: a pull request that may break source-built engines
-that way carries the label. Stale
-recipe pins need no dispatch to show: `//examples/engines/simulation:pinned_test`, a fast
-test that the pre-push hook runs too, fails on a pin whose inputs changed, such as
-rules_godot's graph capture.
-`aspect work source-engine` runs
-locally the cases users depend on most: the runtimes the official artifacts lack, built
-from the release's sources for the iOS arm64 Simulator and for Android, and the
-consumer's patched engine with its custom module, editor included; the tests tagged
-`source_engine_extended`, the stable and beta patched engines and the tests of the
-root module tagged `source_engine` join them in `source-engine:full`.
+The [Source engine](../../.github/workflows/source-engine.yml) workflow runs the root module's
+`source_engine` tests on macOS and Linux. Bazel skips targets incompatible with each host.
+The Apple silicon job covers the explicit patched engine fixtures and the macOS example
+products. Linux covers the examples' Linux source-engine paths.
+
+The workflow runs on a pull request whose changes reach those tests, on the `source-engine`
+label and on manual dispatch. The watched paths include the pinned source archives,
+the replacement engine build code, example engines, the patched fixture and the named
+CI work. The watcher also finds packages with a `source_engine` test.
+[See the change detector](../../tools/ci/source_engine_changes.py).
+
+`aspect work source-engine` selects the local subset. The full job adds the beta archive and
+the two profile variants. Use [the source-built engine recipes](verification-recipes.md#source-built-engine-applications)
+for individual cases and for the source mobile port coverage.
 
 ### Apple hosts
 
 The work that needs a macOS runner is the macOS job, with the iOS apps, and the Source engine
-workflow's macOS job, with the source-built iOS engines and the patched-engine scenario. Their [CI](../../.github/workflows/ci.yml) jobs
+workflow's macOS job, with the patched-engine scenario and the macOS example products. Their [CI](../../.github/workflows/ci.yml) jobs
 run on the self-hosted runners labeled `macos-ci`: four runners in one macOS VM, which keep
 their tools and repository cache on their own disk between jobs and share a Bazel cache
 server on the VM's host with the host's own builds. The VM, its runners and its

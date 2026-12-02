@@ -50,8 +50,8 @@ jobs:
         run: python3 -m tools.ci.source_engine_changes "$BASE" "$HEAD"
 
   # Skipped, not failed, on a pull request that neither reaches the tests nor has the label,
-  # and when another label is added. macOS runs every case; Linux those it can build, its
-  # Android engines and the applications' Linux engines (`aspect ci source-engine`).
+  # and when another label is added. Both jobs select the root's source_engine tests.
+  # Bazel's target compatibility filters the cases each host can build.
   source-engine:
     name: Source engine (${{ matrix.host.name }})
     needs: changes

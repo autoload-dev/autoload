@@ -369,19 +369,19 @@ and Godot's minor version. The stable profile variants check that disabling a cl
 `.gdbuild` leaves `CodeEdit` available, while disabling advanced GUI removes both
 `Tree` and `CodeEdit`. A separate source editor runs the same project headless.
 
-The ruleset's tests tagged `source_engine` build Android and iOS applications with
-source-built engines, among them the patched beta engine and the source-built ARM64
-Simulator runtime. They are also `manual`, so `//...` does not analyze their source recipes.
-From `rules_godot/`, with the Android SDK and NDK installed:
+`aspect work source-engine:full` runs the root's compatible tagged tests.
+`aspect work source-engine` excludes the beta and profile variants.
 
-```sh
-bazel query 'attr(tags, "\bsource_engine\b", tests(//godot/...))' | xargs bazel test
-```
+A configured `godot_engine` target owns one SCons build action. Consumers with the same
+engine target and configuration share that action. A C++ module edit or a profile change
+reruns SCons for the affected variant. Content and packaging have their own actions. A
+consumer that builds an engine with a separate native compile graph can give its artifact
+to `godot_prebuilt_engine`. A macOS native archive supplies its link inputs through `CcInfo`.
 
-`aspect work source-engine:full` runs this command, the `patched_engine` tests above and
-Petri's suite; `aspect work source-engine` runs a quicker subset
-([which cases, and where CI runs them](verification-platforms.md#source-engine-workflow)).
-
+The replacement ruleset's source ports cover the Android arm64 AAR and the arm64 iOS
+Simulator archive. The mobile products in this root select their own native runtime and
+packaging rules. For a focused mobile source build, use the commands in
+[Petri's Android and iOS guide](../../examples/petri/README.md#build-for-android-and-ios).
 
 ### Packaged desktop application
 

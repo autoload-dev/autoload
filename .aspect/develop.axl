@@ -208,7 +208,7 @@ source_engine = task(
     implementation = _source_engine_impl,
     summary = "Run a host's job of the Source engine workflow: the tests that build an engine from source.",
     args = {
-        "host": args.string(default = "macos", values = ["macos", "linux"], description = "macos: every case; linux: those Linux can build"),
+        "host": args.string(default = "macos", values = ["macos", "linux"], description = "Select the host's source-engine work"),
     },
 )
 

@@ -85,6 +85,8 @@ build:lint --norun_validations
 test --test_tag_filters=-source_engine
 test:source-engine --build_tests_only
 test:source-engine --test_tag_filters=source_engine
+test:source-engine-main --build_tests_only
+test:source-engine-main --test_tag_filters=source_engine,-source_engine_extended
 
 # The test tiers of `aspect tests` (.aspect/develop.axl). fast: every test but those that
 # start a Godot process (godot-process-tests-tagged), need a mobile operating system's

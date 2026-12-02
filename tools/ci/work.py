@@ -7,7 +7,7 @@ Each piece of work is a few shell commands, each run in a module directory. `asp
 the Android SDK's setup and the add-on generator's self-test; `aspect ci source-engine`
 runs `source-engine:full`.
 
-Sections: Source engines, Work table, Execution, Command line.
+Sections: Work table, Execution, Command line.
 """
 
 import argparse
@@ -61,25 +61,9 @@ class Work:
         ]
 
 
-# ==== Source engines ==========================================================
-
-
-# The ruleset's consumer scenarios, by package.
-SCENARIOS = "//e2e/rules_godot"
-
-PATCHED_ENGINE = (
-    "bazel test --config=source-engine"
-    f" {SCENARIOS}/patched_engine/tests:stable_runtime_test"
-    f" {SCENARIOS}/patched_engine/tests:source_built_editor_test"
-)
-
-# The root module's tests that build an engine from source, such as the applications' that
-# run in an editor built with their module (`--config=source-engine`, .bazelrc).
-SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
-
-# The Bazel profile of the source-engine work.
+# The Source engine workflow selects the root's product and consumer tests by tag.
 SOURCE_ENGINE = "source-engine"
-
+SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
 
 # ==== Work table ==============================================================
 
@@ -107,39 +91,13 @@ WORK = (
         android=True,
         profile="addon-template",
     ),
-    # Every source-engine case, the applications' included; the Source engine workflow runs
-    # it with `aspect ci source-engine`.
-    Work(
-        "source-engine:full",
-        ".",
-        (
-            In(RULESET_DIR, "bazel test --config=source-engine //..."),
-            SOURCE_ENGINE_TESTS,
-        ),
-        android=True,
-        profile=SOURCE_ENGINE,
-    ),
-    # The source-engine cases a Linux host can build, which the Source engine workflow's
-    # Linux job runs with `aspect ci source-engine --host=linux`: the Android engines and
-    # the applications' Linux engines. Bazel skips the iOS cases, which are incompatible
-    # with Linux; the patched-engine scenario, which no Linux engine registers, is left out.
-    Work(
-        "source-engine:linux",
-        ".",
-        (In(RULESET_DIR, "bazel test --config=source-engine //..."), SOURCE_ENGINE_TESTS),
-        android=True,
-        profile=SOURCE_ENGINE,
-    ),
-    # The main source-engine cases, for a quicker local run: those not tagged
-    # source_engine_extended, and the patched engine with its editor.
+    # Both jobs use the same test selection. Bazel skips targets incompatible with each host.
+    Work("source-engine:full", ".", (SOURCE_ENGINE_TESTS,), profile=SOURCE_ENGINE),
+    Work("source-engine:linux", ".", (SOURCE_ENGINE_TESTS,), profile=SOURCE_ENGINE),
     Work(
         "source-engine",
         ".",
-        (
-            In(RULESET_DIR, "bazel test --config=source-engine-main //..."),
-            PATCHED_ENGINE,
-        ),
-        android=True,
+        ("bazel test --config=source-engine-main -- //...",),
         profile=SOURCE_ENGINE,
     ),
     # Running Android work provisions the SDK first.
