@@ -8,12 +8,14 @@ _CC = [
 
 _DEPS = {
     "godot": [
+        "@apple_support//lib:apple_support",
         "@rules_apple//apple:providers",
         "//godot:providers.bzl",
         "//godot/private:rule_sources",
         "//web:defs.bzl",
     ] + _CC,
     "apple": [
+        "@apple_support//lib:apple_support",
         "@rules_apple//apple:resources",
         "//godot:providers.bzl",
         "//godot/private:rule_sources",
