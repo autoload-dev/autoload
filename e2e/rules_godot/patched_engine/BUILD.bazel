@@ -34,6 +34,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    editor = "//e2e/rules_godot/patched_engine/engines:editor",
     project = ":patched_engine",
     tags = ["manual"],
 )

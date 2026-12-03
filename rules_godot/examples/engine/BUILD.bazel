@@ -70,6 +70,7 @@ godot_project(
 
 godot_pack(
     name = "probe_pack",
+    editor = ":probe_editor",
     project = ":probe_project",
 )
 
@@ -115,6 +116,7 @@ godot_project(
 
 godot_pack(
     name = "import_pack",
+    editor = ":probe_editor",
     project = ":import_project",
     tags = ["manual"],
 )
@@ -138,6 +140,7 @@ godot_content_profile(
 
 godot_pack(
     name = "tagged_import_pack",
+    editor = ":probe_editor",
     profile = ":tagged_profile",
     project = ":import_project",
     tags = ["manual"],

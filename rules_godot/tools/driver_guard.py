@@ -15,6 +15,8 @@ def required_capabilities(operation, request):
         if request.get("linux_toolchain") is not None:
             required.add("linux-toolchain-actions")
     if operation in ("import", "export-pack", "pack"):
+        if request.get("validation"):
+            required.add("content-validation")
         import_sidecars = {root + ".import" for root in request.get("roots", [])}
         paths = {entry["path"] for entry in request["entries"]}
         if paths & import_sidecars:

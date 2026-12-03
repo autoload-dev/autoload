@@ -7,7 +7,7 @@ package(default_visibility = ["//examples/addons/gdunit:__subpackages__"])
 
 godot_project(
     name = "gdunit",
-    deps = ["//examples/addons/gdunit/main"],
+    runtime_deps = ["//examples/addons/gdunit/main"],
 )
 
 godot_pack(

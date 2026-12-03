@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+config/name="Strict Content Example"
+run/main_scene="res://main.tscn"
+
+[autoload]
+Services="*res://services.gd"
+SceneServices="*res://scene_services.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

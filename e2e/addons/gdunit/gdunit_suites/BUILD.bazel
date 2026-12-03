@@ -104,7 +104,7 @@ gdunit_test(
 # A test-only pack verifies the GdUnit content's runtime boundary.
 godot_project(
     name = "gdunit4_pack_project",
-    deps = ["@autoload_gdunit//gdunit"],
+    runtime_deps = ["@autoload_gdunit//gdunit"],
 )
 
 godot_pack(

@@ -12,6 +12,7 @@ def main():
         if json.loads(Path(sys.argv[3]).read_bytes())["schema"] != 1:
             raise ValueError("the fixture implements schema 1")
         print(json.dumps({"schema": 1, "capabilities": [
+            "content-validation",
             "macos-link-closure",
             "export-prepared-imports",
             "import-sidecar-replacement",

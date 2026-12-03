@@ -153,6 +153,8 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    exec_group_compatible_with = {"editor_build": _LINUX},
+    extensions = [":test_counter_binding"],
     project = ":linux",
     target_compatible_with = _LINUX,
 )

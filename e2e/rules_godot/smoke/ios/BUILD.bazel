@@ -4,6 +4,7 @@
 load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_project")
 load("@rules_apple//apple:ios.bzl", "ios_application")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//tools/artifact_tests:ios_app_test.bzl", "ios_app_test")
 
@@ -28,6 +29,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    extensions = [":counter_editor_binding"],
     project = ":ios",
 )
 
@@ -36,6 +38,22 @@ cc_library(
     srcs = ["native/counter.cc"],
     tags = ["manual"],
     deps = ["@godot_cpp"],
+)
+
+# The pack validator runs in a desktop editor and needs a host shared library.
+cc_binary(
+    name = "counter_editor_library",
+    srcs = ["native/counter.cc"],
+    linkshared = True,
+    linkstatic = True,
+    deps = ["@godot_cpp"],
+)
+
+godot_extension_binding(
+    name = "counter_editor_binding",
+    extension = ":counter",
+    mode = "shared",
+    native = ":counter_editor_library",
 )
 
 godot_extension_binding(

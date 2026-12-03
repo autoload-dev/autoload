@@ -1,8 +1,8 @@
 """Isolated import and export producers, and workstation/test project views."""
 
 load("//godot:providers.bzl", "GodotBindingInfo", "GodotContentInfo", "GodotEditorInfo", "GodotEditorPluginInfo", "GodotProfileInfo", "GodotProjectInfo")
-load(":content.bzl", "DRIVER", "PROFILE", "common", "content", "description", "driver_command", "entries", "entry", "inherit", "local", "mapping", "parts", "profile_json", "requirements", "single", "uri")
-load(":pack.bzl", "pack_attrs", "pack_outputs", "pack_result", "validate_import_profiles")
+load(":content.bzl", "DRIVER", "PROFILE", "common", "content", "dependency_node", "description", "driver_command", "editor_binding_spec", "entries", "entry", "inherit", "local", "mapping", "parts", "profile_json", "requirements", "uri", "validation_spec")
+load(":pack.bzl", "EDITOR_BUILD", "EDITOR_EXEC", "pack_attrs", "pack_outputs", "pack_result", "validate_import_profiles")
 
 visibility("//godot/...")
 
@@ -12,7 +12,7 @@ def _plugin(ctx):
         fail("editor plugin root must be under res://addons/: %s" % root)
     config = entry(ctx, ctx.file.config, root + "/plugin.cfg")
     direct = [entry(ctx, f, root + "/" + local(ctx, f)) for f in ctx.files.srcs]
-    return [GodotEditorPluginInfo(root = root, config = ctx.file.config, content = content(parts(ctx), direct + [config]), extensions = [e[GodotBindingInfo] for e in ctx.attr.extensions])]
+    return [GodotEditorPluginInfo(root = root, config = ctx.file.config, content = content(parts(ctx), direct + [config], node = dependency_node(ctx)), extensions = [e[GodotBindingInfo] for e in ctx.attr.extensions])]
 
 godot_editor_plugin = rule(
     doc = """
@@ -54,15 +54,12 @@ def _identity(editor, file_path):
 def _identity_files(editor):
     return [f for f in [editor.version_file, editor.api] if f]
 
-_BUILD_GROUP = "editor_build"
-_BUILD_EXEC = config.exec(exec_group = _BUILD_GROUP)
-
 def _editor_action(ctx, op, spec, outputs, files, editor):
     req = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
     ctx.actions.write(req, json.encode(dict(spec, schema = 1)))
     sidecars = {root + ".import": True for root in spec.get("roots", [])}
-    guard = bool(spec["manifests"] or spec.get("imported_manifests")) or any([entry["path"] in sidecars for entry in spec["entries"]])
-    command = driver_command(ctx.exec_groups[_BUILD_GROUP].toolchains[DRIVER], op, req, guard = guard)
+    guard = bool(spec["manifests"] or spec.get("imported_manifests") or spec.get("validation")) or any([entry["path"] in sidecars for entry in spec["entries"]])
+    command = driver_command(ctx.exec_groups[EDITOR_BUILD].toolchains[DRIVER], op, req, guard = guard)
     ctx.actions.run(
         executable = command.executable,
         arguments = command.arguments,
@@ -70,7 +67,7 @@ def _editor_action(ctx, op, spec, outputs, files, editor):
         tools = [editor.tool] + command.tools,
         outputs = outputs,
         mnemonic = "Godot" + "".join([v.capitalize() for v in op.split("-")]),
-        exec_group = _BUILD_GROUP,
+        exec_group = EDITOR_BUILD,
         toolchain = DRIVER,
     )
 
@@ -80,25 +77,6 @@ def _extras(ctx, c):
     for p in plugins:
         bindings.extend(p.extensions)
     return content([c] + [p.content for p in plugins]), [p.root + "/plugin.cfg" for p in plugins], bindings
-
-def _binding_spec(bindings, file_path):
-    result = []
-    files = []
-    for b in bindings:
-        if b.mode != "shared":
-            fail("the editor host requires a shared binding for %s, got %s" % (b.extension.path, b.mode))
-        native = single(b.native)
-        result.append(dict(
-            companions = {file_path(f): dest for f, dest in b.companions.items()},
-            descriptor = file_path(b.extension.descriptor),
-            path = b.extension.path,
-            entry_symbol = b.extension.entry_symbol,
-            mode = b.mode,
-            native = file_path(native),
-            target_abi = b.target_abi,
-        ))
-        files.extend([b.extension.descriptor, native] + b.companions.keys())
-    return result, files
 
 def _exec_path(f):
     return f.path
@@ -145,7 +123,7 @@ def _import(ctx):
     tree = ctx.actions.declare_directory(ctx.label.name + ".imported")
     manifest = ctx.actions.declare_file(ctx.label.name + ".imported.json")
     spec, files = _view_spec(view, _exec_path)
-    native, native_files = _binding_spec(bindings, _exec_path)
+    native, native_files = editor_binding_spec(bindings, _exec_path)
     config = ctx.file.config
     spec = dict(
         spec,
@@ -169,7 +147,7 @@ def _import(ctx):
         feature_tags = tuple(p.feature_tags),
         texture_formats = tuple(p.texture_formats),
     )
-    return [DefaultInfo(files = depset([tree, manifest])), content(parts(ctx), manifests = [payload], authoring = roots + extra, requirements = required, profiles = [selected_profile])]
+    return [DefaultInfo(files = depset([tree, manifest])), content(parts(ctx), manifests = [payload], authoring = roots + extra, requirements = required, profiles = [selected_profile], node = dependency_node(ctx))]
 
 _EDITOR_BUILD_DOC = """
 The driver action uses the `editor_build` execution group. Its execution
@@ -183,9 +161,9 @@ overrides.
 
 def _exec_attrs(inputs_doc):
     return dict(
-        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _BUILD_EXEC, doc = "Editor executable and capabilities for the `editor_build` execution platform."),
-        plugins = attr.label_list(providers = [GodotEditorPluginInfo], cfg = _BUILD_EXEC, doc = "Plugin targets to stage and activate in the editor. Defaults to an empty list."),
-        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _BUILD_EXEC, doc = "Shared bindings for the editor's execution platform. Defaults to an empty list."),
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = EDITOR_EXEC, doc = "Editor executable and capabilities for the `editor_build` execution platform."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], cfg = EDITOR_EXEC, doc = "Plugin targets to stage and activate in the editor. Defaults to an empty list."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = EDITOR_EXEC, doc = "Shared bindings for the editor's execution platform. Defaults to an empty list."),
         inputs = attr.label_list(allow_files = True, doc = inputs_doc),
     )
 
@@ -198,11 +176,12 @@ godot_import = rule(
     incompatible inherited profiles fail analysis.
     """ + _EDITOR_BUILD_DOC,
     implementation = _import,
-    exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])},
+    exec_groups = {EDITOR_BUILD: exec_group(toolchains = [DRIVER])},
     attrs = dict(
         mapping,
         srcs = attr.label_list(mandatory = True, allow_empty = False, allow_files = True, doc = "At least one package-local regular file to import, after applying `strip_prefix` and `prefix`."),
         deps = common["deps"],
+        runtime_deps = common["runtime_deps"],
         config = attr.label(allow_single_file = True, doc = "Optional project settings File for the import view. With no settings in the view, the driver writes a minimal project."),
         profile = attr.label(providers = [GodotProfileInfo], doc = "Optional content profile pin. An inherited pack profile takes precedence and must agree with the pin. A direct build without a pin uses the portable profile."),
         requires_capabilities = attr.string_list(doc = "Capability IDs required by this import. Defaults to an empty list. Blank IDs fail analysis."),
@@ -220,7 +199,7 @@ def _export(ctx):
     editor = _resolve_editor(ctx, view)
     pck, inventory = pack_outputs(ctx)
     spec, files = _view_spec(view, _exec_path)
-    native, native_files = _binding_spec(bindings, _exec_path)
+    native, native_files = editor_binding_spec(bindings, _exec_path)
     requires = project.content.requirements
     spec = dict(
         spec,
@@ -235,6 +214,7 @@ def _export(ctx):
         extra_inputs = [dict(file = f.path, path = f.short_path) for f in ctx.files.inputs],
         pck = pck.path,
         inventory = inventory.path,
+        validation = validation_spec(ctx, view),
         **_identity(editor, _exec_path)
     )
     imported = [m for m in project.content.manifests.to_list() if not getattr(m, "authored", True)]
@@ -258,7 +238,7 @@ godot_export_pack = rule(
     inventory is exposed under the `inventory` output group.
     """ + _EDITOR_BUILD_DOC,
     implementation = _export,
-    exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])},
+    exec_groups = {EDITOR_BUILD: exec_group(toolchains = [DRIVER])},
     attrs = dict(
         pack_attrs,
         project = attr.label(mandatory = True, providers = [GodotProjectInfo], cfg = inherit, doc = "Project authoring content to export. The pack carries the project's `content.requirements`."),
@@ -308,7 +288,7 @@ def _runpaths(ctx, c, editor, bindings, adapter):
     # Reuse the common action manifest before translating physical path fields
     # to the Bazel runfiles namespace. res:// paths are never translated.
     spec, files = _view_spec(c, _exec_path, workspace = ctx.workspace_name)
-    native, native_files = _binding_spec(bindings, _exec_path)
+    native, native_files = editor_binding_spec(bindings, _exec_path)
     files.extend(native_files + [editor.tool.executable] + _identity_files(editor))
     a = adapter[DefaultInfo].files_to_run.executable if adapter else None
     if a:

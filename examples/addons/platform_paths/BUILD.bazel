@@ -15,6 +15,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
     project = ":platform_paths",
 )
 

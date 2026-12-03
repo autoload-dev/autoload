@@ -49,11 +49,6 @@ godot_import(
 godot_project(
     name = "with_number",
     srcs = glob(["project/**"]),
-    deps = [":game_sources_and_number"],
-)
-
-godot_content(
-    name = "game_sources_and_number",
     deps = [":number"],
 )
 
@@ -320,8 +315,8 @@ godot_import(
 godot_project(
     name = "tagged_import_project",
     srcs = glob(["project/**"]),
-    deps = [":number_pinned_tagged"],
     tags = ["manual"],
+    deps = [":number_pinned_tagged"],
 )
 
 godot_pack(

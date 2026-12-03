@@ -234,13 +234,18 @@ def _view(root, request, resolve, mode, *, writeback=False, sandbox_roots=None):
             "textures/vram_compression/import_s3tc_bptc": str(desktop).lower(),
             "textures/vram_compression/import_etc2_astc": str(mobile).lower(),
         }})
+    _install_editor_bindings(root, request, resolve, installed, require_all=mode != "test")
+    return installed, editable
+
+
+def _install_editor_bindings(root, request, resolve, installed, *, require_all):
     specs = [dict(
         binding,
         companions={str(resolve(file)): dest for file, dest in binding.get("companions", {}).items()},
         descriptor=str(resolve(binding["descriptor"])),
         native=str(resolve(binding["native"])),
     ) for binding in request["bindings"]]
-    if mode != "test" or specs:
+    if require_all or specs:
         host, abi = _host_identity()
         identities = _identity_versions(request, resolve)
         version = next((v for v in identities if v), None)
@@ -254,7 +259,7 @@ def _view(root, request, resolve, mode, *, writeback=False, sandbox_roots=None):
             if bound["target_abi"] != abi:
                 raise ValueError(f"editor binding ABI {bound['target_abi']} does not match {abi} for {name}")
         observed = {bound["path"] for bound in specs}
-        if observed != descriptors:
+        if require_all and observed != descriptors:
             raise ValueError(f"missing explicit editor bindings for {sorted(descriptors - observed)}")
         if specs:
             from autoload_rules_godot_tools.bindings import install_bindings, native_features
@@ -265,8 +270,7 @@ def _view(root, request, resolve, mode, *, writeback=False, sandbox_roots=None):
             # Load native classes at startup, before Godot scans scripts and plugins.
             cache = root / ".godot"
             cache.mkdir(exist_ok=True)
-            (cache / "extension_list.cfg").write_text("\n".join(sorted(descriptors)) + "\n", encoding="utf-8")
-    return installed, editable
+            (cache / "extension_list.cfg").write_text("\n".join(sorted(observed)) + "\n", encoding="utf-8")
 
 
 def _texture_families(formats):
@@ -648,6 +652,13 @@ def export_pack(request, *, sandbox_roots=None):
         inv = inventory_for(payloads, owners, request["profile"], request["requires"])
         _read_export_metadata(inv, payloads, owners)
         inv["pck_sha256"] = _digest(pck.read_bytes())
+        if spec := request.get("validation"):
+            from autoload_rules_godot_tools.content_validation import ContentValidation
+            validation = ContentValidation(spec)
+            owners = {name: sorted(installed[name][1]) for name in installed}
+            validation.dependencies(owners, lambda name: (root / _rel(name, scheme=True)).read_bytes())
+            validation.scripts(owners, resolve(request["editor"]), root=root, bindings=request["bindings"])
+            validation.finish()
         shutil.copyfile(pck, resolve(request["pck"]))
         _write_json(resolve(request["inventory"]), inv)
 

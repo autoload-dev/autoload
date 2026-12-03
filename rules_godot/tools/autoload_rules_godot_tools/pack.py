@@ -466,10 +466,14 @@ def _cache_symbols(payloads):
     return uids, classes
 
 
-def inventory_for(payloads, owners, profile, requires, *, validate_ownership=True):
+def inventory_for(payloads, owners, profile, requires, *, validate_ownership=True, scanned=None):
     validate_capability_ids(requires)
     validate_profile(profile)
-    uids, classes, refs = symbols(payloads)
+    if scanned is None:
+        uids, classes, refs = symbols(payloads)
+    else:
+        uids, classes, refs = scanned
+        uids, classes = dict(uids), dict(classes)
     cached_uids, cached_classes = _cache_symbols(payloads)
     for uid, path in cached_uids.items():
         if uid in uids and uids[uid] != path:
@@ -715,7 +719,21 @@ def pack(request, *, sandbox_roots=None):
     if against:
         hint += " For a resource shipped in the base, use an against inventory that contains it."
     validate_references(refs, available, visible_uids, owners=owners, missing_hint=hint)
-    inventory = inventory_for(payloads, owners, profile, request["requires"], validate_ownership=not against)
+    if spec := request.get("validation"):
+        from autoload_rules_godot_tools.content_validation import ContentValidation
+        validation = ContentValidation(spec)
+        validation.dependencies(owners, payloads.__getitem__, scanned=(uids, classes, refs))
+        if spec["modes"]["gdscript_errors"] != "off" and any(path.endswith(".gd") for path in files):
+            base_pck = spec.get("base_pck")
+            if against and not base_pck:
+                raise ValueError(f"{spec['owner']}: GDScript validation requires the base project. Set validation_base to the PCK matching the archived against inventory.")
+            if base_pck:
+                with Path(base_pck).open("rb") as handle:
+                    if hashlib.file_digest(handle, "sha256").hexdigest() != prior["pck_sha256"]:
+                        raise ValueError(f"{spec['owner']}: the validation base PCK does not match the against inventory.")
+            validation.scripts(owners, spec["editor"], payloads=payloads, base_pck=base_pck, bindings=spec.get("bindings", ()))
+        validation.finish()
+    inventory = inventory_for(payloads, owners, profile, request["requires"], validate_ownership=not against, scanned=(uids, classes, refs))
     if against:
         inventory.update(against=prior["pck_sha256"], uids=uids, global_classes=classes)
     write_pck(request["pck"], payloads)

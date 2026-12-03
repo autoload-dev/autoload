@@ -8,6 +8,7 @@ from autoload_rules_godot_tools.pack import pack, sandbox_roots_for_request
 
 
 _CAPABILITIES = [
+    "content-validation",
     "export-prepared-imports",
     "import-sidecar-replacement",
     "linux-toolchain-actions",

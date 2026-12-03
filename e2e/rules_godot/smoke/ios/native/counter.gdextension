@@ -4,3 +4,5 @@ compatibility_minimum = "4.7.2"
 
 [libraries]
 ios = "libcounter.a"
+linux.editor = "libcounter_editor.so"
+macos.editor = "libcounter_editor.dylib"

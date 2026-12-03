@@ -5,7 +5,7 @@ load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolcha
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//godot:providers.bzl", "GodotBindingInfo", "GodotEditorInfo", "GodotExtensionInfo", "GodotTemplateInfo")
-load(":content.bzl", "DRIVER", "action", "content", "driver_command", "entry", "local", "path", "single")
+load(":content.bzl", "DRIVER", "action", "content", "driver_command", "entry", "leaf_node", "local", "path", "single")
 load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi")
 
 LinuxTemplateDataInfo = provider(fields = {"files": "Explicit runtime files from godot_prebuilt_engine.data."})
@@ -277,7 +277,7 @@ def _extension(ctx):
     if not symbol or symbol[0].isdigit() or any([not (ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") for ch in symbol.elems()]):
         fail("invalid GDExtension entry_symbol: %r" % symbol)
     return [
-        content(direct = [entry(ctx, descriptor, uri)], requirements = ["extension:" + uri]),
+        content(direct = [entry(ctx, descriptor, uri)], requirements = ["extension:" + uri], node = leaf_node(ctx)),
         GodotExtensionInfo(descriptor = descriptor, path = uri, entry_symbol = symbol),
     ]
 

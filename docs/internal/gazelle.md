@@ -30,7 +30,14 @@ resources its settings name, such as the main scene and autoloads. It generates
 companions. Assets whose sidecars name the `keep` or `skip` importer stay ordinary content.
 A generated content or import target in a subpackage has its project-relative `prefix`.
 
-Keep a dynamic dependency in `deps` with `# keep`. Targets with custom `prefix`,
+When a content build reports a missing direct or unused dependency on a
+Gazelle-managed target, run `bazel run //tools/gazelle:root_check` to see the
+repair, or `bazel run //tools/gazelle:root` to apply it in `examples/` and
+`e2e/`. Use an explicit resolve directive where providers are ambiguous.
+
+Declare a dependency for computed runtime loads in `runtime_deps`. Gazelle
+preserves this attribute. A `# keep` comment keeps a manual `deps` edge in
+Gazelle's output. The pack still checks it. Targets with custom `prefix`,
 `strip_prefix` or `remap` mappings stay hand-written. A package with opaque `srcs` or import
 `inputs` stays hand-written because Gazelle cannot determine which files those expressions
 claim. Use resolve directives for manually mapped paths and references provided by hand-written
@@ -42,8 +49,8 @@ When migrating a project, remove any identity `map_kind` directive that maps
 without that directive. Custom mappings can select a different load or rule name and must
 use the current rule's attributes. Use `config` on the existing `godot_project` and convert
 old resource declarations to literal `godot_content` or `godot_import` declarations.
-Preserve additional pack entries, such as license files, with explicit project or content
-dependencies and `# keep`. Run Gazelle once to write the declarations, then use
+Preserve additional pack entries, such as license files, in the project's or content
+target's `runtime_deps`. Run Gazelle once to write the declarations, then use
 `//tools/gazelle:root_check` to check the result.
 
 ## Package discovery

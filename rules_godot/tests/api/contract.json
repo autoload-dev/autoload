@@ -94,6 +94,10 @@
           "label_keyed_string_dict",
           "{}"
         ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
         "srcs": [
           "label_list",
           "[]"
@@ -164,6 +168,10 @@
           "string",
           "Pflicht"
         ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
         "srcs": [
           "label_list",
           "[]"
@@ -218,6 +226,14 @@
           "label_list",
           "[]"
         ],
+        "gdscript_errors": [
+          "string",
+          "\"error\""
+        ],
+        "indirect_deps": [
+          "string",
+          "\"error\""
+        ],
         "inputs": [
           "label_list",
           "[]"
@@ -241,6 +257,10 @@
         "project": [
           "label",
           "Pflicht"
+        ],
+        "unused_deps": [
+          "string",
+          "\"error\""
         ]
       }
     },
@@ -329,6 +349,10 @@
           "string_list",
           "[]"
         ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
         "srcs": [
           "label_list",
           "Pflicht, ≥1"
@@ -377,6 +401,22 @@
           "label_list",
           "[]"
         ],
+        "editor": [
+          "label",
+          "—"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "gdscript_errors": [
+          "string",
+          "\"error\""
+        ],
+        "indirect_deps": [
+          "string",
+          "\"error\""
+        ],
         "profile": [
           "label",
           "@autoload_rules_godot//profiles:portable"
@@ -388,6 +428,14 @@
         "requires_capabilities": [
           "string_list",
           "[]"
+        ],
+        "unused_deps": [
+          "string",
+          "\"error\""
+        ],
+        "validation_base": [
+          "label",
+          "—"
         ]
       }
     },
@@ -455,6 +503,10 @@
         ],
         "requires_capabilities": [
           "string_list",
+          "[]"
+        ],
+        "runtime_deps": [
+          "label_list",
           "[]"
         ],
         "srcs": [
@@ -548,7 +600,9 @@
       "payloads",
       "authoring",
       "requirements",
-      "profiles"
+      "profiles",
+      "dependency_node",
+      "dependency_nodes"
     ],
     "GodotDesktopInfo": [
       "executable",

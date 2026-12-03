@@ -59,6 +59,7 @@ filegroup(
 godot_pack(
     name = "winter_release",
     against = ":released_inventory",
+    validation_base = ":base",
     deps = [":winter_files"],
 )
 

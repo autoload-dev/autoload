@@ -33,7 +33,10 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    gdscript_errors = "off",
+    indirect_deps = "off",
     project = ":project",
+    unused_deps = "off",
 )
 
 filegroup(

@@ -26,10 +26,8 @@ godot_project(
     name = "petri",
     config = "project.godot",
     requires_capabilities = ["class:GrayScottField"],
-    deps = [
-        "//examples/petri/main:content",
-        "//examples/petri/main/hud/fonts:licenses",  # keep
-    ],
+    runtime_deps = ["//examples/petri/main/hud/fonts:licenses"],
+    deps = ["//examples/petri/main:content"],
 )
 
 godot_editor(
@@ -55,6 +53,7 @@ native_test(
 
 godot_pack(
     name = "pack",
+    editor = _SIMULATION_EDITOR,
     project = ":petri",
     tags = ["source_engine"],
 )

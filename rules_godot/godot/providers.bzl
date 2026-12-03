@@ -53,6 +53,8 @@ GodotContentInfo = provider(
         "authoring": "Depset of entry structs with the same shape as `entries`, including original declared import roots and supporting files for project views.",
         "requirements": "Depset of nonblank capability ID strings from this content and its dependencies. Use `extension:res://...` for a GDExtension descriptor required at runtime.",
         "profiles": "Depset of effective import profile structs with `owner` and `profile` label strings, `script_mode` string, and `feature_tags` and `texture_formats` tuples of strings. Pack producers require matching profile values.",
+        "dependency_node": "This target's optional dependency graph node with its `owner` label and tuples of owner labels for `direct`, `runtime`, and `opaque` deps.",
+        "dependency_nodes": "Optional transitive depset of content dependency graph nodes. Packs and exports use these nodes to check declared direct deps.",
     },
 )
 

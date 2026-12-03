@@ -63,11 +63,14 @@ py_library(
 py_binary(
     name = "driver",
     srcs = [
+        "autoload_rules_godot_tools/content_validation.py",
         "autoload_rules_godot_tools/desktop.py",
         "autoload_rules_godot_tools/editor.py",
         "autoload_rules_godot_tools/engine.py",
+        "autoload_rules_godot_tools/gdscript_validation.py",
         "driver.py",
     ],
+    data = ["autoload_rules_godot_tools/validate_gdscript.gd"],
     deps = [
         ":bindings",
         ":godot_version",
@@ -142,6 +145,40 @@ py_test(
         ":bindings",
         ":godot_version",
         ":pack_format",
+    ],
+)
+
+py_test(
+    name = "gdscript_validation_test",
+    size = "small",
+    srcs = [
+        "autoload_rules_godot_tools/content_validation.py",
+        "autoload_rules_godot_tools/editor.py",
+        "autoload_rules_godot_tools/gdscript_validation.py",
+        "gdscript_validation_test.py",
+    ],
+    args = [
+        "$(rlocationpath @godot_stock//:editor)",
+        "$(rlocationpath //examples/strict_content:project.godot)",
+    ],
+    data = [
+        "autoload_rules_godot_tools/validate_gdscript.gd",
+        "//examples/strict_content:bridge.gd",
+        "//examples/strict_content:broken.gd",
+        "//examples/strict_content:counter.gd",
+        "//examples/strict_content:main.tscn",
+        "//examples/strict_content:project.godot",
+        "//examples/strict_content:scene_services.tscn",
+        "//examples/strict_content:services.gd",
+        "@godot_stock//:editor",
+    ],
+    main = "gdscript_validation_test.py",
+    visibility = ["//visibility:private"],
+    deps = [
+        ":bindings",
+        ":godot_version",
+        ":pack_format",
+        "@rules_python//python/runfiles",
     ],
 )
 

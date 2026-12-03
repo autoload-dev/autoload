@@ -13,6 +13,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_sentry//sentry:debug_binding"],
     project = ":sentry",
 )
 

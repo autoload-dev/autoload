@@ -12,20 +12,20 @@ target. The template variants are packaging inputs.
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
 | `godot_asset_set` | **`directory`**, **`manifest`** | GodotContentInfo |
-| `godot_content` | `deps`, `prefix`, `remap`, `srcs`, `strip_prefix` | GodotContentInfo |
+| `godot_content` | `deps`, `prefix`, `remap`, `runtime_deps`, `srcs`, `strip_prefix` | GodotContentInfo |
 | `godot_content_profile` | `feature_tags`, `script_mode`, `texture_formats` | GodotProfileInfo |
 | `godot_linux_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `split_debug_symbols` | GodotDesktopInfo |
 | `godot_editor` | **`editor`**, **`project`**, `extensions`, `plugins` | DefaultInfo |
-| `godot_editor_plugin` | **`config`**, **`root`**, `deps`, `extensions`, `srcs` | GodotEditorPluginInfo |
+| `godot_editor_plugin` | **`config`**, **`root`**, `deps`, `extensions`, `runtime_deps`, `srcs` | GodotEditorPluginInfo |
 | `godot_engine` | **`source`**, **`variant`**, `build_options`, `build_profile`, `capabilities`, `modules` | GodotEditorInfo or GodotTemplateInfo |
-| `godot_export_pack` | **`editor`**, **`preset`**, **`presets`**, **`project`**, `extensions`, `inputs`, `plugins`, `profile` | GodotPackInfo |
+| `godot_export_pack` | **`editor`**, **`preset`**, **`presets`**, **`project`**, `extensions`, `inputs`, `plugins`, `profile`, `gdscript_errors`, `indirect_deps`, `unused_deps` | GodotPackInfo |
 | `godot_extension_binding` | **`extension`**, **`mode`**, **`native`**, `companions` | GodotBindingInfo |
 | `godot_gdextension` | **`descriptor`**, **`entry_symbol`**, `path` | GodotContentInfo + GodotExtensionInfo |
-| `godot_import` | **`editor`**, **`srcs`**, `config`, `deps`, `extensions`, `inputs`, `plugins`, `prefix`, `profile`, `remap`, `requires_capabilities`, `strip_prefix` | GodotContentInfo |
-| `godot_pack` | `against`, `deps`, `profile`, `project`, `requires_capabilities` | GodotPackInfo |
+| `godot_import` | **`editor`**, **`srcs`**, `config`, `deps`, `extensions`, `inputs`, `plugins`, `prefix`, `profile`, `remap`, `requires_capabilities`, `runtime_deps`, `strip_prefix` | GodotContentInfo |
+| `godot_pack` | `against`, `deps`, `editor`, `extensions`, `profile`, `project`, `requires_capabilities`, `validation_base`, `gdscript_errors`, `indirect_deps`, `unused_deps` | GodotPackInfo |
 | `godot_pack_test` | **`app`**, **`expect`**, `pack` | TestResult |
 | `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
-| `godot_project` | `config`, `deps`, `requires_capabilities`, `srcs` | GodotProjectInfo |
+| `godot_project` | `config`, `deps`, `requires_capabilities`, `runtime_deps`, `srcs` | GodotProjectInfo |
 | `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `extensions`, `adapter_manages_selection` | TestResult |
 | `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
 
@@ -216,7 +216,7 @@ expectation file before launch and rejects unknown fields.
 
 If `game/main.tscn` has an `ext_resource` at `res://themes/ui.tres`, declare
 the target that provides it in the `deps` of the target that owns the scene.
-Use the same declaration for resources selected at runtime. In this example,
+Use `runtime_deps` for resources that must ship for runtime selection. Here,
 `main.gd` can call `load("res://themes/%s.tres" % theme_name)` with `"night"`.
 
 ```starlark
@@ -236,7 +236,8 @@ load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "go
 godot_content(
     name = "main",
     srcs = ["main.gd", "main.tscn"],
-    deps = ["//themes:ui", "//themes:night"],
+    deps = ["//themes:ui"],
+    runtime_deps = ["//themes:night"],
 )
 godot_project(name = "game", deps = [":main"])
 godot_pack(name = "base", project = ":game")
@@ -249,6 +250,51 @@ theme is absent from the pack, the diagnostic names `//game:main`,
 `res://main.tscn` and `res://themes/ui.tres`. Pack validation checks known
 static references in the assembled namespace. Exercise runtime selections
 such as `"night"` in a `godot_pack_test` to catch a missing variant.
+
+## Content build checks
+
+`godot_pack` and `godot_export_pack` run three checks when built directly or
+consumed by a product. Each attribute accepts `error` (default), `warn`,
+or `off`.
+
+| Attribute | Reports | Fix |
+| --- | --- | --- |
+| `gdscript_errors` | GDScript parser and compiler errors with the resource path, line and owning target | Fix the script. Supply a matching `editor` if the project uses engine module classes. |
+| `indirect_deps` | Static references to a resource that is present in the pack but belongs to another target outside the referring target's direct deps | Add the resource owner to the referring target's `deps`. |
+| `unused_deps` | Direct deps with no established use in content the check can inspect | Remove the edge or use `runtime_deps` to keep content intentionally shipped or discovered at runtime. |
+
+Dependency checks use text scene/resource links, project main-scene and
+autoload settings, shader includes, literal GDScript load/preload paths,
+and GDScript inheritance and unambiguous type annotations. Other occurrences
+of global class names and resource strings can establish a possible use
+without proving a direct edge.
+Computed paths, opaque resources, and scripts that use recognized runtime
+lookup APIs can make unused edges indeterminate. Content-only bundles keep
+their shipping edges. The existing missing-resource check still applies.
+
+The controlled pack uses the pinned stock editor on the `editor_build`
+execution platform unless you set `editor`. Supply editor-platform shared
+`extensions` when scripts use GDExtension classes. Godot's compiler
+checks source files in an isolated editor project. It resolves global classes and autoload types without starting the
+game. The editor's own project plugins and GDScript tool callbacks are disabled
+in this validation view. For a DLC against an archived inventory, give
+`validation_base` the matching released PCK when checking its scripts.
+The export path uses its selected editor and prepared project view. The
+checks cover standalone GDScript files. Godot's own import and export errors
+can also prevent a pack from being produced.
+
+Build [the strict content example](../examples/strict_content/BUILD.bazel)
+with `bazel build //examples/strict_content:strict`. Its `:broken` variant
+reports all three problems and fails. `:warnings` reports them and emits a
+pack. `:type_only` and `:deps_only` show independent settings.
+
+For a Gazelle-managed target, regenerate its `deps` after changing static
+references. In Autoload's `examples/` and `e2e/`, run
+`bazel run //tools/gazelle:root_check` to see the diff and
+`bazel run //tools/gazelle:root` to apply it. Use `runtime_deps` for
+intentionally shipped content and resolve ambiguous references explicitly.
+Gazelle's `# keep` preserves a manual edge during generation. The pack still
+checks that edge according to the selected severity.
 
 ## Public providers
 

@@ -15,6 +15,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_app_auth//app_auth:editor_binding"],
     project = ":app_auth",
 )
 

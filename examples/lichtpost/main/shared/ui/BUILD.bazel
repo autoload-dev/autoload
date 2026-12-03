@@ -18,7 +18,6 @@ godot_content(
         "OFL.txt",
     ],
     prefix = "main/shared/ui",
-    deps = [":font_import"],
 )
 
 godot_content(
@@ -27,7 +26,6 @@ godot_content(
         "interface_theme.tres",
     ],
     prefix = "main/shared/ui",
-    deps = [
-        ":font_content",
-    ],
+    runtime_deps = [":font_content"],
+    deps = [":font_import"],
 )

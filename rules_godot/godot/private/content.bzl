@@ -40,6 +40,25 @@ def single(target):
         fail("%s must provide one regular file" % target.label)
     return files[0]
 
+def editor_binding_spec(bindings, file_path):
+    result = []
+    files = []
+    for b in bindings:
+        if b.mode != "shared":
+            fail("the editor host requires a shared binding for %s, got %s" % (b.extension.path, b.mode))
+        native = single(b.native)
+        result.append(dict(
+            companions = {file_path(f): dest for f, dest in b.companions.items()},
+            descriptor = file_path(b.extension.descriptor),
+            path = b.extension.path,
+            entry_symbol = b.extension.entry_symbol,
+            mode = b.mode,
+            native = file_path(native),
+            target_abi = b.target_abi,
+        ))
+        files.extend([b.extension.descriptor, native] + b.companions.keys())
+    return result, files
+
 def local(ctx, f):
     if f.owner.package != ctx.label.package or f.owner.workspace_name != ctx.label.workspace_name or f.is_directory:
         fail("%s: use remap for foreign files, or godot_asset_set for trees: %s" % (ctx.label, f))
@@ -61,7 +80,7 @@ def entries(ctx, files, prefix = "", strip = "", remap = {}):
         result.append(entry(ctx, f, "res://" + prefix + name[len(strip):]))
     return result + [entry(ctx, single(t), dest) for t, dest in remap.items()]
 
-def content(parts = [], direct = [], manifests = [], authoring = None, requirements = [], profiles = []):
+def content(parts = [], direct = [], manifests = [], authoring = None, requirements = [], profiles = [], node = None):
     return GodotContentInfo(
         entries = depset(direct, transitive = [p.entries for p in parts]),
         payloads = depset([e.file for e in direct] + [m.tree for m in manifests], transitive = [p.payloads for p in parts]),
@@ -69,10 +88,35 @@ def content(parts = [], direct = [], manifests = [], authoring = None, requireme
         authoring = depset(direct if authoring == None else authoring, transitive = [p.authoring for p in parts]),
         requirements = depset(requirements, transitive = [p.requirements for p in parts]),
         profiles = depset(profiles, transitive = [p.profiles for p in parts]),
+        dependency_node = node,
+        dependency_nodes = depset([node] if node else [], transitive = [getattr(p, "dependency_nodes", depset()) for p in parts]),
     )
 
 def parts(ctx):
-    return [t[GodotContentInfo] for t in ctx.attr.deps]
+    return [t[GodotContentInfo] for t in ctx.attr.deps + ctx.attr.runtime_deps]
+
+def dependency_node(ctx):
+    direct, runtime, opaque = [], [], []
+    for targets, edges in [(ctx.attr.deps, direct), (ctx.attr.runtime_deps, runtime)]:
+        for target in targets:
+            dep = target[GodotContentInfo]
+            node = getattr(dep, "dependency_node", None)
+            if node:
+                edges.append(node.owner)
+            else:
+                # Custom providers can supply content without declaring their
+                # internal edges. Keep that boundary usable and opaque.
+                opaque.extend([e.owner for e in dep.entries.to_list() + dep.authoring.to_list()])
+                opaque.extend([m.owner for m in dep.manifests.to_list()])
+    return struct(
+        owner = str(ctx.label),
+        direct = tuple(sorted({label: True for label in direct})),
+        runtime = tuple(sorted({label: True for label in runtime})),
+        opaque = tuple(sorted({label: True for label in opaque})),
+    )
+
+def leaf_node(ctx):
+    return struct(owner = str(ctx.label), direct = (), runtime = (), opaque = ())
 
 def profile_json(p):
     return {"script_mode": p.script_mode, "feature_tags": p.feature_tags, "texture_formats": p.texture_formats}
@@ -114,7 +158,11 @@ common = {
     ),
     "deps": attr.label_list(
         providers = [GodotContentInfo],
-        doc = "Content dependencies providing transitive files and requirements. Defaults to an empty list.",
+        doc = "Direct dependencies for statically referenced content. Their transitive files and requirements are included in the output.",
+    ),
+    "runtime_deps": attr.label_list(
+        providers = [GodotContentInfo],
+        doc = "Direct dependencies to ship for runtime discovery or side effects. These edges are exempt from the unused dependency check.",
     ),
 }
 mapping = {
@@ -127,14 +175,14 @@ mapping = {
 }
 
 def _content(ctx):
-    if not (ctx.files.srcs or ctx.attr.deps or ctx.attr.remap):
-        fail("godot_content requires a contribution through srcs, remap or deps")
-    return [content(parts(ctx), entries(ctx, ctx.files.srcs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap))]
+    if not (ctx.files.srcs or ctx.attr.deps or ctx.attr.runtime_deps or ctx.attr.remap):
+        fail("godot_content requires a contribution through srcs, remap, deps or runtime_deps")
+    return [content(parts(ctx), entries(ctx, ctx.files.srcs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap), node = dependency_node(ctx))]
 
 godot_content = rule(
     doc = """
     Map regular files to logical resource paths and compose transitive
-    `GodotContentInfo`. At least one of `srcs`, `remap`, or `deps` must
+    `GodotContentInfo`. At least one of `srcs`, `remap`, `deps`, or `runtime_deps` must
     contribute content. Use explicit remaps for files from other packages
     and `godot_asset_set` for directory outputs. The rule creates no files.
     """,
@@ -147,7 +195,7 @@ def _assets(ctx):
     if len(files) != 1 or not files[0].is_directory:
         fail("directory must provide one TreeArtifact")
     m = struct(tree = files[0], manifest = ctx.file.manifest, owner = str(ctx.label))
-    return [content(manifests = [m])]
+    return [content(manifests = [m], node = leaf_node(ctx))]
 
 godot_asset_set = rule(
     doc = """
@@ -174,7 +222,7 @@ def _project(ctx):
             "%s: config must resolve to a project settings file." % ctx.label,
             "Use a file label in each select() branch, or omit config to use :project.godot.",
         )
-    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, config, "res://project.godot")], requirements = requirements(ctx))
+    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, config, "res://project.godot")], requirements = requirements(ctx), node = dependency_node(ctx))
     return [GodotProjectInfo(config = config, content = c)]
 
 def _project_defaults(name, config = None, **_kwargs):
@@ -197,10 +245,8 @@ godot_project = rule(
             doc = "One project settings file, staged as `res://project.godot`. Defaults to `:project.godot` in the package declaring this target.",
             allow_single_file = True,
         ),
-        "deps": attr.label_list(
-            doc = "Content targets whose files and capability requirements are included transitively.",
-            providers = [GodotContentInfo],
-        ),
+        "deps": common["deps"],
+        "runtime_deps": common["runtime_deps"],
         "requires_capabilities": attr.string_list(
             doc = "Capability IDs required by this project, such as `class:CustomNode` for an engine module's class.",
         ),
@@ -222,14 +268,22 @@ def description(c, authoring = False):
 def inputs(c, authoring = False):
     return depset([e.file for e in c.authoring.to_list()] if authoring else [], transitive = [c.payloads, depset([m.manifest for m in c.manifests.to_list()])])
 
+def validation_spec(ctx, c):
+    modes = dict(gdscript_errors = ctx.attr.gdscript_errors, indirect_deps = ctx.attr.indirect_deps, unused_deps = ctx.attr.unused_deps)
+    if all([m == "off" for m in modes.values()]):
+        return None
+    graph = [] if modes["indirect_deps"] == "off" and modes["unused_deps"] == "off" else c.dependency_nodes.to_list()
+    return dict(modes = modes, graph = graph, owner = str(ctx.label))
+
 def driver_command(driver, op, request_file, guard = False):
     arguments = [op, "--request", request_file.path]
     if guard:
         return struct(executable = driver.guard, arguments = [driver.tool.executable.path] + arguments, tools = [driver.tool])
     return struct(executable = driver.tool, arguments = arguments, tools = [])
 
-def action(ctx, op, request, outputs, files, tools = []):
+def action(ctx, op, request, outputs, files, tools = [], exec_group = None):
     spec = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
     ctx.actions.write(spec, json.encode(dict(request, schema = 1)))
-    command = driver_command(ctx.toolchains[DRIVER], op, spec, guard = op == "pack" and bool(request["manifests"]))
-    ctx.actions.run(executable = command.executable, arguments = command.arguments, inputs = depset([spec], transitive = [files]), tools = tools + command.tools, outputs = outputs, mnemonic = "Godot" + "".join([v.capitalize() for v in op.split("-")]), toolchain = DRIVER)
+    toolchains = ctx.exec_groups[exec_group].toolchains if exec_group else ctx.toolchains
+    command = driver_command(toolchains[DRIVER], op, spec, guard = op == "pack" and bool(request["manifests"] or request.get("validation")))
+    ctx.actions.run(executable = command.executable, arguments = command.arguments, inputs = depset([spec], transitive = [files]), tools = tools + command.tools, outputs = outputs, mnemonic = "Godot" + "".join([v.capitalize() for v in op.split("-")]), toolchain = DRIVER, exec_group = exec_group)
