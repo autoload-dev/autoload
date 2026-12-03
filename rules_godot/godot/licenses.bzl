@@ -10,15 +10,13 @@ load({license_bzl}, "license")
 load({license_kind_bzl}, "license_kind")
 load({package_metadata_bzl}, "package_metadata")
 
-package(
-    default_package_metadata = [],
-    default_visibility = ["//visibility:public"],
-)
+package(default_package_metadata = [])
 
 filegroup(
     name = "packages",
     srcs = {packages},
     package_metadata = [":godot_metadata"],
+    visibility = ["//visibility:public"],
 )
 """
 
@@ -89,6 +87,8 @@ license(
 """
 
 def _licenses(ctx):
+    if not ctx.attr.version.strip():
+        fail("%s: version must be nonempty; pin the Godot source release used for COPYRIGHT.txt and LICENSE.txt" % ctx.name)
     libraries = bundled_libraries(ctx.read(ctx.attr.copyright))
     if not libraries:
         fail("%s: %s contains no bundled libraries; use COPYRIGHT.txt from the pinned Godot source" % (ctx.name, ctx.attr.copyright))
@@ -112,6 +112,9 @@ godot_licenses = repository_rule(
     attrs = {
         "copyright": attr.label(mandatory = True, allow_single_file = True),
         "license_file": attr.label(mandatory = True, allow_single_file = True),
-        "version": attr.string(mandatory = True),
+        "version": attr.string(
+            mandatory = True,
+            doc = "The nonempty version of the Godot source release that supplies the license files.",
+        ),
     },
 )

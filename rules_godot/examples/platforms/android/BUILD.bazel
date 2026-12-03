@@ -1,6 +1,6 @@
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("//android:defs.bzl", "godot_android_runtime")
 load("//godot:defs.bzl", "godot_extension_binding", "godot_prebuilt_engine")
 load(":deps.bzl", "godot_java_dependencies")
 
@@ -36,14 +36,9 @@ godot_extension_binding(
 godot_android_runtime(
     name = "runtime",
     extensions = [":extension"],
-    tags = ["manual"],
-    template = ":engine",
-)
-
-godot_android_assets(
-    name = "game_assets",
     pack = "//examples/platforms:base",
     tags = ["manual"],
+    template = ":engine",
 )
 
 android_library(
@@ -83,8 +78,6 @@ MANIFEST_VALUES = {
 
 android_binary(
     name = "apk",
-    assets = [":game_assets"],
-    assets_dir = "assets",
     custom_package = "org.example.rulesgodot.platform",
     manifest = "AndroidManifest.xml",
     manifest_values = MANIFEST_VALUES,
@@ -97,8 +90,6 @@ android_binary(
 
 android_application(
     name = "play",
-    assets = [":game_assets"],
-    assets_dir = "assets",
     bundle_config_file = "BundleConfig.pb.json",
     custom_package = "org.example.rulesgodot.platform",
     manifest = "AndroidManifest.xml",

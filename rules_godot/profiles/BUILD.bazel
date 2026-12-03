@@ -4,10 +4,14 @@ package(default_visibility = ["//visibility:public"])
 
 godot_content_profile(name = "portable")
 
-filegroup(name = "unset")
+filegroup(
+    name = "unset",
+    visibility = ["//visibility:private"],
+)
 
-label_flag(
+label_setting(
     name = "inherited",
     build_setting_default = ":unset",
     scope = "target",
+    visibility = ["//godot/private:__pkg__"],
 )

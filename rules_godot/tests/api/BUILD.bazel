@@ -13,7 +13,11 @@ _DEPS = {
         "//godot/private:rule_sources",
         "//web:defs.bzl",
     ] + _CC,
-    "apple": ["//godot:providers.bzl"] + _CC,
+    "apple": [
+        "@rules_apple//apple:resources",
+        "//godot:providers.bzl",
+        "//godot/private:rule_sources",
+    ] + _CC,
 }
 
 [

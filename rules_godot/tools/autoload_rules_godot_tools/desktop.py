@@ -10,15 +10,37 @@ import tempfile
 import tarfile
 import zipfile
 
-from bindings import install_bindings
-from godot_version import version_matches
-from pack import digest, read_inventory, relative
+from autoload_rules_godot_tools.bindings import install_bindings
+from autoload_rules_godot_tools.godot_version import version_matches
+from autoload_rules_godot_tools.pack import digest, read_inventory, relative
 
 
 def stage(request):
     product = Path(request["directory"])
     executable = product / relative(request["executable"])
     root = executable.parent
+    base = read_inventory(request["inventory"])
+    if "against" in base:
+        raise ValueError("the desktop startup pack must contain project settings")
+    downloads = []
+    inventories = [("game.pck", base)]
+    for item in request["downloads"]:
+        dlc = read_inventory(item["inventory"])
+        if dlc.get("against", base["pck_sha256"]) != base["pck_sha256"]:
+            raise ValueError(f"{item['dest']} targets another base pack")
+        downloads.append((item, dlc["pck_sha256"]))
+        inventories.append((item["dest"], dlc))
+    packaged = {}
+    for source, inventory in inventories:
+        for entry in inventory["entries"]:
+            path = entry["path"]
+            if not path.endswith(".gdextension"):
+                continue
+            expected, previous = packaged.setdefault(path, (entry["sha256"], source))
+            if entry["sha256"] != expected:
+                raise ValueError(f"{path}: conflicting packed descriptor bytes in {previous} and {source}. "
+                                 "Use the same descriptor in every pack that includes it.")
+
     root.mkdir(parents=True, exist_ok=True)
     # Compatibility with direct stage requests from the original v1 driver.
     if "macos" in request["tags"] and executable.relative_to(product).as_posix() == "Contents/MacOS/game":
@@ -31,11 +53,6 @@ def stage(request):
             "NSHighResolutionCapable": True,
         }
         (product / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-    base = read_inventory(request["inventory"])
-    if "against" in base:
-        raise ValueError("the desktop startup pack must contain project settings")
-    inventories = [base]
-
     def copy(src, dest):
         target = root / relative(dest)
         if target.exists():
@@ -48,23 +65,18 @@ def stage(request):
     pck = copy(request["pck"], "game.pck")
     if digest(pck.read_bytes()) != base["pck_sha256"]:
         raise ValueError("inventory differs from selected pack")
-    for item in request["downloads"]:
-        dlc = read_inventory(item["inventory"])
-        inventories.append(dlc)
-        if dlc.get("against", base["pck_sha256"]) != base["pck_sha256"]:
-            raise ValueError(f"{item['dest']} targets another base pack")
-        if digest(copy(item["file"], item["dest"]).read_bytes()) != dlc["pck_sha256"]:
+    for item, expected in downloads:
+        if digest(copy(item["file"], item["dest"]).read_bytes()) != expected:
             raise ValueError("download digest mismatch")
     for item in request["data"]:
         copy(item["file"], item["dest"])
-    packaged = {e["path"]: e["sha256"] for inventory in inventories for e in inventory["entries"]
-                if e["path"].endswith(".gdextension")}
     bindings = request["bindings"]
     if packaged.keys() != {binding["path"] for binding in bindings}:
         raise ValueError("installed GDExtensions differ from the packed descriptors")
     for binding in bindings:
-        if digest(Path(binding["descriptor"]).read_bytes()) != packaged[binding["path"]]:
-            raise ValueError(f"{binding['path']}: binding descriptor differs from the packed bytes")
+        expected, source = packaged[binding["path"]]
+        if digest(Path(binding["descriptor"]).read_bytes()) != expected:
+            raise ValueError(f"{binding['path']}: binding descriptor differs from the packed bytes in {source}")
         if request.get("version_file"):
             binding["version"] = json.loads(Path(request["version_file"]).read_bytes())["version"]
     install_bindings(root, bindings, request["tags"])
@@ -109,6 +121,38 @@ def unpack_product(archive, kind, root):
     return executable, pack
 
 
+def read_expectation(path):
+    try:
+        gate = json.loads(path.read_bytes())
+        if not isinstance(gate, dict):
+            raise ValueError("expected a JSON object")
+        unknown = gate.keys() - {"schema", "marker", "equals", "at_least"}
+        if unknown:
+            raise ValueError(f"unknown expectation fields: {', '.join(sorted(unknown))}")
+        schema = gate.get("schema")
+        if type(schema) is not int or schema != 1:
+            raise ValueError("expected integer schema 1")
+        marker = gate.get("marker")
+        if not isinstance(marker, str) or not marker.startswith("user://"):
+            raise ValueError("expected a user:// marker")
+        marker = relative(marker[7:])
+        equals = gate.get("equals", {})
+        if not isinstance(equals, dict):
+            raise ValueError("equals must be an object")
+        for key, value in equals.items():
+            if isinstance(value, (dict, list)):
+                raise ValueError(f"equals[{key!r}] must be a JSON scalar")
+        at_least = gate.get("at_least", {})
+        if not isinstance(at_least, dict):
+            raise ValueError("at_least must be an object")
+        for key, floor in at_least.items():
+            if type(floor) not in (int, float):
+                raise ValueError(f"at_least[{key!r}] must be a number")
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
+    return marker, equals, at_least
+
+
 def check(spec, args):
     from python.runfiles import runfiles
     resolver = runfiles.Create()
@@ -118,11 +162,7 @@ def check(spec, args):
             raise ValueError(f"missing runfile {spec[key]}")
         return Path(value).absolute()
 
-    gate = json.loads(locate("expectation").read_bytes())
-    marker = gate["marker"]
-    if gate["schema"] != 1 or not marker.startswith("user://"):
-        raise ValueError("expected schema 1 and a user:// marker")
-    marker = relative(marker[7:])
+    marker, equals, at_least = read_expectation(locate("expectation"))
     with tempfile.TemporaryDirectory(dir=os.environ.get("TEST_TMPDIR")) as temp:
         base = Path(temp)
         executable, selected = unpack_product(locate("archive"), spec["kind"], base / "installed game")
@@ -151,11 +191,11 @@ def check(spec, args):
         actual = json.loads(candidates[0].read_bytes())
         if not isinstance(actual, dict):
             raise ValueError("marker must be an object")
-        for key, value in gate.get("equals", {}).items():
-            if isinstance(value, (dict, list)) or key not in actual or type(actual[key]) is not type(value) or actual[key] != value:
+        for key, value in equals.items():
+            if key not in actual or type(actual[key]) is not type(value) or actual[key] != value:
                 raise ValueError(f"{key}: expected {value!r}, observed {actual.get(key)!r}")
-        for key, floor in gate.get("at_least", {}).items():
-            if type(floor) not in (int, float) or type(actual.get(key)) not in (int, float) or not actual[key] >= floor:
+        for key, floor in at_least.items():
+            if type(actual.get(key)) not in (int, float) or not actual[key] >= floor:
                 raise ValueError(f"{key}: expected at least {floor!r}, observed {actual.get(key)!r}")
         print(json.dumps(actual, sort_keys=True))
 

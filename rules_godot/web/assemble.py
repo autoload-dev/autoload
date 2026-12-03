@@ -9,8 +9,8 @@ import shutil
 import sys
 import tempfile
 
-from tools.bindings import destination, install_bindings
-from tools.wasm import TAG, metadata
+from autoload_rules_godot_tools.bindings import destination, install_bindings
+from autoload_rules_godot_tools.wasm import TAG, metadata
 
 
 def add_file(root, source, destination):

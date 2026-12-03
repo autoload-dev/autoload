@@ -34,6 +34,11 @@ cpp = module_extension(
     @godot_cpp//:godot_cpp in cc_library deps. The target selects pointer width from the
     target CPU and uses threadless bindings for Emscripten. Shared GDExtensions must keep
     godot-cpp symbols local to their own binary.
+
+    The build defaults to Godot's template_debug variant. Set
+    --@godot_cpp//:variant=editor or --@godot_cpp//:variant=template_release to select
+    the matching Godot variant independently of Bazel's compilation mode. Enable hot
+    reload with --@godot_cpp//:hot_reload=true.
     """,
     implementation = _cpp,
     tag_classes = {"require": _require},

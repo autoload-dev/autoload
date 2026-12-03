@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.bindings import destination, native_features
+from autoload_rules_godot_tools.bindings import destination, native_features
 
 
 class DescriptorTest(unittest.TestCase):

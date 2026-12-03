@@ -109,6 +109,8 @@ class RuntimeAarTest(unittest.TestCase):
     def test_rejects_invalid_or_wrong_abi_companions(self):
         for companion, message in (
             (b"not an ELF", "invalid ELF header"),
+            (shared_library(183)[:20], "truncated ELF header"),
+            (shared_library(183)[:63], "truncated ELF header"),
             (shared_library(62), "expected a shared ELF arm64 library"),
         ):
             with self.subTest(message=message):

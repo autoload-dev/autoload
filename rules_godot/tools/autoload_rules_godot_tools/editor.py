@@ -14,7 +14,14 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-from godot_version import version_matches
+from autoload_rules_godot_tools.godot_version import version_matches
+from autoload_rules_godot_tools.pack import (
+    DESKTOP_TEXTURE_FORMATS,
+    MOBILE_TEXTURE_FORMATS,
+    manifest_entries,
+    validate_capability_ids,
+    validate_profile,
+)
 
 
 def _digest(data):
@@ -112,56 +119,48 @@ def _set_settings(path, changes):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def _stage(root, request, resolve, *, allow_runfile_symlinks=False, sandbox_roots=None):
+def _stage(root, request, resolve, *, writeback=False, sandbox_roots=None):
     installed = {}
     editable = {}
 
-    def add(src, logical, owner, edit=None, expected=None):
+    def add(src, logical, owner, edit=None, data=None):
         rel = _rel(logical, scheme=True)
         if rel == ".godot" or rel.startswith(".godot/"):
             raise ValueError(f"{owner}: .godot is reserved in authoring views: {logical}")
-        data = src.read_bytes()
-        digest = _digest(data)
-        if expected is not None and digest != expected:
-            raise ValueError(f"{owner}: manifest SHA-256 disagrees for {logical}")
         existing = installed.get(logical)
         if existing and existing[0] != src:
             raise ValueError(f"duplicate ownership for {logical}: {sorted(existing[1])} vs {owner}")
+        if data is None:
+            data = src.read_bytes()
         installed.setdefault(logical, (src, set()))[1].add(owner)
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         if edit is not None:
-            editable[rel] = {"file": _rel(edit), "sha256": digest}
+            editable[rel] = {"file": _rel(edit), "sha256": _digest(data)}
 
     for e in request["entries"]:
         add(resolve(e["file"]), e["path"], e["owner"], e.get("edit"))
-    destinations = {}
-    for rel, record in editable.items():
-        source = record["file"]
-        if source in destinations:
-            raise ValueError(f"source {source} has two editable paths: {destinations[source]}, {rel}")
-        destinations[source] = rel
+    if writeback:
+        destinations = {}
+        for rel, record in editable.items():
+            source = record["file"]
+            if source in destinations:
+                raise ValueError(
+                    f"source {source} has two editable paths: res://{destinations[source]} and res://{rel}. "
+                    "Map the source to one path for writeback, or run without --view or --sidecars write."
+                )
+            destinations[source] = rel
     for m in request["manifests"]:
         tree = resolve(m["tree"])
-        manifest = json.loads(resolve(m["manifest"]).read_text(encoding="utf-8"))
-        if manifest.get("schema") != 1 or not isinstance(manifest.get("entries"), list):
-            raise ValueError(f"{m['owner']}: unsupported tree manifest schema")
-        from pack import tree_files
-        actual = ({f.relative_to(tree).as_posix() for f in tree.rglob("*") if f.is_file()}
-                  if allow_runfile_symlinks else tree_files(tree, sandbox_roots))
-        seen = set()
-        for e in manifest["entries"]:
-            rel = _rel(e["file"])
-            if rel in seen:
-                raise ValueError(f"{m['owner']}: duplicate tree path {rel}")
-            seen.add(rel)
-            source = tree / rel
-            if rel not in actual:
-                raise ValueError(f"{m['owner']}: missing asset tree member: {rel}")
-            add(source, e["path"], m["owner"], expected=e["sha256"])
-        if seen != actual:
-            raise ValueError(f"{m['owner']}: tree manifest differs from tree: {seen ^ actual}")
+        # Bazel's runfiles tree can symlink the artifact root. Validate all
+        # members of that artifact with the usual producer symlink checks.
+        if resolve is _runfile:
+            tree = tree.resolve()
+        for logical, src, data, _ in manifest_entries(
+            tree, resolve(m["manifest"]), m["owner"], sandbox_roots=sandbox_roots,
+        ):
+            add(src, logical, m["owner"], data=data)
     return installed, editable
 
 
@@ -200,10 +199,10 @@ def _editor_precision(request, resolve, staging):
     return precision
 
 
-def _view(root, request, resolve, mode, *, sandbox_roots=None):
+def _view(root, request, resolve, mode, *, writeback=False, sandbox_roots=None):
     root.mkdir()
     installed, editable = _stage(
-        root, request, resolve, allow_runfile_symlinks=(resolve is _runfile), sandbox_roots=sandbox_roots,
+        root, request, resolve, writeback=writeback, sandbox_roots=sandbox_roots,
     )
     config = root / "project.godot"
     if request.get("config"):
@@ -258,7 +257,7 @@ def _view(root, request, resolve, mode, *, sandbox_roots=None):
         if observed != descriptors:
             raise ValueError(f"missing explicit editor bindings for {sorted(descriptors - observed)}")
         if specs:
-            from bindings import install_bindings, native_features
+            from autoload_rules_godot_tools.bindings import install_bindings, native_features
             tags = native_features(host, abi, "editor", precision=_editor_precision(request, resolve, root.parent))
             if abi == "arm32" and platform.machine() == "armv7l":
                 tags.extend(["armv7", "armv7a"])
@@ -271,12 +270,7 @@ def _view(root, request, resolve, mode, *, sandbox_roots=None):
 
 
 def _texture_families(formats):
-    desktop = {"s3tc", "bptc", "s3tc_bptc"}
-    mobile = {"etc2", "astc", "etc2_astc"}
-    unknown = formats - desktop - mobile
-    if unknown:
-        raise ValueError(f"unsupported Godot editor texture formats: {sorted(unknown)}")
-    return bool(formats & desktop), bool(formats & mobile)
+    return bool(formats & DESKTOP_TEXTURE_FORMATS), bool(formats & MOBILE_TEXTURE_FORMATS)
 
 
 
@@ -387,6 +381,8 @@ def _import_members(root, path, profile):
 
 
 def import_project(request, *, sandbox_roots=None):
+    validate_profile(request["profile"])
+    validate_capability_ids(request["requires"])
     resolve = lambda value: Path(value).absolute()
     tree, manifest = resolve(request["tree"]), resolve(request["manifest"])
     with tempfile.TemporaryDirectory(prefix="godot-import-", dir=Path.cwd()) as temp:
@@ -526,7 +522,7 @@ def _variant_string(data):
 
 
 def _read_export_metadata(inventory, payloads, owners):
-    from pack import validate_references
+    from autoload_rules_godot_tools.pack import validate_references
 
     if "res://project.binary" in payloads:
         settings = _settings_binary(payloads["res://project.binary"])
@@ -534,11 +530,12 @@ def _read_export_metadata(inventory, payloads, owners):
         actual_tags = set(_variant_string(tags).split(",")) if tags is not None else set()
         if not set(inventory["profile"]["feature_tags"]) <= actual_tags:
             raise ValueError("exported PCK is missing custom feature tags declared in its profile")
-        settings_used = ("application/run/main_scene",) + tuple(key for key in settings if key.startswith(("autoload/", "autoload_prepend/")))
-        for key in settings_used:
-            if key not in settings:
+        for key, value in settings.items():
+            if key != "application/run/main_scene" and not key.startswith(
+                ("application/run/main_scene.", "autoload/", "autoload_prepend/")
+            ):
                 continue
-            resource = _variant_string(settings[key]).removeprefix("*")
+            resource = _variant_string(value).removeprefix("*")
             if resource:
                 inventory["references"].append({"source": "res://project.binary", "path": resource, "kind": "static"})
 
@@ -552,7 +549,7 @@ def _read_export_metadata(inventory, payloads, owners):
 
 def _prepared_export_inputs(root, manifest_specs, installed, sandbox_roots):
     """Provide ready runtime resources to hooks without rerunning importers."""
-    from pack import collect
+    from autoload_rules_godot_tools.pack import collect
 
     if not manifest_specs:
         return {}, {}
@@ -588,7 +585,7 @@ def _prepared_export_inputs(root, manifest_specs, installed, sandbox_roots):
 
 
 def _merge_exported_imports(payloads, owners, prepared, prepared_owners, profile, requires):
-    from pack import base_metadata, inventory_for
+    from autoload_rules_godot_tools.pack import base_metadata, inventory_for
 
     for name, data in prepared.items():
         if name in payloads and payloads[name] != data:
@@ -602,7 +599,9 @@ def _merge_exported_imports(payloads, owners, prepared, prepared_owners, profile
         owners.setdefault(cache_name, sorted({owner for labels in prepared_owners.values() for owner in labels}))
 
 def export_pack(request, *, sandbox_roots=None):
-    from pack import inspect_pck, inventory_for, write_pck
+    from autoload_rules_godot_tools.pack import inspect_pck, inventory_for, write_pck
+    validate_profile(request["profile"])
+    validate_capability_ids(request["requires"])
     resolve = lambda value: Path(value).absolute()
     _preset_profile(resolve(request["presets"]), request["preset"], request["profile"])
     with tempfile.TemporaryDirectory(prefix="godot-export-", dir=Path.cwd()) as temp:
@@ -814,7 +813,7 @@ def editor_run(request, argv):
 
     def launch(view, persistent):
         root = view / "project"
-        installed, editable = _view(root, request, _runfile, "run")
+        installed, editable = _view(root, request, _runfile, "run", writeback=persistent or opts.sidecars == "write")
         if persistent:
             _snapshot_edits(workspace, root, editable)
             print(f"Retaining editor project view at {view}", flush=True)

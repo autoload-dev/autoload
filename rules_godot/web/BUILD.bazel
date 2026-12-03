@@ -4,7 +4,6 @@ py_binary(
     name = "assemble",
     srcs = ["assemble.py"],
     main = "assemble.py",
-    visibility = ["//visibility:public"],
     deps = ["//tools:bindings"],
 )
 

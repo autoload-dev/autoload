@@ -48,16 +48,11 @@ godot_extension_binding(
 
 godot_apple_link(
     name = "runtime",
+    bundle_name = "StaticCounter",
     extensions = [":counter_binding"],
+    pack = ":pack",
     tags = ["manual"],
     template = "//examples/engines/stock:ios_simulator_template",
-)
-
-genrule(
-    name = "pack_resource",
-    srcs = [":pack"],
-    outs = ["StaticCounter.pck"],
-    cmd = "cp $< $@",
 )
 
 ios_application(
@@ -71,7 +66,6 @@ ios_application(
     infoplists = ["Info.plist"],
     minimum_os_version = "15.0",
     resources = [
-        ":pack_resource",
         "@godot_stock_ios//:PrivacyInfo.xcprivacy",
     ],
     tags = ["manual"],

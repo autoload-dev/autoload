@@ -1,8 +1,10 @@
 """Isolated import and export producers, and workstation/test project views."""
 
 load("//godot:providers.bzl", "GodotBindingInfo", "GodotContentInfo", "GodotEditorInfo", "GodotEditorPluginInfo", "GodotProfileInfo", "GodotProjectInfo")
-load(":content.bzl", "DRIVER", "PROFILE", "common", "content", "description", "driver_command", "entries", "entry", "inherit", "local", "mapping", "parts", "profile_json", "single", "uri")
+load(":content.bzl", "DRIVER", "PROFILE", "common", "content", "description", "driver_command", "entries", "entry", "inherit", "local", "mapping", "parts", "profile_json", "requirements", "single", "uri")
 load(":pack.bzl", "pack_attrs", "pack_outputs", "pack_result", "validate_import_profiles")
+
+visibility("//godot/...")
 
 def _plugin(ctx):
     root = uri(ctx.attr.root)
@@ -12,12 +14,21 @@ def _plugin(ctx):
     direct = [entry(ctx, f, root + "/" + local(ctx, f)) for f in ctx.files.srcs]
     return [GodotEditorPluginInfo(root = root, config = ctx.file.config, content = content(parts(ctx), direct + [config]), extensions = [e[GodotBindingInfo] for e in ctx.attr.extensions])]
 
-godot_editor_plugin = rule(implementation = _plugin, attrs = dict(
-    common,
-    root = attr.string(mandatory = True),
-    config = attr.label(mandatory = True, allow_single_file = True),
-    extensions = attr.label_list(providers = [GodotBindingInfo]),
-))
+godot_editor_plugin = rule(
+    doc = """
+    Declare the editor-only inputs for a Godot plugin. Provides
+    `GodotEditorPluginInfo` without creating files. The consuming editor
+    view stages the settings at `<root>/plugin.cfg` and places local
+    source files underneath `root`.
+    """,
+    implementation = _plugin,
+    attrs = dict(
+        common,
+        root = attr.string(mandatory = True, doc = "Normalized resource URI under `res://addons/`. Other roots fail analysis."),
+        config = attr.label(mandatory = True, allow_single_file = True, doc = "One plugin settings File, staged as `plugin.cfg` at the plugin root."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], doc = "Shared bindings for the editor platform. Defaults to an empty list."),
+    ),
+)
 
 def _resolve_editor(ctx, inputs):
     ed = ctx.attr.editor[GodotEditorInfo]
@@ -117,7 +128,8 @@ def _import(ctx):
     if not roots:
         fail("%s: godot_import requires at least one regular source import root" % ctx.label)
     extra = entries(ctx, ctx.files.inputs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap)
-    c = content(parts(ctx), roots + extra, requirements = ctx.attr.requires_capabilities)
+    required = requirements(ctx)
+    c = content(parts(ctx), roots + extra, requirements = required)
     view, plugins, bindings = _extras(ctx, c)
     editor = _resolve_editor(ctx, view)
     pinned = ctx.attr.profile
@@ -157,27 +169,48 @@ def _import(ctx):
         feature_tags = tuple(p.feature_tags),
         texture_formats = tuple(p.texture_formats),
     )
-    return [DefaultInfo(files = depset([tree, manifest])), content(parts(ctx), manifests = [payload], authoring = roots + extra, requirements = ctx.attr.requires_capabilities, profiles = [selected_profile])]
+    return [DefaultInfo(files = depset([tree, manifest])), content(parts(ctx), manifests = [payload], authoring = roots + extra, requirements = required, profiles = [selected_profile])]
 
-def _exec_attrs():
+_EDITOR_BUILD_DOC = """
+The driver action uses the `editor_build` execution group. Its execution
+platform also configures `editor`, `plugins`, and `extensions`. To select a
+registered platform for this group, set
+`exec_group_compatible_with = {"editor_build": ["//platforms:constraint"]}`.
+The common `exec_compatible_with` attribute constrains the default group.
+Use `editor_build.`-prefixed keys in `exec_properties` for group-specific
+overrides.
+"""
+
+def _exec_attrs(inputs_doc):
     return dict(
-        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _BUILD_EXEC),
-        plugins = attr.label_list(providers = [GodotEditorPluginInfo], cfg = _BUILD_EXEC),
-        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _BUILD_EXEC),
-        inputs = attr.label_list(allow_files = True),
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _BUILD_EXEC, doc = "Editor executable and capabilities for the `editor_build` execution platform."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], cfg = _BUILD_EXEC, doc = "Plugin targets to stage and activate in the editor. Defaults to an empty list."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _BUILD_EXEC, doc = "Shared bindings for the editor's execution platform. Defaults to an empty list."),
+        inputs = attr.label_list(allow_files = True, doc = inputs_doc),
     )
 
-godot_import = rule(implementation = _import, exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])}, attrs = dict(
-    mapping,
-    srcs = attr.label_list(mandatory = True, allow_empty = False, allow_files = True),
-    deps = common["deps"],
-    config = attr.label(allow_single_file = True),
-    profile = attr.label(providers = [GodotProfileInfo]),
-    requires_capabilities = attr.string_list(),
-    _portable = attr.label(default = PROFILE),
-    _inherited = attr.label(default = Label("//profiles:inherited")),
-    **_exec_attrs()
-))
+godot_import = rule(
+    doc = """
+    Import declared assets with a fresh headless Godot project. The default
+    outputs are an imported tree and its path manifest. `GodotContentInfo`
+    exposes the runtime import payloads and preserves the original inputs
+    for later authoring views. Empty roots, missing editor capabilities, and
+    incompatible inherited profiles fail analysis.
+    """ + _EDITOR_BUILD_DOC,
+    implementation = _import,
+    exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])},
+    attrs = dict(
+        mapping,
+        srcs = attr.label_list(mandatory = True, allow_empty = False, allow_files = True, doc = "At least one package-local regular file to import, after applying `strip_prefix` and `prefix`."),
+        deps = common["deps"],
+        config = attr.label(allow_single_file = True, doc = "Optional project settings File for the import view. With no settings in the view, the driver writes a minimal project."),
+        profile = attr.label(providers = [GodotProfileInfo], doc = "Optional content profile pin. An inherited pack profile takes precedence and must agree with the pin. A direct build without a pin uses the portable profile."),
+        requires_capabilities = attr.string_list(doc = "Capability IDs required by this import. Defaults to an empty list. Blank IDs fail analysis."),
+        _portable = attr.label(default = PROFILE),
+        _inherited = attr.label(default = Label("//profiles:inherited")),
+        **_exec_attrs("Optional supporting files from this package, mapped by `prefix` and `strip_prefix`. Only `srcs` select import roots.")
+    ),
+)
 
 def _export(ctx):
     project = ctx.attr.project[0][GodotProjectInfo]
@@ -188,12 +221,13 @@ def _export(ctx):
     pck, inventory = pack_outputs(ctx)
     spec, files = _view_spec(view, _exec_path)
     native, native_files = _binding_spec(bindings, _exec_path)
+    requires = project.content.requirements
     spec = dict(
         spec,
         profile = profile_json(profile),
         plugins = plugins,
         bindings = native,
-        requires = sorted(project.requirements.to_list()),
+        requires = sorted(requires.to_list()),
         editor = editor.tool.executable.path,
         owner = str(ctx.label),
         presets = ctx.file.presets.path,
@@ -212,15 +246,27 @@ def _export(ctx):
         for manifest in imported:
             files.extend([manifest.tree, manifest.manifest])
     _editor_action(ctx, "export-pack", spec, [pck, inventory], files + native_files + ctx.files.inputs + [ctx.file.presets], editor)
-    return pack_result(pck, inventory, profile, project.requirements)
+    return pack_result(pck, inventory, profile, requires)
 
-godot_export_pack = rule(implementation = _export, exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])}, attrs = dict(
-    pack_attrs,
-    project = attr.label(mandatory = True, providers = [GodotProjectInfo], cfg = inherit),
-    presets = attr.label(mandatory = True, allow_single_file = True),
-    preset = attr.string(mandatory = True),
-    **_exec_attrs()
-))
+godot_export_pack = rule(
+    doc = """
+    Export a declared project with Godot's named export preset and the project
+    authoring closure. The preset's script mode, custom features, and texture
+    formats must agree with the content profile. The driver requires a readable,
+    unencrypted PCK and describes the emitted bytes in the inventory.
+    Provides `GodotPackInfo`. The PCK is the default output and the JSON
+    inventory is exposed under the `inventory` output group.
+    """ + _EDITOR_BUILD_DOC,
+    implementation = _export,
+    exec_groups = {_BUILD_GROUP: exec_group(toolchains = [DRIVER])},
+    attrs = dict(
+        pack_attrs,
+        project = attr.label(mandatory = True, providers = [GodotProjectInfo], cfg = inherit, doc = "Project authoring content to export. The pack carries the project's `content.requirements`."),
+        presets = attr.label(mandatory = True, allow_single_file = True, doc = "One Godot export presets File, staged at `res://export_presets.cfg`. This path is reserved in the project view."),
+        preset = attr.string(mandatory = True, doc = "Exact name of the preset to export from `presets`."),
+        **_exec_attrs("Optional files made available to export hooks under `RULES_GODOT_EXPORT_INPUTS` at their workspace-relative paths, or under `external/<repo>/` for external files.")
+    ),
+)
 
 def _launch(ctx, op, c, adapter = None):
     view, plugins, bindings = _extras(ctx, c)
@@ -290,33 +336,59 @@ def _project_editor(ctx):
     return _launch(ctx, "run", ctx.attr.project[GodotProjectInfo].content)
 
 def _test(ctx):
+    if ctx.attr.shard_count > 1 and not ctx.attr.adapter_manages_selection:
+        fail("%s: shard_count > 1 requires an adapter that implements sharding with adapter_manages_selection = True. For this adapter, use a single shard or separate godot_test targets." % ctx.label, attr = "shard_count")
     project = ctx.attr.project[GodotProjectInfo]
     c = content([project.content] + [t[GodotContentInfo] for t in ctx.attr.suites])
     return _launch(ctx, "test", c, ctx.attr.adapter)
 
 _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = "target")
-_project = attr.label(mandatory = True, providers = [GodotProjectInfo])
+_project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged in the isolated view.")
 _test_exec = config.exec(exec_group = "test")
 
-godot_editor = rule(implementation = _project_editor, executable = True, attrs = dict(
-    project = _project,
-    editor = attr.label(mandatory = True, providers = [GodotEditorInfo]),
-    plugins = attr.label_list(providers = [GodotEditorPluginInfo]),
-    extensions = attr.label_list(providers = [GodotBindingInfo]),
-    _launcher = _launcher,
-))
-godot_test = rule(implementation = _test, test = True, attrs = dict(
-    project = _project,
-    editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _test_exec),
-    extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _test_exec),
-    adapter = attr.label(mandatory = True, executable = True, cfg = _test_exec),
-    adapter_manages_selection = attr.bool(
-        doc = """
-        Let the adapter handle Bazel shards and signal a filter or shard that intentionally
-        selects no tests. The adapter acknowledges sharding through TEST_SHARD_STATUS_FILE
-        and can mark the path supplied by --empty-selection when no tests were selected.
-        """,
+godot_editor = rule(
+    doc = """
+    Run a Godot editor or game from an isolated project view with `bazel run`.
+    Produces a POSIX launcher and its runfiles. The editor and shared bindings
+    are selected in the target configuration. For retained views and sidecar
+    writeback, a workspace source must have one editable resource path.
+    """,
+    implementation = _project_editor,
+    executable = True,
+    attrs = dict(
+        project = _project,
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], doc = "Runnable editor in the target configuration, with its runtime files in the carrier target's default runfiles."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], doc = "Available editor plugins, empty by default. Include all plugins enabled in the project settings."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], doc = "Shared GDExtension bindings for the editor. Defaults to an empty list."),
+        _launcher = _launcher,
     ),
-    suites = attr.label_list(providers = [GodotContentInfo], mandatory = True, allow_empty = False),
-    _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = _test_exec),
-))
+)
+
+godot_test = rule(
+    doc = """
+    Run a test adapter against the project and suite content in an isolated
+    view. Produces a test launcher and its runfiles. The editor, adapter, and
+    shared bindings are configured for Bazel's `test` execution group.
+    The adapter runs the framework and writes JUnit XML. A successful test
+    needs a passing report or an acknowledged empty selection.
+    """,
+    implementation = _test,
+    test = True,
+    attrs = dict(
+        project = _project,
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _test_exec, doc = "Runnable editor for the test execution platform, with the carrier's default runfiles."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _test_exec, doc = "Shared bindings for descriptors in the project or suite content. Defaults to an empty list."),
+        adapter = attr.label(mandatory = True, executable = True, cfg = _test_exec, doc = "Executable implementing the framework adapter protocol, including `--project`, `--editor`, `--reports`, and `--junit`."),
+        adapter_manages_selection = attr.bool(
+            doc = """
+            Defaults to False. Enable for adapters that handle Bazel shards
+            and acknowledge sharding through `TEST_SHARD_STATUS_FILE`.
+            Required when `shard_count` is greater than one. The adapter
+            can mark the path supplied by `--empty-selection` for a
+            filter or shard that intentionally selects no tests.
+            """,
+        ),
+        suites = attr.label_list(providers = [GodotContentInfo], mandatory = True, allow_empty = False, doc = "One or more suite content targets staged with the project's authoring files."),
+        _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = _test_exec),
+    ),
+)

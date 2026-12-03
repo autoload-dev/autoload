@@ -2,7 +2,7 @@
 # gazelle:godot_extension disabled
 
 load("@autoload_app_auth//app_auth/native/backends/android:plugin.bzl", "app_auth_android_plugin")
-load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_runtime")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_project")
 load("@rules_android//rules:rules.bzl", "android_application", "android_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -64,14 +64,9 @@ godot_android_runtime(
         ":counter_binding",
         "@autoload_app_auth//app_auth:shared_binding",
     ],
-    tags = ["manual"],
-    template = "//examples/engines/stock:android_template",
-)
-
-godot_android_assets(
-    name = "game_assets",
     pack = ":pack",
     tags = ["manual"],
+    template = "//examples/engines/stock:android_template",
 )
 
 android_library(
@@ -89,8 +84,6 @@ app_auth_android_plugin(
 
 android_application(
     name = "bundle",
-    assets = [":game_assets"],
-    assets_dir = "assets",
     bundle_config_file = "BundleConfig.pb.json",
     custom_package = _APPLICATION_ID,
     manifest = "AndroidManifest.xml",

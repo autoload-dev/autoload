@@ -14,6 +14,7 @@ def load_module(path: str, name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None, path
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -23,15 +24,15 @@ def main() -> None:
     parser.add_argument("--generator", required=True)
     parser.add_argument("--api", required=True)
     parser.add_argument("--interface", required=True)
+    parser.add_argument("--interface-generator", required=True)
     parser.add_argument("--bits", choices=["32", "64"], default="64")
     parser.add_argument("--precision", choices=["single", "double"], default="single")
     parser.add_argument("--output-root", required=True)
     parser.add_argument("--profile")
     parser.add_argument("--profile-generator")
     args = parser.parse_args()
-    # The pinned upstream generator imports its sibling interface generator.
-    # Both files are explicit action inputs.
-    sys.path.insert(0, str(Path(args.generator).resolve().parent))
+    # Satisfy the pinned generator's import from the declared action input.
+    load_module(args.interface_generator, "make_interface_header")
     generator = load_module(args.generator, "godot_cpp_binding_generator")
     output = Path(args.output_root)
     output.mkdir(parents=True, exist_ok=True)

@@ -30,21 +30,31 @@ alias(
 _editor_hub = repository_rule(implementation = _hub, attrs = {"prefix": attr.string(mandatory = True)})
 
 def _stock(ctx):
-    declared = {}
+    editors = {}
     for mod in ctx.modules:
         for tag in mod.tags.editors:
             if tag.version != "4.7.2":
                 fail("No stock editor pins for Godot %s. Use godot_prebuilt_engine with your pinned artifact." % tag.version)
-            if tag.name in declared:
-                continue
-            declared[tag.name] = True
-            for platform, integrity in _EDITORS.items():
-                stem = "Godot_v%s-stable_%s" % (tag.version, platform)
-                macos = platform == "macos.universal"
-                binary = "Godot.app/Contents/MacOS/Godot" if macos else stem
-                bundle = ""
-                if macos:
-                    bundle = """
+            editors[tag.name] = tag.version
+
+    repositories = {name: name for name in editors}
+    archives = {}
+    for name in editors:
+        for platform in _EDITORS:
+            archive = name + "_" + platform.replace(".", "_")
+            if archive in repositories:
+                fail("stock.editors names %r and %r both generate repository %r. Give one editor a different name." % (repositories[archive], name, archive))
+            repositories[archive] = name
+            archives[archive] = (name, platform)
+
+    for archive, (name, platform) in archives.items():
+        version = editors[name]
+        stem = "Godot_v%s-stable_%s" % (version, platform)
+        macos = platform == "macos.universal"
+        binary = "Godot.app/Contents/MacOS/Godot" if macos else stem
+        bundle = ""
+        if macos:
+            bundle = """
 load(%r, "bundle_runner")
 bundle_runner(
     name = "signed_editor",
@@ -52,11 +62,11 @@ bundle_runner(
     bundle = glob(["Godot.app/**"]),
 )
 """ % (str(Label("//engine_support:stock_editor.bzl")), binary)
-                http_archive(
-                    name = tag.name + "_" + platform.replace(".", "_"),
-                    urls = ["https://github.com/godotengine/godot-builds/releases/download/%s-stable/%s.zip" % (tag.version, stem)],
-                    integrity = integrity,
-                    build_file_content = """
+        http_archive(
+            name = archive,
+            urls = ["https://github.com/godotengine/godot-builds/releases/download/%s-stable/%s.zip" % (version, stem)],
+            integrity = _EDITORS[platform],
+            build_file_content = """
 load(%r, "godot_prebuilt_engine")
 %s
 godot_prebuilt_engine(
@@ -66,9 +76,10 @@ godot_prebuilt_engine(
     version = %r,
     visibility = ["//visibility:public"],
 )
-""" % (str(Label("//godot:defs.bzl")), bundle, ":signed_editor" if macos else binary, tag.version),
-                )
-            _editor_hub(name = tag.name, prefix = tag.name)
+""" % (str(Label("//godot:defs.bzl")), bundle, ":signed_editor" if macos else binary, version),
+        )
+    for name in editors:
+        _editor_hub(name = name, prefix = name)
     return ctx.extension_metadata(reproducible = True)
 
 stock = module_extension(
@@ -76,7 +87,7 @@ stock = module_extension(
     implementation = _stock,
     tag_classes = {
         "editors": tag_class(attrs = {
-            "name": attr.string(mandatory = True),
+            "name": attr.string(mandatory = True, doc = "Editor repository name. It must not be an archive repository name generated for another editor."),
             "version": attr.string(mandatory = True),
         }),
     },

@@ -7,13 +7,41 @@ import re
 import sys
 
 
+DOCUMENTED_RULES = {
+    "godot_asset_set",
+    "godot_content",
+    "godot_content_profile",
+    "godot_editor",
+    "godot_editor_plugin",
+    "godot_export_pack",
+    "godot_import",
+    "godot_pack",
+    "godot_pack_test",
+    "godot_project",
+    "godot_test",
+}
+
+
+def documented(body, indent):
+    doc = re.search(rf"^{indent}doc_string: (.*)$", body, re.M)
+    return bool(doc and ast.literal_eval(doc[1]).strip())
+
+
 def stardoc(path):
     rules, providers = {}, {}
     for kind, body in re.findall(r"^(rule_info|macro_info|func_info|provider_info) \{\n(.*?)^\}", path.read_text(), re.M | re.S):
         name = re.search(r'^  \w+_name: "(.*?)"', body, re.M)[1]
         if kind == "provider_info":
-            providers[name] = re.findall(r'  field_info \{\n    name: "(.*?)"', body)
+            assert documented(body, "  "), (name, "missing provider documentation")
+            fields = []
+            for field in re.findall(r"^  field_info \{\n(.*?)^  \}", body, re.M | re.S):
+                label = re.search(r'    name: "(.*?)"', field)[1]
+                assert documented(field, "    "), (name, label, "missing field documentation")
+                fields.append(label)
+            providers[name] = fields
             continue
+        if name in DOCUMENTED_RULES:
+            assert documented(body, "  "), (name, "missing rule documentation")
         attributes = {}
         nonconfigurable = set()
         for attr in re.findall(r"^  (?:attribute|parameter) \{\n(.*?)^  \}", body, re.M | re.S):
@@ -21,6 +49,8 @@ def stardoc(path):
             builtin_macro_attr = kind == "macro_info" and "    natively_defined: true" in attr
             if label == "name" or (builtin_macro_attr and label != "args"):
                 continue
+            if name in DOCUMENTED_RULES:
+                assert documented(attr, "    "), (name, label, "missing attribute documentation")
             attr_type = re.search(r"^    type: (\w+)$", attr, re.M)
             default = re.search(r'^    default_value: (.*)$', attr, re.M)
             attributes[label] = (attr_type[1] if attr_type else None,

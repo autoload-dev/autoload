@@ -25,8 +25,9 @@ def _repository(ctx):
     identifier = purl.builder().type("generic").name("godot-cpp").version(_COMMIT)
     identifier.add_qualifier("checksum", "sha256:" + _SHA256)
     ctx.template("BUILD.bazel", ctx.attr._template, substitutions = {
+        "{AARCH32}": repr(str(Label("@platforms//cpu:aarch32"))),
         "{API}": repr(_API),
-        "{ARM32}": repr(str(Label("@platforms//cpu:armv7"))),
+        "{ARMV7}": repr(str(Label("@platforms//cpu:armv7"))),
         "{BINDINGS_BZL}": repr(str(Label(":cpp_bindings.bzl"))),
         "{CC_LIBRARY_BZL}": repr(str(Label("@rules_cc//cc:cc_library.bzl"))),
         "{LICENSE_BZL}": repr(str(Label("@package_metadata//licenses/rules:license.bzl"))),

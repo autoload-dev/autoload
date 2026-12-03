@@ -74,7 +74,9 @@ godot_extension_binding(
 [
     godot_apple_link(
         name = name,
+        bundle_name = "base",
         extensions = [":extension"],
+        pack = "//examples/platforms:base",
         tags = ["manual"],
         template = template,
     )
@@ -138,7 +140,6 @@ objc_library(
         ],
         infoplists = ["Info.plist"],
         minimum_os_version = "16.0",
-        resources = ["//examples/platforms:base"],
         tags = ["manual"],
         deps = [
             ":host",

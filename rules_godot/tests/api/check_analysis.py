@@ -28,7 +28,7 @@ _LINUX = {"godot_linux_distribution": ["//examples/linux:game"]}
 _IOS = {"godot_apple_link": ["//examples/platforms/ios:runtime"]}
 _ANDROID = {
     "godot_android_runtime": ["//examples/platforms/android:runtime"],
-    "godot_android_assets": ["//examples/platforms/android:game_assets"],
+    "godot_android_assets": ["//examples/platforms/android:runtime_godot_assets"],
 }
 _WEB = {"godot_web_distribution": ["//examples/platforms/web:game"]}
 

@@ -81,7 +81,7 @@ python3 examples/platforms/ios/check.py bazel-bin/examples/platforms/ios/direct.
   --device "$SIMULATOR_UDID" --package org.example.rulesgodot.platform.direct
 ```
 
-The adapter registers the static extension on the Godot host's initialization callback and retains its entry point through a native link input. It keeps native extension `deps` visible to the `rules_apple` resource aspect. The comparison app uses the same native libraries and resources directly and registers its entry point in host code. Both declare the pack as an ordinary `ios_application` resource. The native host reads `Probe.bundle/marker.txt` at startup. The product test verifies the extension marker, checks the app-owned URL scheme in Info.plist, and compares `Probe.bundle/PrivacyInfo.xcprivacy` between the IPA and the installed app. The manifest comes through the extension's native resource dependency. The simulator and device archive selection uses the platform constraints assigned by `rules_apple`.
+The adapter registers the static extension on the Godot host's initialization callback and retains its entry point through a native link input. It keeps native extension `deps` visible to the `rules_apple` resource aspect. The comparison app uses the same native libraries and resources directly and registers its entry point in host code. The adapter delivers the validated PCK through its native dependency. The comparison app lists the PCK in `ios_application.resources`. The native host reads `Probe.bundle/marker.txt` at startup. The product test verifies the extension marker, checks the app-owned URL scheme in Info.plist, and compares `Probe.bundle/PrivacyInfo.xcprivacy` between the IPA and the installed app. The manifest comes through the extension's native resource dependency. The simulator and device archive selection uses the platform constraints assigned by `rules_apple`.
 
 ### Device arm64 link
 
@@ -124,7 +124,21 @@ python3 examples/platforms/android/check.py \
 
 If the configuration has multiple content output directories, use the `base.pck` from the configuration used by the build. Its SHA-256 must match the installed asset. The preparation command accepts the stock Godot 4.7.2 AAR and pins the rest of the AAR/JAR closure by digest. Local copies of the independent study's pinned dependencies are also valid inputs.
 
-`godot_android_runtime` stages the engine AAR and the matching JNI extension libraries for each native Android split. The Android SDK consumer owns the Java dependencies of the prebuilt Godot AAR, platform resources, manifest merging and packaging. The app supplies the AppAuth scheme. A native Android bridge contributes AppAuth and the Godot plugin declaration transitively. `godot_android_assets` stages a standalone PCK as `assets/assets.sparsepck`, the filename the Godot 4.7.2 Android host opens by default. It checks the inventory and the PCK bytes before packaging.
+`godot_android_runtime` stages the engine AAR and the matching JNI extension libraries for each native Android split. The Android SDK consumer owns the Java dependencies of the prebuilt Godot AAR, platform resources, manifest merging and packaging. The app supplies the AppAuth scheme. A native Android bridge contributes AppAuth and the Godot plugin declaration transitively.
+
+To package a JNI library that the extension loads, add it to the shared
+`godot_extension_binding`, for example
+`companions = {":libsupport.so": "libsupport.so"}`. The label must produce
+one shared library for the same ABI as the extension, and the destination
+must be a plain `lib*.so` filename. The runtime stages it under
+`jni/<abi>/` in the AAR. For other files, use the app's Android packaging
+rules. For example, an `android_library` in the app's `deps` can contribute
+its own `assets` and `assets_dir`.
+
+The runtime's `pack` attribute selects the PCK that is checked against each
+configured template and extension binding. A generated Android library stages
+the verified PCK at `assets/assets.sparsepck` within the app module, where the
+Godot 4.7.2 Android host opens it by default.
 
 The product check validates the AAB, inspects the merged manifest, extracts both ARM64 and x86-64 APK sets, and checks their PCK and JNI libraries. It replaces only the probe app, installs the emulator's ABI split set with an ephemeral signing key, and requires a fresh Godot marker. The marker covers the loaded native extension and resolution of the AppAuth callback to the SDK's receiver.
 

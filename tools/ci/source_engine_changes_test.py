@@ -41,7 +41,7 @@ class SourceEngineChangesTest(unittest.TestCase):
     def test_current_engine_sources_and_pins_reach_the_tests(self) -> None:
         changed = [
             f"{RULESET}/godot/private/engine.bzl",
-            f"{RULESET}/tools/engine.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/engine.py",
             f"{RULESET}/engine_support/scons.BUILD.bazel",
             "examples/engines/simulation/BUILD.bazel",
             "engines.MODULE.bazel",
@@ -58,13 +58,13 @@ class SourceEngineChangesTest(unittest.TestCase):
         self.assertEqual(
             [
                 "rules_godot/godot/private/engine.bzl",
-                "rules_godot/tools/engine.py",
+                "rules_godot/tools/autoload_rules_godot_tools/engine.py",
                 "rules_godot/engine_support/scons.BUILD.bazel",
             ],
             reaching(
                 [
                     "rules_godot/godot/private/engine.bzl",
-                    "rules_godot/tools/engine.py",
+                    "rules_godot/tools/autoload_rules_godot_tools/engine.py",
                     "rules_godot/engine_support/scons.BUILD.bazel",
                     "rules_godot/docs/editor.md",
                 ],

@@ -6,6 +6,8 @@ load(":content.bzl", "DRIVER", "action", "path", "single")
 load(":engine.bzl", "LinuxTemplateDataInfo")
 load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi", "template_features")
 
+visibility("//godot/...")
+
 _EngineIdentity = provider(fields = ["version", "version_file"])
 
 def _key(ctx, file):
@@ -142,13 +144,23 @@ def _test(ctx):
     request = ctx.actions.declare_file(ctx.label.name + ".test.json")
     ctx.actions.write(request, json.encode(spec))
     run = _launcher(ctx, """exec "$(locate '%s')" "$(locate '%s')" "$@"\n""" % (_key(ctx, runner), _key(ctx, request)))
-    resources = ctx.runfiles(files = files + [request] + ctx.files.data)
-    return [DefaultInfo(executable = run, runfiles = resources.merge_all([t[DefaultInfo].default_runfiles for t in ctx.attr.data + [ctx.attr._runner]]))]
+    resources = ctx.runfiles(files = files + [request]).merge(ctx.attr._runner[DefaultInfo].default_runfiles)
+    return [DefaultInfo(executable = run, runfiles = resources)]
 
-godot_pack_test = rule(implementation = _test, test = True, attrs = {
-    "app": attr.label(mandatory = True, providers = [[GodotDesktopInfo], [AppleBundleInfo]]),
-    "pack": attr.label(providers = [GodotPackInfo]),
-    "expect": attr.label(mandatory = True, allow_single_file = True),
-    "data": attr.label_list(allow_files = True),
-    "_runner": attr.label(default = Label("//tools:product_test"), executable = True, cfg = config.exec(exec_group = "test")),
-})
+godot_pack_test = rule(
+    doc = """
+    Qualify the normal startup of an archived Linux or macOS app. The test
+    extracts the archive, verifies its installed PCK against the inventory,
+    then starts the archived executable and checks the fresh startup marker.
+    Produces a POSIX test launcher and supports a single shard. Include
+    game fixtures in the packaged content.
+    """,
+    implementation = _test,
+    test = True,
+    attrs = {
+        "app": attr.label(mandatory = True, providers = [[GodotDesktopInfo], [AppleBundleInfo]], doc = "Linux distribution or macOS application archive to exercise."),
+        "pack": attr.label(providers = [GodotPackInfo], doc = "Pack whose inventory qualifies the installed PCK. Required for macOS. Omit for Linux to use the distribution's pack, or specify the same PCK."),
+        "expect": attr.label(mandatory = True, allow_single_file = True, doc = "Schema-1 JSON expectation with a fresh `user://` marker path and optional `equals` and `at_least` maps. Invalid expectations fail before launch."),
+        "_runner": attr.label(default = Label("//tools:product_test"), executable = True, cfg = config.exec(exec_group = "test")),
+    },
+)

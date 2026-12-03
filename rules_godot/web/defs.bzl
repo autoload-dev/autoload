@@ -4,6 +4,8 @@ load("//godot:providers.bzl", "GodotBindingInfo", "GodotPackInfo", "GodotTemplat
 load("//godot/private:content.bzl", "path", "single")
 load("//godot/private:features.bzl", "template_features")
 
+visibility(["//godot"])
+
 def _distribution(ctx):
     template = ctx.attr.template[GodotTemplateInfo]
     if template.platform != "web" or template.abi != "wasm32":

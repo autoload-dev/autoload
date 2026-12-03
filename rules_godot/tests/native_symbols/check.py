@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import sys
-from tools.native_symbols import verify_library
+from autoload_rules_godot_tools.native_symbols import verify_library
 p = Path(sys.argv[1])
 cases = [
     ("universal.dylib", "macos", "arm64", "probe_entry"),

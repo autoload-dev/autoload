@@ -15,19 +15,13 @@ def stock_ios_simulator_app(name, bundle_id, bundle_name, pack, extension):
         extension: Static binding that the engine registers.
     """
     runtime = name + "_runtime"
-    resource = name + "_pack_resource"
     godot_apple_link(
         name = runtime,
+        bundle_name = bundle_name,
         extensions = [extension],
+        pack = pack,
         tags = ["manual"],
         template = Label("//examples/engines/stock:ios_simulator_template"),
-    )
-    native.genrule(
-        name = resource,
-        srcs = [pack],
-        outs = [bundle_name + ".pck"],
-        cmd = "cp $< $@",
-        tags = ["manual"],
     )
     ios_application(
         name = name,
@@ -36,7 +30,7 @@ def stock_ios_simulator_app(name, bundle_id, bundle_name, pack, extension):
         families = ["iphone", "ipad"],
         infoplists = [Label("//examples/engines/ios_host:Info.plist")],
         minimum_os_version = "15.0",
-        resources = [":" + resource, Label("@godot_stock_ios//:PrivacyInfo.xcprivacy")],
+        resources = [Label("@godot_stock_ios//:PrivacyInfo.xcprivacy")],
         tags = ["manual"],
         deps = [":" + runtime, Label("//examples/engines/ios_host:host")],
     )

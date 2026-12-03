@@ -9,6 +9,9 @@ import stat
 import struct
 from pathlib import Path
 
+DESKTOP_TEXTURE_FORMATS = frozenset({"s3tc", "bptc", "s3tc_bptc"})
+MOBILE_TEXTURE_FORMATS = frozenset({"etc2", "astc", "etc2_astc"})
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -99,6 +102,45 @@ def tree_files(tree, sandbox_roots=None):
     return files
 
 
+def manifest_entries(tree, manifest_path, owner, *, processed_import=False, sandbox_roots=None):
+    """Read the schema-1 tree contract shared by pack and authoring views."""
+    try:
+        manifest = _load_json(manifest_path)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{owner}: tree manifest {error}") from error
+    try:
+        if (not isinstance(manifest, dict) or type(manifest.get("schema")) is not int
+                or manifest["schema"] != 1 or not isinstance(manifest.get("entries"), list)):
+            raise ValueError("expected a schema-1 tree manifest with an entries array")
+        actual = tree_files(tree, sandbox_roots)
+        seen, destinations = set(), set()
+        for entry in manifest["entries"]:
+            if not isinstance(entry, dict) or not {"file", "path", "sha256"} <= entry.keys():
+                raise ValueError(f"invalid manifest entry: {entry!r}")
+            name, dest = relative(entry["file"]), uri(entry["path"])
+            if name in seen or dest in destinations:
+                raise ValueError(f"duplicate asset tree member or resource URI: {name} -> {dest}")
+            if name not in actual:
+                raise ValueError(f"missing asset tree member: {name} -> {dest}")
+            src = tree / name
+            data = src.read_bytes()
+            if not _valid_hash(entry["sha256"]) or digest(data) != entry["sha256"]:
+                raise ValueError(f"manifest SHA-256 disagrees for {name} -> {dest}")
+            replace = entry.get("replaces")
+            if "replaces" in entry and (
+                    not processed_import or not dest.endswith(".import")
+                    or not isinstance(replace, dict) or not _valid_hash(replace.get("sha256"))
+                    or not _string_list(replace.get("owners"), nonempty=True)):
+                raise ValueError(f"invalid import replacement at {dest}")
+            seen.add(name)
+            destinations.add(dest)
+            yield dest, src, data, replace
+        if actual != seen:
+            raise ValueError(f"manifest differs from tree: {sorted(actual ^ seen)}")
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{owner}: tree manifest {manifest_path}: {error}") from error
+
+
 def collect(request, *, sandbox_roots=None):
     candidates = {}
     replacements = {}
@@ -110,34 +152,13 @@ def collect(request, *, sandbox_roots=None):
     for entry in request["entries"]:
         add(entry["path"], Path(entry["file"]), entry["owner"])
     for item in request["manifests"]:
-        tree = Path(item["tree"])
-        manifest = _load_json(item["manifest"])
-        if (not isinstance(manifest, dict) or type(manifest.get("schema")) is not int
-                or manifest["schema"] != 1 or not isinstance(manifest.get("entries"), list)):
-            raise ValueError(f"unknown manifest schema from {item['owner']}")
-        actual = tree_files(tree, sandbox_roots)
-        seen, destinations = set(), set()
-        for entry in manifest["entries"]:
-            if not isinstance(entry, dict) or not {"file", "path", "sha256"} <= entry.keys():
-                raise ValueError(f"invalid manifest entry from {item['owner']}: {entry!r}")
-            name = relative(entry["file"])
-            dest = uri(entry["path"])
-            src = tree / name
-            if (name in seen or dest in destinations or name not in actual
-                    or not _valid_hash(entry["sha256"]) or digest(src.read_bytes()) != entry["sha256"]):
-                raise ValueError(f"duplicate, missing or corrupt asset {name} -> {dest} from {item['owner']}")
-            if "replaces" in entry:
-                replace = entry["replaces"]
-                if (not item.get("processed_import") or not dest.endswith(".import")
-                        or not isinstance(replace, dict) or not _valid_hash(replace.get("sha256"))
-                        or not _string_list(replace.get("owners"), nonempty=True)):
-                    raise ValueError(f"{item['owner']}: invalid import replacement at {dest}")
+        for dest, src, _, replace in manifest_entries(
+            Path(item["tree"]), item["manifest"], item["owner"],
+            processed_import=item.get("processed_import", False), sandbox_roots=sandbox_roots,
+        ):
+            if replace is not None:
                 replacements.setdefault(dest, []).append((src, replace))
             add(dest, src, item["owner"])
-            seen.add(name)
-            destinations.add(dest)
-        if actual != seen:
-            raise ValueError(f"manifest differs from tree: {sorted(actual ^ seen)}")
     files, owners = {}, {}
     for dest, entries in candidates.items():
         changes = replacements.get(dest, [])
@@ -446,6 +467,8 @@ def _cache_symbols(payloads):
 
 
 def inventory_for(payloads, owners, profile, requires, *, validate_ownership=True):
+    validate_capability_ids(requires)
+    validate_profile(profile)
     uids, classes, refs = symbols(payloads)
     cached_uids, cached_classes = _cache_symbols(payloads)
     for uid, path in cached_uids.items():
@@ -487,11 +510,23 @@ def _string_list(items, *, nonempty=False):
             and len(set(items)) == len(items))
 
 
-def _validate_profile(profile):
+def validate_capability_ids(items):
+    if not isinstance(items, list):
+        raise ValueError("requires must be an array of capability IDs")
+    for item in items:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"requires contains an invalid capability ID: {item!r}")
+
+
+def validate_profile(profile):
     if (not isinstance(profile, dict) or set(profile) != {"script_mode", "feature_tags", "texture_formats"}
             or profile["script_mode"] not in ("text", "bytecode")
             or not _string_list(profile["feature_tags"]) or not _string_list(profile["texture_formats"])):
         raise ValueError(f"invalid content profile: {profile!r}")
+    unknown = set(profile["texture_formats"]) - DESKTOP_TEXTURE_FORMATS - MOBILE_TEXTURE_FORMATS
+    if unknown:
+        allowed = ", ".join(sorted(DESKTOP_TEXTURE_FORMATS | MOBILE_TEXTURE_FORMATS))
+        raise ValueError(f"unsupported texture_formats {sorted(unknown)}. Choose from {allowed}.")
     for tag in profile["feature_tags"]:
         if tag != tag.strip() or "," in tag or any(ord(char) < 32 or ord(char) == 127 for char in tag):
             raise ValueError(f"Godot feature tag cannot be represented in _custom_features: {tag!r}")
@@ -601,7 +636,7 @@ def read_inventory(path):
                 or not _string_list(data.get("requires"))
                 or ("against" in data and not _valid_hash(data["against"]))):
             raise ValueError("invalid schema-1 header")
-        _validate_profile(data.get("profile"))
+        validate_profile(data.get("profile"))
         names = set()
         for row in data["entries"]:
             if not isinstance(row, dict):
@@ -620,9 +655,10 @@ def read_inventory(path):
 
 def pack(request, *, sandbox_roots=None):
     files, owners = collect(request, sandbox_roots=sandbox_roots)
-    payloads = {p: f.read_bytes() for p, f in files.items()}
     profile = request["profile"]
-    _validate_profile(profile)
+    validate_profile(profile)
+    validate_capability_ids(request["requires"])
+    payloads = {p: f.read_bytes() for p, f in files.items()}
     if profile["script_mode"] == "bytecode" and any(p.endswith(".gd") for p in files):
         raise ValueError("bytecode from source scripts requires godot_export_pack and the matching script export preset")
     uids, classes, refs = symbols(payloads)

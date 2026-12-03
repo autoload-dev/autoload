@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tarfile
 
-from tools.native_symbols import verify_linux_executable
+from autoload_rules_godot_tools.native_symbols import verify_linux_executable
 
 
 def archive(product, output, abi):

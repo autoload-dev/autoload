@@ -1,6 +1,6 @@
 """Compose stock Android demo APKs and App Bundles with their native dependencies."""
 
-load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_runtime")
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 
@@ -19,20 +19,15 @@ def stock_android_app(name, application_id, display_name, pack, extensions, plug
         manifest_values: Additional placeholders for Android manifest merging.
     """
     runtime = name + "_runtime"
-    assets = name + "_assets"
     host = name + "_host"
     android = [Label("@platforms//os:android")]
     godot_android_runtime(
         name = runtime,
         extensions = extensions,
+        pack = pack,
         tags = ["manual"],
         target_compatible_with = android,
         template = Label("//examples/engines/stock:android_template"),
-    )
-    godot_android_assets(
-        name = assets,
-        pack = pack,
-        tags = ["manual"],
     )
     android_library(
         name = host,
@@ -44,8 +39,6 @@ def stock_android_app(name, application_id, display_name, pack, extensions, plug
         deps = [":" + runtime] + GODOT_ANDROID_JAVA_DEPS,
     )
     common = dict(
-        assets = [":" + assets],
-        assets_dir = "assets",
         custom_package = application_id,
         manifest = Label("//examples/engines/android_host:AndroidManifest.xml"),
         manifest_values = dict(manifest_values, applicationId = application_id, demoName = display_name),

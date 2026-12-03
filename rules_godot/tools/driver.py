@@ -4,7 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from pack import pack, sandbox_roots_for_request
+from autoload_rules_godot_tools.pack import pack, sandbox_roots_for_request
 
 
 _CAPABILITIES = [
@@ -21,27 +21,32 @@ def main():
     args = parser.parse_args()
     try:
         dispatch(args.operation, args.request)
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except KeyError as error:
+        sys.exit(f"Godot {args.operation}: missing required field {error}")
+    except (OSError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"Godot {args.operation}: {error}")
 
 
 def dispatch(operation, request_file):
     request = json.loads(request_file.read_bytes())
-    if request["schema"] != 1:
-        raise ValueError("unsupported driver request schema")
+    if not isinstance(request, dict):
+        raise ValueError("driver request must be a JSON object")
+    schema = request.get("schema")
+    if type(schema) is not int or schema != 1:
+        raise ValueError("unsupported driver request schema: expected integer 1")
     if operation == "capabilities":
         print(json.dumps({"schema": 1, "capabilities": _CAPABILITIES}))
     elif operation == "pack":
         pack(request, sandbox_roots=sandbox_roots_for_request(request_file))
     elif operation in ("engine-build", "inspect"):
-        from engine import build, editor_api
+        from autoload_rules_godot_tools.engine import build, editor_api
         (build if operation == "engine-build" else editor_api)(request)
     elif operation in ("import", "export-pack"):
-        from editor import import_project, export_pack
+        from autoload_rules_godot_tools.editor import import_project, export_pack
         run = import_project if operation == "import" else export_pack
         run(request, sandbox_roots=sandbox_roots_for_request(request_file))
     elif operation == "stage":
-        from desktop import stage
+        from autoload_rules_godot_tools.desktop import stage
         stage(request)
     else:
         raise ValueError(f"unsupported driver operation {operation}")

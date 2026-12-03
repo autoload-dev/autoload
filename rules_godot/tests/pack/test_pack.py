@@ -4,7 +4,18 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from pack import collect, digest, inspect_pck, inventory_for, pack, read_inventory, sandbox_roots_for_request, symbols, validate_references, write_pck
+from autoload_rules_godot_tools.pack import (
+    collect,
+    digest,
+    inspect_pck,
+    inventory_for,
+    pack,
+    read_inventory,
+    sandbox_roots_for_request,
+    symbols,
+    validate_references,
+    write_pck,
+)
 
 PROFILE = {"script_mode": "text", "feature_tags": [], "texture_formats": []}
 SCENE = b"[gd_scene format=3]\n"
@@ -34,6 +45,22 @@ class PackTest(unittest.TestCase):
                                "res://a.gd.uid": b"uid://ba\n"}, "base")
         pack(request)
         return request["inventory"]
+
+    def test_inventory_writer_rejects_invalid_requirements_and_texture_formats(self):
+        request = self.inputs({"res://project.godot": b"config_version=5\n"}, "validation")
+        for bad in ("", " \t", "\u00a0", None):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "invalid capability ID"):
+                pack(dict(request, requires=[bad]))
+        with self.assertRaisesRegex(ValueError, "unsupported texture_formats.*typo"):
+            pack(dict(request, profile=dict(PROFILE, texture_formats=["typo"])))
+        self.assertFalse(request["pck"].exists())
+        self.assertFalse(request["inventory"].exists())
+
+        profile = dict(PROFILE, texture_formats=["s3tc", "bptc", "s3tc_bptc", "etc2", "astc", "etc2_astc"])
+        pack(dict(request, profile=profile, requires=["class:CustomNode", "class:CustomNode"]))
+        inventory = read_inventory(request["inventory"])
+        self.assertEqual(inventory["profile"], profile)
+        self.assertEqual(inventory["requires"], ["class:CustomNode"])
 
     def test_scanner_finds_actual_literals_and_project_settings(self):
         gd = b'''# preload("res://comment.tres")

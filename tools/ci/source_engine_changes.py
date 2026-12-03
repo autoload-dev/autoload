@@ -27,7 +27,7 @@ _RULESET = RULESET.as_posix()
 ENGINE_PATHS = (
     f"{_RULESET}/engine_support/",
     f"{_RULESET}/godot/private/engine.bzl",
-    f"{_RULESET}/tools/engine.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/engine.py",
     f"{_RULESET}/tools/driver.py",
     f"{_RULESET}/tools/driver_guard.py",
     f"{_RULESET}/MODULE.bazel",

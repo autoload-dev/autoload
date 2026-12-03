@@ -68,8 +68,8 @@ requests.
 
 | Name | Request members in addition to `schema` | Declared outputs |
 | --- | --- | --- |
-| `engine-build` | `platform`, `abi`, `simulator`, `variant`, `source`, `modules`, `profile`, `options`, `compiler`, `scons`, `artifacts`, `version_file` | Each path in `artifacts` and `version_file` |
-| `inspect` | `binary`, `version`, `capabilities`, `output` | Editor identity JSON at `output` |
+| `engine-build` | `platform`, `abi`, `simulator`, `variant`, `source`, `modules`, `profile`, `options`, `compiler`, `scons`, `jobs`, `artifacts`, `version_file` | Each path in `artifacts` and `version_file` |
+| `inspect` | `binary`, `version`, `version_file`, `capabilities`, `output` | Editor identity JSON at `output` |
 | `import` | `editor`, `version`, `version_file`, `api`, `config`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `roots`, `owner`, `tree`, `manifest` | Runtime tree at `tree` and a tree manifest at `manifest` |
 | `export-pack` | `editor`, `version`, `version_file`, `api`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `presets`, `preset`, `extra_inputs`, `owner`, `pck`, `inventory` | Godot-exported standalone PCK and its inventory |
 | `pack` | `entries`, `manifests`, `requires`, `profile`, `against`, `pck`, `inventory` | Assembled standalone PCK and its inventory |
@@ -91,7 +91,12 @@ bundles. A bundle has one of these forms.
 Preserve each destination path inside its bundle. The engine bundle has
 `SConstruct` and `version.py` at its root. Each module has `SCsub` and
 `config.py` at its root. `profile` is a nullable `.gdbuild` input path for
-this operation. `options` maps SCons option names to string values.
+this operation. `options` maps SCons option names to string values. Set
+`precision`, `threads` and Web `dlink_enabled` in `options` so Bazel can
+derive capabilities and outputs. The profile cannot override these three options.
+`jobs` is the maximum worker count reserved for the action by Bazel's local
+scheduler. Use that budget for SCons and the Android Gradle packaging phase.
+Original requests that omit it have a budget of eight workers.
 `scons` is a runnable tool path. With `linux-toolchain-actions`, the
 `linux_toolchain` member carries a
 nullable `sysroot` path and a `tools` map for `CC`, `CXX` and `LINK`.
@@ -114,9 +119,10 @@ response file with one compiler argument per line. The matching archive
 contains exactly one native `main`. The version file is
 `{"schema": 1, "version": "4.7.2"}`, using the actual version from the source.
 
-For `inspect`, execute `binary` with its runfiles. Check the nullable
-expected `version` against the tool's actual version and validate declared
-`class:` capabilities against the editor API. Return
+For `inspect`, execute `binary` with its runfiles. Check the expected
+`version` against the tool's actual version. When the request supplies
+`version_file`, read the expected version from that file. Validate declared
+`class:` and `precision:` capabilities against the editor API. Return
 `{"schema": 1, "version": "<actual>", "sha256": "<digest>"}`. The digest is
 lowercase hex SHA-256 of the UTF-8 encoding of the parsed extension API,
 reserialized as ASCII-escaped JSON with recursively sorted keys and compact
@@ -128,17 +134,20 @@ launcher measures precision separately when an original inspector omits it.
 
 For the three content operations, `profile` is an object containing
 `script_mode` (`text` or `bytecode`), `feature_tags` and
-`texture_formats` (arrays of strings). `requires` is an array of
-capability IDs and extension requirements such as
-`extension:res://addons/example.gdextension`.
+`texture_formats` (arrays of strings). Supported texture format names are
+`s3tc`, `bptc`, `s3tc_bptc`, `etc2`, `astc`, and `etc2_astc`.
+`requires` is an array of nonblank capability IDs and extension
+requirements such as `extension:res://addons/example.gdextension`.
 
 `entries` contains `{file, path, owner}` records with an input path, a
 logical URI and a Bazel owner label. Editor views also carry a nullable
 `edit` member. Build actions read `file`. `manifests` contains
 `{tree, manifest, owner}` records. A tree manifest has integer schema 1 and
-`entries` of the form `{file, path, sha256}`. Every regular file in the
-tree must appear once with its matching hash. Identical contributions may
-coalesce. Reject conflicting logical paths.
+`entries` of the form `{file, path, sha256}`. JSON object members must be
+unique. Every regular file in the tree must appear once with its matching
+lowercase SHA-256 hash and a distinct `res://` URI. Across manifests and
+ordinary entries, identical contributions may coalesce. Reject conflicting
+logical paths.
 
 `import` and `export-pack` receive the executable at `editor`.
 `version` is the nullable expected version string. The nullable paths

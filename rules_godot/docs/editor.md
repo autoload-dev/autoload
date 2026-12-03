@@ -22,6 +22,9 @@ to the package-relative source and input files. The dependency authoring
 closure is visible to the importer; redeclare the plugins required to load
 that closure if it includes other custom formats. Use `deps` or `remap`,
 not the workspace filesystem, to expose files outside the rule's package.
+Put content that only needs to ship in the pack on `godot_project.deps`.
+Changes to that content rebuild the pack without repeating imports that do
+not need it. Keep any content the importer reads in its declared inputs.
 
 The default outputs are a tree and its schema-1 path manifest. The downstream
 `GodotContentInfo` exposes the sidecars and runtime files they reference, not
@@ -70,6 +73,18 @@ bindings for a plugin can be declared on the plugin or the consuming rule.
 A host needing a Windows launcher, C# project or custom SDK must supply and
 qualify its own editor/tooling.
 
+### Configure the editor execution platform
+
+Import and export run the build driver in the `editor_build` execution group.
+Bazel configures the `editor`, `plugins`, and `extensions` dependencies for the
+same execution platform. To restrict this group to registered platforms with
+a particular constraint, set
+`exec_group_compatible_with = {"editor_build": ["//platforms:constraint"]}`
+on the import or export target. The common `exec_compatible_with` attribute
+constrains the default group. Use `editor_build.`-prefixed keys in
+`exec_properties` for group-specific overrides.
+[Execution groups in Bazel](https://bazel.build/extending/exec-groups)
+
 ## Public build driver requests
 
 The tools toolchain uses `tool import --request FILE` and
@@ -108,6 +123,11 @@ The launcher forwards other Godot arguments but reserves project/mode flags.
 The GUI and its headless preparation obey the activated plugins in
 `project.godot`: declare every enabled plugin in the rule's explicit
 `plugins` list.
+
+A file contributed at several `res://` paths through `remap` can appear at
+each path in a temporary editor or test view and in a pack. Use a single
+editable path per source for `--view` or `--sidecars write`. These modes
+report both paths before starting Godot when writeback would be ambiguous.
 
 `--view DIR` creates a **new** retained view at `DIR/project`, suitable for
 reopening with the same Godot version. There is intentionally no automatic
@@ -174,8 +194,9 @@ selection. When sharding, the adapter reads `TEST_TOTAL_SHARDS` and
 shards. When a requested filter or shard selects nothing, the adapter may touch
 the file supplied by `--empty-selection` and exit zero without creating JUnit XML.
 A supplied JUnit report is always validated on success. A run that executed no
-cases for another reason must still fail. The launcher rejects sharding for
-adapters that have not opted in.
+cases for another reason must still fail. Setting `shard_count` greater than
+one requires an adapter that opts in. The launcher also rejects multiple
+shards forced by Bazel for adapters that have not opted in.
 
 The independent GdUnit4 (6.2.3) and GUT (9.7.1) examples download only pinned
 public release sources, verify the SHA-256 on extract, and belong only to

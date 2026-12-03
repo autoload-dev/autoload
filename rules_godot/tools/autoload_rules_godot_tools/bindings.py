@@ -4,8 +4,8 @@ from pathlib import Path
 import shutil
 import re
 
-from tools.native_symbols import verify_library
-from tools.wasm import exports as wasm_exports
+from autoload_rules_godot_tools.native_symbols import verify_library
+from autoload_rules_godot_tools.wasm import exports as wasm_exports
 
 
 _ABI_FEATURES = {

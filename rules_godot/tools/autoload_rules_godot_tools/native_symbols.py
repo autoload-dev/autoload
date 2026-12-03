@@ -71,12 +71,15 @@ def verify_linux_executable(path, abi):
 
 
 def elf_header(header, abi):
+    """Validate a complete class-specific shared library header, without symbols."""
     if len(header) < 20 or header[:4] != b"\x7fELF" or header[6] != 1:
         raise ValueError("invalid ELF header")
     machine, width, byte_order = ELF_ABIS[abi]
     expected_class = 2 if width == 64 else 1
     if header[4] != expected_class or header[5] != byte_order:
         raise ValueError(f"ELF word size or byte order does not match {abi}")
+    if len(header) < (64 if width == 64 else 52):
+        raise ValueError(f"truncated ELF header for {abi}")
     kind, actual = struct.unpack_from("<HH", header, 16)
     if kind != 3 or actual != machine:  # ET_DYN
         raise ValueError(f"expected a shared ELF {abi} library")

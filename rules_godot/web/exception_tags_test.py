@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.wasm import TAG
+from autoload_rules_godot_tools.wasm import TAG
 from web.assemble import load_side_module
 
 # Binaries assembled from the three WebAssembly text modules described below.

@@ -3,17 +3,10 @@ load("@rules_apple//apple:ios.bzl", "ios_application")
 
 godot_apple_link(
     name = "runtime",
+    bundle_name = "Petri",
+    pack = "//examples/petri:pack",
     tags = ["manual"],
     template = "//examples/engines/simulation:runtime",
-)
-
-# Godot opens the pack named after the bundle executable.
-genrule(
-    name = "pack_resource",
-    srcs = ["//examples/petri:pack"],
-    outs = ["Petri.pck"],
-    cmd = "cp $< $@",
-    tags = ["manual"],
 )
 
 ios_application(
@@ -26,7 +19,6 @@ ios_application(
     ],
     infoplists = ["Info.plist"],
     minimum_os_version = "15.0",
-    resources = [":pack_resource"],
     tags = ["manual"],
     deps = [
         ":runtime",

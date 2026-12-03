@@ -23,7 +23,7 @@ target. The template variants are packaging inputs.
 | `godot_gdextension` | **`descriptor`**, **`entry_symbol`**, `path` | GodotContentInfo + GodotExtensionInfo |
 | `godot_import` | **`editor`**, **`srcs`**, `config`, `deps`, `extensions`, `inputs`, `plugins`, `prefix`, `profile`, `remap`, `requires_capabilities`, `strip_prefix` | GodotContentInfo |
 | `godot_pack` | `against`, `deps`, `profile`, `project`, `requires_capabilities` | GodotPackInfo |
-| `godot_pack_test` | **`app`**, **`expect`**, `data`, `pack` | TestResult |
+| `godot_pack_test` | **`app`**, **`expect`**, `pack` | TestResult |
 | `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
 | `godot_project` | `config`, `deps`, `requires_capabilities`, `srcs` | GodotProjectInfo |
 | `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `extensions`, `adapter_manages_selection` | TestResult |
@@ -33,18 +33,47 @@ Load from `@autoload_rules_godot//apple:defs.bzl`.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
-| `godot_apple_link` | **`template`**, `extensions` | CcInfo |
+| `godot_apple_link` | **`template`**, `extensions`, `pack`, `bundle_name` | CcInfo |
+
+For an iOS game, set `pack` and `bundle_name` on `godot_apple_link`. Use the
+same bundle name on `ios_application` and include the link target in its
+`deps`. The PCK is delivered as `<bundle_name>.pck` through the native Apple
+resource graph. Use the app's `resources` for other files, such as a privacy
+manifest. A link-only host or macOS app can omit both attributes.
 
 Load from `@autoload_rules_godot//android:defs.bzl`.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
 | `godot_android_assets` | **`pack`**, `assets_dir` | Files |
-| `godot_android_runtime` | **`template`**, `extensions` | AndroidLibrary |
+| `godot_android_runtime` | **`template`**, `extensions`, `pack` | AndroidLibrary |
 
 `godot_android_runtime` supplies the generated `aar` and forwards the standard
-`aar_import` attributes, including `data`, `deps`, `exports`, `has_lint_jar`,
-`package` and `srcjar`.
+`aar_import` attributes, including `deps`, `exports`, `has_lint_jar`, `package`
+and `srcjar`. Use the Android app's packaging attributes for additional
+files. Both the AAR staging target and the public `aar_import` receive
+`exec_compatible_with`. Pass execution properties for AAR staging through
+`staging_exec_properties` and for the public import through
+`exec_properties`. Both property dictionaries support `select()`.
+
+For an Android game, set `pack` on `godot_android_runtime` and depend on the
+runtime through the Android host. The generated Android library contributes
+`assets/assets.sparsepck` transitively. Hosts that load their own content
+can omit `pack`.
+
+Both integrations check the selected platform and ABI's template capabilities
+and GDExtension binding paths during analysis. Build actions check the
+descriptor bytes against the pack inventory and verify the delivered PCK
+against that inventory. The pack is evaluated in the staging execution
+configuration so the same content can be used across native ABI splits.
+For platform-specific content, declare a pack target for each product.
+Supply the game's PCK through the runtime dependency alone.
+
+For custom asset-only composition, `godot_android_assets` writes `<name>/<assets_dir>/assets.sparsepck`.
+With the default staging directory, an Android rule in the same package
+using `assets = [":game_assets"]` sets `assets_dir = "game_assets/assets"`.
+The APK or Android App Bundle contains the pack at `assets/assets.sparsepck`
+within its app module.
 
 Load from `@autoload_rules_godot//toolchains:defs.bzl`.
 
@@ -65,6 +94,18 @@ uses `godot_export_pack` and a matching editor preset. A controlled base pack
 exposes profile feature tags to the game through `OS.has_feature()`. The
 writer checks pre-existing custom feature declarations for consistency.
 
+Set `profile` on a pack or export to configure its imports. A direct
+`godot_import` build uses its explicit `profile` or the portable default.
+When the pack selects a custom profile, imports inherit it and any explicit
+import profile must agree with it. `texture_formats` accepts `s3tc`,
+`bptc`, `s3tc_bptc`, `etc2`, `astc`, and `etc2_astc`. Each combined
+name allows either of its two formats. The selected names appear in the
+inventory and are compared for profile matching.
+
+`requires_capabilities` takes nonblank capability IDs, for example
+`requires_capabilities = ["class:CustomNode"]`. An empty list means no
+additional requirements. An entry such as `" "` fails during analysis.
+
 ## Use one pack with several engines
 
 Declare the portable content once. The platform example defines
@@ -73,7 +114,8 @@ product chooses a runtime when it packages that pack.
 
 | Product | Pack input | Engine selection |
 |---|---|---|
-| Android | `godot_android_assets(name = "game_assets", pack = "//examples/platforms:base")` | `godot_android_runtime(name = "runtime", template = ":engine", …)` supplies the runtime to the Android host. |
+| Android | `pack = "//examples/platforms:base"` on `godot_android_runtime` | `template = ":engine"` supplies the runtime to the Android host. |
+| iOS | `pack = "//examples/platforms:base"` and `bundle_name = "base"` on `godot_apple_link` | `template = ":engine"` supplies the runtime to the iOS app. |
 | Web with the official template | `godot_web_distribution(name = "game", pack = "//examples/platforms:base", …)` | `template = ":web_template"` selects the prebuilt Web runtime. |
 | Web with a custom engine | The `source_game` distribution takes the same `//examples/platforms:base`. | `template = "//examples/engine/ports:web_runtime"` selects the source-built runtime and the distribution supplies its matching extension binding. |
 
@@ -101,7 +143,9 @@ The stock Android and Web examples shipped byte-identical copies.
   owners. Different files at the same URI cause an error even if they have
   equal bytes. `godot_asset_set` pairs one TreeArtifact with its independently
   declared schema-1 manifest. Each record supplies `file`, `path` and
-  `sha256`. The pack action checks completeness and hashes.
+  `sha256`. Editor views and packs validate the same manifest, including
+  unique JSON members, one entry per regular tree file, distinct resource
+  URIs, and matching SHA-256 hashes.
   Producers must supply regular files. The driver accepts Bazel's own
   sandbox links to their corresponding declared files with either the
   default sandbox base or a separate `--sandbox_base`.
@@ -137,13 +181,33 @@ The stock Android and Web examples shipped byte-identical copies.
   `Contents/Resources` before launch. [Stock BUILD and Launch Services check](../examples/stock/README.md) · [Custom link](../examples/engine/README.md)
 - With a shared extension, `companions` maps single-file targets to relative
   installation paths. The Linux host installs these alongside the primary
-  library and rejects conflicting destinations. With a native macOS app,
-  declare extra libraries and frameworks on the Apple rule. A Web
-  distribution exposes the deployable tree as its default output.
+  library and rejects conflicting destinations. For Android, add shared
+  libraries for the binding's selected ABI and use plain `lib*.so`
+  filenames. `godot_android_runtime` puts them in the matching `jni/<abi>/`
+  directory of its AAR. Add other files through the Android app's packaging
+  rules, for example as Android assets. With a native macOS app, declare
+  extra libraries and frameworks on the Apple rule. A Web distribution
+  exposes the deployable tree as its default output.
 - An editor and a template have different provider types. Bind a logical
   descriptor to its implementation independently on each host. Available
   library tags, ABI, native export, installed destination and declared
   version range are checked where the relevant artifacts meet.
+
+### Pack test expectations
+
+Include any files the game needs for the startup test in the packaged content.
+
+The `expect` file for `godot_pack_test` contains a JSON object with integer
+`schema` equal to 1 and a `marker` path under `user://`. The shipped runtime
+must write one fresh marker at that path containing a JSON object. The
+optional `equals` object maps marker fields to JSON scalars, including
+`null`. Each field must match in type and value. The optional `at_least`
+object maps marker fields to numeric lower bounds. The runner validates the
+expectation file before launch and rejects unknown fields.
+
+```json
+{"schema": 1, "marker": "user://startup.json", "equals": {"greeting": "Hello"}, "at_least": {"length": 5}}
+```
 
 ## Content dependencies between packages
 
@@ -197,8 +261,8 @@ Load these ten providers from `@autoload_rules_godot//godot:providers.bzl`.
 | `GodotExtensionInfo` | `descriptor`, `path`, `entry_symbol` | A logical descriptor file, its absolute resource URI and native entry symbol. |
 | `GodotPackInfo` | `pck`, `inventory`, `profile`, `requirements` | PCK file, inventory file, effective profile provider and requirement depset. |
 | `GodotProfileInfo` | `script_mode`, `feature_tags`, `texture_formats` | Normalized import and script settings. |
-| `GodotProjectInfo` | `config`, `content`, `requirements` | Settings file, content provider and transitive requirements. |
-| `GodotTemplateInfo` | `version`, `variant`, `platform`, `capabilities`, `abi`, `artifacts`, `link_info` | Configured ABI, platform and product roles mapped to files. Apple link products also supply CcInfo. |
+| `GodotProjectInfo` | `config`, `content` | Settings file and content provider. Project and transitive capability IDs are in `content.requirements`. |
+| `GodotTemplateInfo` | `version`, `variant`, `platform`, `capabilities`, `abi`, `artifacts`, `link_info` | Configured ABI, platform and product roles mapped to files. Apple engine templates with a native link contract carry CcInfo in `link_info`. Pass the template to `godot_apple_link` to obtain a target with direct CcInfo for native deps. |
 
 Source builds determine the actual engine version from the source bundle.
 Consequently `version` can be unset in analysis. The `engine_version` output
@@ -246,9 +310,11 @@ godot_licenses(
 ```
 
 Add `data = ["@engine_licenses//:packages"]` to a
-`godot_prebuilt_engine` target. This filegroup carries package metadata and
-adds zero payload files. A supply-chain aspect can follow the edge from the
-final distribution to Godot and to each library listed by the release.
+`godot_prebuilt_engine` target. The `version` must identify the pinned source
+release and must contain a non-whitespace character. The generated repository
+exposes `:packages` as its public target. This filegroup carries package
+metadata and adds zero payload files. A supply-chain aspect can follow the
+edge from the final distribution to Godot and to each library listed by the release.
 License alternatives and multi-license expressions come from the upstream
 copyright file. This inventory covers the source release. Determining the
 subset compiled into a particular custom binary requires its build graph.

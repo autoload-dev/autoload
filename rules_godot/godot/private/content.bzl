@@ -2,10 +2,22 @@
 
 load("//godot:providers.bzl", "GodotContentInfo", "GodotProfileInfo", "GodotProjectInfo")
 
+visibility(["//android", "//apple", "//godot/...", "//web"])
+
 DRIVER = Label("//toolchains:tools_type")
 PROFILE = Label("//profiles:portable")
 SETTING = str(Label("//profiles:inherited"))
 _UNSET_PROFILE = Label("//profiles:unset")
+_TEXTURE_FORMATS = ["astc", "bptc", "etc2", "etc2_astc", "s3tc", "s3tc_bptc"]
+
+# Match Python str.strip() for blank capability IDs. Bazel's string.strip()
+# alone only handles ASCII whitespace. Decode explicit escapes so the additional
+# separators are visible in source.
+_EXTRA_CAPABILITY_WHITESPACE = json.decode(
+    '["\\u001c","\\u001d","\\u001e","\\u001f","\\u0085","\\u00a0","\\u1680",' +
+    '"\\u2000","\\u2001","\\u2002","\\u2003","\\u2004","\\u2005","\\u2006","\\u2007","\\u2008","\\u2009","\\u200a",' +
+    '"\\u2028","\\u2029","\\u202f","\\u205f","\\u3000"]',
+)
 
 def _inherit(settings, attr):
     return {SETTING: str(_UNSET_PROFILE if attr.profile == PROFILE else attr.profile)}
@@ -65,24 +77,70 @@ def parts(ctx):
 def profile_json(p):
     return {"script_mode": p.script_mode, "feature_tags": p.feature_tags, "texture_formats": p.texture_formats}
 
+def requirements(ctx):
+    values = ctx.attr.requires_capabilities
+    for value in values:
+        stripped = value
+        for space in _EXTRA_CAPABILITY_WHITESPACE:
+            stripped = stripped.replace(space, "")
+        if not stripped.strip():
+            fail("%s: requires_capabilities contains a blank ID %r. Remove it or supply a capability ID." % (ctx.label, value))
+    return values
+
 def _profile(ctx):
+    unknown = sorted({value: True for value in ctx.attr.texture_formats if value not in _TEXTURE_FORMATS})
+    if unknown:
+        fail("%s: unsupported texture_formats %r. Choose from %s." % (ctx.label, unknown, ", ".join(_TEXTURE_FORMATS)))
     return [GodotProfileInfo(script_mode = ctx.attr.script_mode, feature_tags = sorted(depset(ctx.attr.feature_tags).to_list()), texture_formats = sorted(depset(ctx.attr.texture_formats).to_list()))]
 
-godot_content_profile = rule(implementation = _profile, attrs = {
-    "script_mode": attr.string(default = "text", values = ["text", "bytecode"]),
-    "feature_tags": attr.string_list(),
-    "texture_formats": attr.string_list(),
-})
+godot_content_profile = rule(
+    doc = "Declare a `GodotProfileInfo` for import, pack, and export. The profile target produces no files.",
+    implementation = _profile,
+    attrs = {
+        "script_mode": attr.string(
+            default = "text",
+            values = ["text", "bytecode"],
+            doc = "Pack scripts as text (the default) or compiled bytecode. The controlled pack writer requires precompiled inputs for bytecode.",
+        ),
+        "feature_tags": attr.string_list(doc = "Custom feature tags. Defaults to an empty list. Deduplicated and sorted in the provider."),
+        "texture_formats": attr.string_list(doc = "Texture format families, empty by default. Choose from `astc`, `bptc`, `etc2`, `etc2_astc`, `s3tc` and `s3tc_bptc`. Unknown values fail analysis."),
+    },
+)
 
-common = {"srcs": attr.label_list(allow_files = True), "deps": attr.label_list(providers = [GodotContentInfo])}
-mapping = {"prefix": attr.string(), "strip_prefix": attr.string(), "remap": attr.label_keyed_string_dict(allow_files = True)}
+common = {
+    "srcs": attr.label_list(
+        allow_files = True,
+        doc = "Regular files from this package, empty by default. Place them at package-relative resource paths.",
+    ),
+    "deps": attr.label_list(
+        providers = [GodotContentInfo],
+        doc = "Content dependencies providing transitive files and requirements. Defaults to an empty list.",
+    ),
+}
+mapping = {
+    "prefix": attr.string(doc = "Optional normalized relative path prepended to the resource paths of package-local files."),
+    "strip_prefix": attr.string(doc = "Optional normalized relative prefix removed from each package-relative file path before applying `prefix`. A file outside this prefix fails analysis."),
+    "remap": attr.label_keyed_string_dict(
+        allow_files = True,
+        doc = "Optional mapping from labels yielding one regular file each to exact `res://` URIs. Use it for foreign files or explicit destinations.",
+    ),
+}
 
 def _content(ctx):
     if not (ctx.files.srcs or ctx.attr.deps or ctx.attr.remap):
         fail("godot_content requires a contribution through srcs, remap or deps")
     return [content(parts(ctx), entries(ctx, ctx.files.srcs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap))]
 
-godot_content = rule(implementation = _content, attrs = dict(common, **mapping))
+godot_content = rule(
+    doc = """
+    Map regular files to logical resource paths and compose transitive
+    `GodotContentInfo`. At least one of `srcs`, `remap`, or `deps` must
+    contribute content. Use explicit remaps for files from other packages
+    and `godot_asset_set` for directory outputs. The rule creates no files.
+    """,
+    implementation = _content,
+    attrs = dict(common, **mapping),
+)
 
 def _assets(ctx):
     files = ctx.attr.directory.files.to_list()
@@ -91,7 +149,23 @@ def _assets(ctx):
     m = struct(tree = files[0], manifest = ctx.file.manifest, owner = str(ctx.label))
     return [content(manifests = [m])]
 
-godot_asset_set = rule(implementation = _assets, attrs = {"directory": attr.label(mandatory = True), "manifest": attr.label(mandatory = True, allow_single_file = True)})
+godot_asset_set = rule(
+    doc = """
+    Expose a generated directory and manifest through `GodotContentInfo`.
+    The rule creates no files. The consuming editor or pack action validates
+    that the manifest describes every tree file with a unique resource path
+    and matching SHA-256 digest.
+    """,
+    implementation = _assets,
+    attrs = {
+        "directory": attr.label(mandatory = True, doc = "Target whose default files contain exactly one directory declared as a TreeArtifact."),
+        "manifest": attr.label(
+            mandatory = True,
+            allow_single_file = True,
+            doc = "Schema-1 JSON manifest File. Each entry supplies the tree-relative `file`, the destination `path` as a `res://` URI, and `sha256`.",
+        ),
+    },
+)
 
 def _project(ctx):
     config = ctx.file.config
@@ -100,8 +174,8 @@ def _project(ctx):
             "%s: config must resolve to a project settings file." % ctx.label,
             "Use a file label in each select() branch, or omit config to use :project.godot.",
         )
-    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, config, "res://project.godot")], requirements = ctx.attr.requires_capabilities)
-    return [GodotProjectInfo(config = config, content = c, requirements = c.requirements)]
+    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, config, "res://project.godot")], requirements = requirements(ctx))
+    return [GodotProjectInfo(config = config, content = c)]
 
 def _project_defaults(name, config = None, **_kwargs):
     if config == None:
@@ -112,7 +186,8 @@ godot_project = rule(
     doc = """
     Declare a Godot project and its content for packs, editor sessions, and tests.
 
-    The target provides `GodotProjectInfo`. See the
+    The target provides `GodotProjectInfo`, with project and transitive
+    capabilities in `content.requirements`. See the
     [base pack example](https://github.com/autoload-dev/autoload/blob/main/rules_godot/docs/api.md#content-dependencies-between-packages).
     """,
     implementation = _project,

@@ -1,4 +1,4 @@
-load("@autoload_rules_godot//android:defs.bzl", "godot_android_assets", "godot_android_runtime")
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_runtime")
 load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
 load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 
@@ -6,14 +6,9 @@ _APPLICATION_ID = "org.example.rulesgodot.petri"
 
 godot_android_runtime(
     name = "runtime",
-    tags = ["manual"],
-    template = "//examples/engines/simulation:runtime",
-)
-
-godot_android_assets(
-    name = "game_assets",
     pack = "//examples/petri:pack",
     tags = ["manual"],
+    template = "//examples/engines/simulation:runtime",
 )
 
 android_library(
@@ -25,8 +20,6 @@ android_library(
 
 android_binary(
     name = "apk",
-    assets = [":game_assets"],
-    assets_dir = "assets",
     custom_package = _APPLICATION_ID,
     manifest = "AndroidManifest.xml",
     tags = ["manual"],
@@ -35,8 +28,6 @@ android_binary(
 
 android_application(
     name = "bundle",
-    assets = [":game_assets"],
-    assets_dir = "assets",
     # rules_android uses its APK path when no bundle configuration is supplied.
     bundle_config_file = "BundleConfig.pb.json",
     custom_package = _APPLICATION_ID,

@@ -2,7 +2,10 @@
 
 def _bundle_runner(ctx):
     binary = ctx.file.binary
+    if binary not in ctx.files.bundle:
+        fail("%s: binary %s must be included in bundle. Include the executable from the signed Godot.app." % (ctx.label, ctx.attr.binary.label), attr = "bundle")
     runner = ctx.actions.declare_file(ctx.label.name)
+
     # This helper lives in the downloaded editor repository. short_path starts
     # with ../ followed by its canonical repo name, as in the runfiles tree.
     key = binary.short_path.removeprefix("../")
@@ -28,6 +31,6 @@ bundle_runner = rule(
     executable = True,
     attrs = {
         "binary": attr.label(allow_single_file = True, mandatory = True),
-        "bundle": attr.label_list(allow_files = True, mandatory = True),
+        "bundle": attr.label_list(allow_files = True, mandatory = True, doc = "Files in the signed Godot.app, including binary."),
     },
 )

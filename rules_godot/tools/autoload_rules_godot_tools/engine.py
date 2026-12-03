@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 import zipfile
 
-from godot_version import version_matches
+from autoload_rules_godot_tools.godot_version import version_matches
 
 
 _PLATFORM = {"linux": "linuxbsd"}
@@ -96,12 +96,15 @@ def _modules(specs, staging):
     return staging / "modules" if roots else None
 
 
-def _version(source):
+def _version(source, environment):
     text = (source / "version.py").read_text(encoding="utf-8")
     fields = dict(re.findall(r"^(major|minor|patch)\s*=\s*(\d+)\s*$", text, flags=re.MULTILINE))
     if len(fields) != 3:
         raise ValueError("Godot version.py must declare numeric major, minor and patch values")
-    return ".".join(fields[field] for field in ("major", "minor", "patch"))
+    release = ".".join(fields[field] for field in ("major", "minor", "patch"))
+    declared_status = re.search(r"""^status\s*=\s*["']([A-Za-z][A-Za-z0-9_-]*)["']\s*$""", text, flags=re.MULTILINE)
+    status = environment.get("GODOT_VERSION_STATUS", declared_status[1] if declared_status else "stable")
+    return release if status == "stable" else f"{release}.{status}"
 
 
 def _build_env(staging):
@@ -282,7 +285,14 @@ def build(request):
         target=request["variant"],
     )
     if request["profile"]:
-        options["build_profile"] = Path(request["profile"]).absolute()
+        profile = Path(request["profile"]).absolute()
+        overrides = json.loads(profile.read_bytes()).get("disabled_build_options", {})
+        if conflicts := sorted(overrides.keys() & {"precision", "threads", "dlink_enabled"}):
+            raise ValueError(f"{request['profile']}: set {', '.join(conflicts)} in godot_engine.build_options instead of disabled_build_options")
+        options["build_profile"] = profile
+    jobs = request.get("jobs", 8)
+    if type(jobs) is not int or jobs < 1:
+        raise ValueError("engine-build jobs must be a positive integer")
     if request["platform"] == "ios":
         options["simulator"] = "yes" if request["simulator"] else "no"
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
@@ -304,7 +314,6 @@ def build(request):
                 path = Path(compiler).absolute()
                 cxx_name = path.name.replace("gcc", "g++") if "gcc" in path.name else path.name.replace("clang", "clang++")
                 options.update(CC=path, CXX=path.with_name(cxx_name))
-        jobs = min(8, os.cpu_count() or 1)
         arguments = [f"{key}={value}" for key, value in sorted(options.items())]
         subprocess.run([launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True)
         if request["platform"] == "android":
@@ -316,19 +325,21 @@ def build(request):
             # target ABI and options already produced the JNI libraries above.
             gradle_env = dict(environment, PATH=str(launcher.parent) + os.pathsep + environment["PATH"])
             subprocess.run(
-                [*gradle, "--no-daemon",
+                [*gradle, "--no-daemon", f"--max-workers={jobs}",
                  "-x", f":lib:compileGodotNativeLibsTemplate{build_type}Arm64",
                  f":lib:assembleTemplate{build_type}"],
                 cwd=java, env=gradle_env, check=True,
             )
         _artifacts(source, request, outputs)
-        version_file.write_text(json.dumps({"schema": 1, "version": _version(source)}) + "\n", encoding="utf-8")
+        version_file.write_text(json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n", encoding="utf-8")
 
 
 def editor_api(request):
     """Record the selected editor's version and API identity."""
     executable = Path(request["binary"]).absolute()
     expected = request.get("version")
+    if version_file := request.get("version_file"):
+        expected = json.loads(Path(version_file).read_bytes())["version"]
     with tempfile.TemporaryDirectory(prefix="godot-editor-api-", dir=Path.cwd()) as directory:
         staging = Path(directory)
         env = _build_env(staging)
@@ -345,6 +356,10 @@ def editor_api(request):
     if missing := sorted(required - classes):
         raise ValueError(f"Godot editor API lacks declared classes: {', '.join(missing)}")
     digest = hashlib.sha256(json.dumps(api, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    precision = api.get("header", {}).get("precision")
+    for capability in request.get("capabilities", []):
+        if capability.startswith("precision:") and capability != f"precision:{precision}":
+            raise ValueError(f"Godot editor API reports precision {precision!r}, expected {capability}")
     Path(request["output"]).write_text(json.dumps({
-        "schema": 1, "version": version, "sha256": digest, "precision": api.get("header", {}).get("precision"),
+        "schema": 1, "version": version, "sha256": digest, "precision": precision,
     }, sort_keys=True) + "\n", encoding="utf-8")

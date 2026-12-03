@@ -17,13 +17,22 @@
     "godot_android_runtime": {
       "kind": "macro",
       "inherit_attrs": "aar_import",
-      "excluded_inherited_attrs": ["aar"],
+      "excluded_inherited_attrs": ["aar", "data"],
+      "nonconfigurable": ["pack"],
       "module": "@autoload_rules_godot//android:defs.bzl",
       "returns": "AndroidLibrary",
       "attributes": {
         "extensions": [
           "label_list",
           "[]"
+        ],
+        "pack": [
+          "label",
+          "None"
+        ],
+        "staging_exec_properties": [
+          "string_dict",
+          "None"
         ],
         "template": [
           "label",
@@ -33,12 +42,21 @@
     },
     "godot_apple_link": {
       "kind": "macro",
+      "nonconfigurable": ["bundle_name", "pack"],
       "module": "@autoload_rules_godot//apple:defs.bzl",
       "returns": "CcInfo",
       "attributes": {
+        "bundle_name": [
+          "string",
+          "\"\""
+        ],
         "extensions": [
           "label_list",
           "[]"
+        ],
+        "pack": [
+          "label",
+          "None"
         ],
         "template": [
           "label",
@@ -377,10 +395,6 @@
           "label",
           "Pflicht"
         ],
-        "data": [
-          "label_list",
-          "[]"
-        ],
         "expect": [
           "label",
           "Pflicht"
@@ -568,8 +582,7 @@
     ],
     "GodotProjectInfo": [
       "config",
-      "content",
-      "requirements"
+      "content"
     ],
     "GodotTemplateInfo": [
       "version",

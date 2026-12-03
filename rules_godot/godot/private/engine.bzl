@@ -9,6 +9,9 @@ load(":content.bzl", "DRIVER", "action", "content", "driver_command", "entry", "
 load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi")
 
 LinuxTemplateDataInfo = provider(fields = {"files": "Explicit runtime files from godot_prebuilt_engine.data."})
+_EditorBuildInfo = provider(fields = ["version", "capabilities"])
+
+_ENGINE_JOBS = 8
 
 _VARIANTS = ["editor", "template_debug", "template_release"]
 
@@ -39,32 +42,38 @@ def _runfiles(ctx, direct, targets = []):
 
 def _editor_facade(ctx):
     runner = ctx.attr.tool[DefaultInfo]
+    metadata = ctx.attr.tool[_EditorBuildInfo]
     tool = runner.files_to_run
     executable = ctx.actions.declare_file(ctx.label.name + (".exe" if tool.executable.extension == "exe" else ""))
     ctx.actions.symlink(output = executable, target_file = tool.executable, is_executable = True)
     identity = ctx.actions.declare_file(ctx.label.name + ".api.json")
-    version = ctx.attr.version or None
+    version_files = getattr(ctx.attr.tool[OutputGroupInfo], "engine_version", depset())
+    version_file = version_files.to_list()[0] if version_files else None
     action(
         ctx,
         "inspect",
-        dict(binary = tool.executable.path, version = version, capabilities = ctx.attr.capabilities, output = identity.path),
+        dict(
+            binary = tool.executable.path,
+            version = metadata.version,
+            version_file = version_file.path if version_file else None,
+            capabilities = metadata.capabilities,
+            output = identity.path,
+        ),
         [identity],
-        depset(),
+        version_files,
         tools = [tool],
     )
     return [
         DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [tool.executable], [ctx.attr.tool])),
-        GodotEditorInfo(version = version, capabilities = ctx.attr.capabilities, tool = tool, api_digest = identity),
-        OutputGroupInfo(editor_api = depset([identity]), engine_version = getattr(ctx.attr.tool[OutputGroupInfo], "engine_version", depset())),
+        GodotEditorInfo(version = metadata.version, capabilities = metadata.capabilities, tool = tool, api_digest = identity),
+        OutputGroupInfo(editor_api = depset([identity]), engine_version = version_files),
     ]
 
 _editor_rule = rule(
     implementation = _editor_facade,
     executable = True,
     attrs = {
-        "tool": attr.label(executable = True, cfg = "target", mandatory = True),
-        "version": attr.string(),
-        "capabilities": attr.string_list(),
+        "tool": attr.label(executable = True, cfg = "target", mandatory = True, providers = [_EditorBuildInfo]),
     },
     toolchains = [DRIVER],
 )
@@ -78,13 +87,14 @@ def _make_editor(implementation, name, variant, version = None, **kwargs):
     # The configured tool provides FilesToRunProvider to the public facade.
     facade_attrs = [
         "args",
-        "capabilities",
+        "aspect_hints",
         "compatible_with",
         "deprecation",
         "exec_compatible_with",
         "exec_group_compatible_with",
         "exec_properties",
         "output_licenses",
+        "package_metadata",
         "restricted_to",
         "tags",
         "target_compatible_with",
@@ -94,29 +104,29 @@ def _make_editor(implementation, name, variant, version = None, **kwargs):
     _editor_rule(
         name = name,
         tool = ":" + runner,
-        version = version,
         **{key: kwargs[key] for key in facade_attrs if key in kwargs}
     )
 
 def _prebuilt_editor(ctx):
-    _pinned_version(ctx)
+    version = _pinned_version(ctx)
     target = ctx.attr.deps
     binary = target[DefaultInfo].files_to_run.executable or single(target)
     executable = ctx.actions.declare_file(ctx.label.name + (".exe" if _platform(ctx) == "windows" else ""))
     ctx.actions.symlink(output = executable, target_file = binary, is_executable = True)
     return [
         DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [binary], [target] + ctx.attr.data)),
+        _EditorBuildInfo(version = version, capabilities = ctx.attr.capabilities),
         OutputGroupInfo(),
     ]
 
-def _template_result(ctx, artifacts, platform, abi, version, runfiles, link_info = None, capabilities = None):
+def _template_result(ctx, artifacts, platform, abi, version, runfiles, link_info, capabilities):
     return [
         DefaultInfo(files = depset(artifacts.values()), runfiles = runfiles),
         GodotTemplateInfo(
             version = version,
             variant = ctx.attr.variant,
             platform = platform,
-            capabilities = capabilities if capabilities != None else ctx.attr.capabilities,
+            capabilities = capabilities,
             abi = abi,
             artifacts = artifacts,
             link_info = link_info,
@@ -142,6 +152,12 @@ def _prebuilt_template(ctx):
     version = _pinned_version(ctx)
     platform = _platform(ctx)
     abi = target_abi(ctx)
+    capabilities = ctx.attr.capabilities
+    if platform in ["linux", "android", "ios", "tvos", "visionos"]:
+        if "feature:threads" in capabilities and "feature:nothreads" in capabilities:
+            fail("%s: declare only one of feature:threads and feature:nothreads" % ctx.label)
+        if "feature:threads" not in capabilities and "feature:nothreads" not in capabilities:
+            capabilities = capabilities + ["feature:threads"]
     target = ctx.attr.deps
     link = None
     if platform == "ios" or platform == "tvos" or platform == "visionos":
@@ -169,7 +185,7 @@ def _prebuilt_template(ctx):
         artifacts = _web_artifacts(single(target), ctx.files.data)
     else:
         artifacts = {"executable": target[DefaultInfo].files_to_run.executable or single(target)}
-    result = _template_result(ctx, artifacts, platform, abi, version, _runfiles(ctx, artifacts.values(), [target] + ctx.attr.data), link)
+    result = _template_result(ctx, artifacts, platform, abi, version, _runfiles(ctx, artifacts.values(), [target] + ctx.attr.data), link, capabilities)
     if platform == "linux":
         result.append(LinuxTemplateDataInfo(files = depset(ctx.files.data)))
     return result
@@ -191,8 +207,16 @@ _prebuilt_template_rule = rule(implementation = _prebuilt_template, attrs = _PRE
 
 def _pinned_version(ctx):
     version = ctx.attr.version
-    if not version:
-        fail("%s: godot_prebuilt_engine requires a pinned version" % ctx.label)
+    parts = version.split(".")
+    release_length = 3 if len(parts) > 2 and parts[2].isdigit() else 2
+    qualifiers = parts[release_length:]
+    if (
+        len(parts) < 2 or
+        not all([part.isdigit() for part in parts[:release_length]]) or
+        (qualifiers and (not qualifiers[0] or not qualifiers[0][0].isalpha())) or
+        any([not part or not all([ch.isalnum() or ch in "_-" for ch in part.elems()]) for part in qualifiers])
+    ):
+        fail("%s: expected a Godot version pin such as 4.7.2 or 4.7.2.rc1, got %r" % (ctx.label, version))
     return version
 
 def _godot_prebuilt_engine(name, visibility, variant, artifact, version, **kwargs):
@@ -219,6 +243,9 @@ godot_prebuilt_engine = macro(
     Adapt a pinned Godot executable or template artifact to the engine contract.
     The editor variant is runnable and provides `GodotEditorInfo`. Template
     variants provide `GodotTemplateInfo` for platform packaging.
+    A native Apple static archive supplies its link context through
+    `GodotTemplateInfo.link_info`. Pass the template to `godot_apple_link`
+    to expose that context as direct `CcInfo` for an Apple application's deps.
     """,
     inherit_attrs = _prebuilt_editor_rule,
     attrs = {
@@ -227,14 +254,14 @@ godot_prebuilt_engine = macro(
             mandatory = True,
             allow_files = True,
         ),
-        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC),
+        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC + " Linux, Android and Apple mobile templates default to feature:threads. Pass feature:nothreads for a single-threaded artifact."),
         "data": attr.label_list(
             doc = "Additional runtime files, including companion Web files for a Web template or files in an editor bundle.",
             allow_files = True,
         ),
         "deps": None,
         "variant": attr.string(doc = _MACRO_VARIANT_DOC, mandatory = True, configurable = False, values = _VARIANTS),
-        "version": attr.string(doc = "Pinned, nonempty Godot version of the supplied engine.", mandatory = True),
+        "version": attr.string(doc = "Exact Godot release of the supplied engine. Numeric pins select stable releases and an omitted patch means zero. A dotted status and build suffix may narrow the pin.", mandatory = True),
     },
     implementation = _godot_prebuilt_engine,
 )
@@ -449,16 +476,21 @@ def _linux_toolchain(ctx, cc):
         )
     return dict(tools = tools, sysroot = cc.sysroot)
 
-def _source_capabilities(ctx, options):
-    precision = options.get("precision", "single").lower()
-    if precision not in ["single", "double"]:
-        fail("unknown engine precision: %s" % precision)
-    thread_feature = "threads" if options.get("threads", "yes") == "yes" else "nothreads"
-    known = ["precision:" + precision, "feature:" + thread_feature]
+def _source_capabilities(ctx, platform, options):
+    threaded = options["threads"] == "yes"
+    known = ["precision:" + options["precision"], "feature:threads" if threaded else "feature:nothreads"]
+    if platform == "web":
+        if threaded:
+            known.append("web:threads")
+        if options["dlink_enabled"] == "yes":
+            known.append("web:dlink")
     for cap in ctx.attr.capabilities:
-        if cap in ["precision:single", "precision:double", "feature:threads", "feature:nothreads"] and cap not in known:
+        if (cap.startswith("precision:") or cap in ["feature:threads", "feature:nothreads", "web:threads", "web:dlink"]) and cap not in known:
             fail("%s: %s conflicts with engine build_options" % (ctx.label, cap))
     return sorted(depset(known + ctx.attr.capabilities).to_list())
+
+def _engine_resources(_os, _inputs):
+    return {"cpu": _ENGINE_JOBS}
 
 def _source_engine(ctx):
     platform = _platform(ctx)
@@ -471,10 +503,16 @@ def _source_engine(ctx):
         if not option or any([not (ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") for ch in option.elems()]):
             fail("not an SCons option name: %r" % option)
 
-    options = dict(ctx.attr.build_options)
+    options = dict({"precision": "single", "threads": "yes"}, **ctx.attr.build_options)
+    options["precision"] = options["precision"].lower()
+    if options["precision"] not in ["single", "double"]:
+        fail("%s: build_options precision must be single or double, got %r" % (ctx.label, options["precision"]))
+    if platform == "web" and "dlink_enabled" not in options:
+        options["dlink_enabled"] = "no"
     for name in ["dlink_enabled", "threads", "use_llvm"]:
         if name in options:
             options[name] = _scons_bool(name, options[name])
+    capabilities = _source_capabilities(ctx, platform, options)
     artifacts = _source_outputs(ctx, platform, options)
     version = ctx.actions.declare_file(ctx.label.name + ".version.json")
     needs_cc = platform not in ["android", "web"]
@@ -506,6 +544,7 @@ def _source_engine(ctx):
         linux_toolchain = cc_spec,
         sdk_identity = sdk_identity or None,
         scons = ctx.executable._scons.path,
+        jobs = _ENGINE_JOBS,
         version_file = version.path,
         artifacts = {key: value.path for key, value in artifacts.items()},
     )))
@@ -519,12 +558,14 @@ def _source_engine(ctx):
         use_default_shell_env = True,
         execution_requirements = {} if sdk_identity else {"no-remote": "1"},
         mnemonic = "GodotEngineBuild",
+        resource_set = _engine_resources,
         toolchain = DRIVER,
     )
     if ctx.attr.variant == "editor":
         executable = artifacts["executable"]
         return [
             DefaultInfo(executable = executable, runfiles = _runfiles(ctx, [executable])),
+            _EditorBuildInfo(version = None, capabilities = capabilities),
             OutputGroupInfo(engine_version = depset([version])),
         ]
     link_info = None
@@ -544,7 +585,6 @@ def _source_engine(ctx):
             user_link_flags = depset(["@" + response.path] if response else []),
         )
         link_info = CcInfo(linking_context = cc_common.create_linking_context(linker_inputs = depset([linker_input])))
-    capabilities = _source_capabilities(ctx, options) if platform in ["linux", "android", "ios"] else None
     return _template_result(ctx, artifacts, platform, abi, None, _runfiles(ctx, artifacts.values()), link_info, capabilities) + [
         OutputGroupInfo(engine_version = depset([version])),
     ]
@@ -577,6 +617,9 @@ godot_engine = macro(
     Build Godot from source for the selected target platform. The editor variant
     is runnable and provides `GodotEditorInfo`. Template variants provide
     `GodotTemplateInfo` for platform packaging.
+    An Apple template built as a static archive carries its native link
+    context in `GodotTemplateInfo.link_info`. Use `godot_apple_link` to
+    expose direct `CcInfo` to the Apple application.
     """,
     inherit_attrs = _engine_editor_rule,
     attrs = {
@@ -585,7 +628,7 @@ godot_engine = macro(
             doc = "Optional Godot .gdbuild file limiting the classes and features compiled into the engine.",
             allow_single_file = [".gdbuild"],
         ),
-        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC),
+        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC + " Precision, thread support and Web dynamic linking are derived from build_options. Explicit declarations for these capabilities must agree."),
         "modules": attr.label_list(
             doc = "Additional Godot engine module source targets supplied to the engine build.",
             allow_files = True,

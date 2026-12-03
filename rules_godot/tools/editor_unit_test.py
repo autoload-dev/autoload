@@ -2,18 +2,21 @@
 import json
 import os
 from pathlib import Path
+import struct
 from subprocess import CompletedProcess
 import tempfile
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from editor import (
+from autoload_rules_godot_tools import bindings, editor
+from autoload_rules_godot_tools.editor import (
     _apply_edits,
     _check_report,
     _digest,
     _generated_sidecars,
     _import_members,
+    _read_export_metadata,
     _sections,
     _set_settings,
     _snapshot_edits,
@@ -21,6 +24,7 @@ from editor import (
     _view,
     editor_test,
 )
+from autoload_rules_godot_tools.pack import collect
 
 
 class EditorDriverTest(unittest.TestCase):
@@ -112,6 +116,33 @@ class EditorDriverTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, rf"res://icon\.png: .*\['{texture_format}'\]"):
                     _import_members(self.base, source, {"texture_formats": [other_profile]})
 
+    def test_export_checks_feature_specific_main_scene_references(self):
+        def blob(data):
+            return struct.pack("<I", len(data)) + data
+
+        settings = {
+            "_custom_features": "night",
+            "application/run/main_scene": "res://day.tscn",
+            "application/run/main_scene.night": "res://night.tscn",
+        }
+        project_binary = b"ECFG" + struct.pack("<I", len(settings)) + b"".join(
+            blob(key.encode()) + blob(struct.pack("<I", 4) + blob(value.encode()))
+            for key, value in settings.items()
+        )
+        inventory = {"profile": {"feature_tags": ["night"]}, "references": [], "uids": {}}
+        payloads = {"res://project.binary": project_binary, "res://day.tscn": b""}
+        owners = {"res://project.binary": ["//:export"]}
+        with self.assertRaisesRegex(ValueError, r"res://project\.binary refers to missing res://night\.tscn"):
+            _read_export_metadata(inventory, payloads, owners)
+
+        inventory["references"].clear()
+        payloads["res://night.tscn"] = b""
+        _read_export_metadata(inventory, payloads, owners)
+        self.assertEqual(inventory["references"], [
+            {"source": "res://project.binary", "path": "res://day.tscn", "kind": "static"},
+            {"source": "res://project.binary", "path": "res://night.tscn", "kind": "static"},
+        ])
+
     def test_reports_require_an_executed_case_and_fail_on_assertion(self):
         report = self.base / "report.xml"
         for xml in ["<testsuite/>", "<testsuites><testsuite><testcase><skipped/></testcase></testsuite></testsuites>"]:
@@ -147,10 +178,10 @@ class EditorDriverTest(unittest.TestCase):
                 request = {"editor": "editor", "adapter": "adapter", "adapter_manages_selection": opted_in}
                 with (
                     patch.dict(os.environ, {"TEST_TOTAL_SHARDS": shards}, clear=True),
-                    patch("editor._view"),
-                    patch("editor._verify_version"),
-                    patch("editor._runfile", side_effect=Path),
-                    patch("editor.subprocess.run", side_effect=adapter),
+                    patch.object(editor, "_view"),
+                    patch.object(editor, "_verify_version"),
+                    patch.object(editor, "_runfile", side_effect=Path),
+                    patch.object(editor.subprocess, "run", side_effect=adapter),
                 ):
                     if isinstance(expected, str):
                         with self.assertRaisesRegex((ValueError, ET.ParseError), expected):
@@ -183,9 +214,9 @@ class EditorDriverTest(unittest.TestCase):
             }],
         }
         with (
-            patch("editor._host_identity", return_value=("linux", "x86_64")),
-            patch("editor._editor_precision", return_value="single"),
-            patch("bindings.verify_library"),
+            patch.object(editor, "_host_identity", return_value=("linux", "x86_64")),
+            patch.object(editor, "_editor_precision", return_value="single"),
+            patch.object(bindings, "verify_library"),
         ):
             _view(root, request, Path, "import")
         self.assertEqual((root / "addons/demo/libsnapshot.so").read_bytes(), b"snapshot")
@@ -199,10 +230,54 @@ class EditorDriverTest(unittest.TestCase):
         manifest.write_text(json.dumps({"schema": 1, "entries": [
             {"file": "../manifest.json", "path": "res://ok", "sha256": "0" * 64},
         ]}))
-        with self.assertRaisesRegex(ValueError, "invalid project path"):
+        with self.assertRaisesRegex(ValueError, "invalid relative path"):
             _stage(root, {"entries": [], "manifests": [
                 {"tree": str(tree), "manifest": str(manifest), "owner": "//:test"},
             ]}, Path)
+
+    def test_asset_set_contract_agrees_with_pack(self):
+        project = self.base / "project"
+        project.mkdir()
+        tree = self.base / "tree"
+        tree.mkdir()
+        (tree / "source.txt").write_bytes(b"fixture")
+        manifest = self.base / "assets.json"
+        request = {"entries": [], "manifests": [
+            {"tree": str(tree), "manifest": str(manifest), "owner": "//:assets"},
+        ]}
+        row = dict(file="source.txt", path="res://asset.txt", sha256=_digest(b"fixture"))
+        manifest.write_text(json.dumps(dict(schema=1, entries=[row])))
+        _stage(project, request, Path)
+        paths, _ = collect(request)
+        self.assertEqual((project / "asset.txt").read_bytes(), paths[row["path"]].read_bytes())
+
+        invalid = [
+            ('{"schema":true,"entries":[]}', "schema-1"),
+            ('{"schema":1,"schema":1,"entries":[]}', "duplicate JSON member: schema"),
+            (json.dumps(dict(schema=1, entries=[dict(row, sha256=None)])), "SHA-256 disagrees"),
+            (json.dumps(dict(schema=1, entries=[])), "manifest differs from tree"),
+            (json.dumps(dict(schema=1, entries=[dict(row, replaces=None)])), "invalid import replacement"),
+        ]
+        for contents, error in invalid:
+            manifest.write_text(contents)
+            for consumer in (lambda: _stage(project, request, Path), lambda: collect(request)):
+                with self.subTest(error=error), self.assertRaisesRegex(ValueError, f"//:assets: .*assets.json: .*{error}"):
+                    consumer()
+
+    def test_editable_alias_requires_unique_path_only_for_writeback(self):
+        project = self.base / "project"
+        project.mkdir()
+        source = self.base / "source.txt"
+        source.write_bytes(b"fixture")
+        request = {"entries": [
+            dict(file=str(source), owner="//:aliases", path=f"res://{name}", edit="source.txt")
+            for name in ("first.txt", "second.txt")
+        ], "manifests": []}
+        _stage(project, request, Path)
+        self.assertEqual((project / "first.txt").read_bytes(), (project / "second.txt").read_bytes())
+        with self.assertRaisesRegex(ValueError, r"source.txt.*res://first.txt.*res://second.txt"):
+            _stage(project, request, Path, writeback=True)
+        self.assertEqual(source.read_bytes(), b"fixture")
 
 
 if __name__ == "__main__":

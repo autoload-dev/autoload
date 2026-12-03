@@ -123,7 +123,7 @@ android_bundle_test = rule(
             doc = "Android target platform for the bundle. Unset, the bundle inherits the invocation's configuration.",
         ),
         "native_activity": attr.string(
-            doc = "Activity declared by a native Android host. Selects the assets.sparsepck layout used by godot_android_assets.",
+            doc = "Activity declared by a native Android host. Selects the native host's assets.sparsepck layout.",
         ),
         "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
         "bundletool": attr.label(

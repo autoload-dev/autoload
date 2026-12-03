@@ -19,6 +19,8 @@ bazel test //tests/api:contract_test
 The test compares the reviewed rule and macro names, explicit attribute names
 and defaults, types, and provider fields with the actual entry points.
 Stardoc supplies the types and defaults of rules and symbolic macros. The
+test checks that the content, editor, and pack-test rules and their explicit
+attributes have documentation, along with all public provider fields. The
 test also checks which engine attributes may use `select()`. It reads the
 Android definitions directly because their upstream implementation library
 is private, and checks that the runtime macro inherits `aar_import` with
