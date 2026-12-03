@@ -1,0 +1,27 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="GDScript" id="GDScript_valid"]
+script/source = "@tool
+extends Node
+
+static func _static_init() -> void:
+    var file := FileAccess.open(\"res://embedded-static.marker\", FileAccess.WRITE)
+    if file != null:
+        file.store_line(\"ran static initializer\")
+
+func _init() -> void:
+    var file := FileAccess.open(\"res://embedded-init.marker\", FileAccess.WRITE)
+    if file != null:
+        file.store_line(\"ran constructor\")
+
+func _ready() -> void:
+    var file := FileAccess.open(\"res://embedded-ready.marker\", FileAccess.WRITE)
+    if file != null:
+        file.store_line(\"ran ready callback\")
+
+func value() -> Array[int]:
+    return [17]
+"
+
+[node name="Main" type="Node"]
+script = SubResource("GDScript_valid")

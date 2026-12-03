@@ -1,0 +1,41 @@
+load("//godot:defs.bzl", "godot_pack", "godot_project")
+
+godot_project(
+    name = "game",
+    srcs = ["main.tscn"],
+)
+
+godot_project(
+    name = "broken_game",
+    srcs = [
+        "broken.tres",
+        "broken.tscn",
+        "broken_script.tres",
+        "main.tscn",
+    ],
+)
+
+godot_pack(
+    name = "strict",
+    project = ":game",
+)
+
+godot_pack(
+    name = "broken",
+    project = ":broken_game",
+    tags = ["manual"],
+)
+
+godot_pack(
+    name = "warnings",
+    gdscript_errors = "warn",
+    project = ":broken_game",
+    tags = ["manual"],
+)
+
+godot_pack(
+    name = "off",
+    gdscript_errors = "off",
+    project = ":broken_game",
+    tags = ["manual"],
+)

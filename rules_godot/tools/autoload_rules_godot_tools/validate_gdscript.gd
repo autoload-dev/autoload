@@ -19,11 +19,17 @@ func _check() -> void:
     var loaded: Array[Resource] = []
     var missing: Array[String] = []
     for path: String in paths:
-        var script := ResourceLoader.load(path, "GDScript")
-        if script == null:
+        # Loading the text resource compiles its built-in GDScripts.
+        # PackedScene stays a resource, so its nodes are never instantiated here.
+        var resource := ResourceLoader.load(path)
+        if resource == null:
             missing.append(path)
         else:
-            loaded.append(script)
+            if resource is GDScript and path.ends_with(".tres"):
+                # The text loader assigns a root resource's path after setting
+                # its source. Reload now to get path-attributed diagnostics.
+                resource.reload()
+            loaded.append(resource)
 
     var report := FileAccess.open(args[1], FileAccess.WRITE)
     if report == null:

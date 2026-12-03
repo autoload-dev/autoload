@@ -14,15 +14,19 @@ _SCRIPT_ERROR = re.compile(
     r"(?m)^SCRIPT ERROR: ((?:Parse|Compile)(?: Error)?: [^\n]+)\n"
     r"[^\S\n]*at: [^\n]+ \((res://[^\n]+):(\d+)\)"
 )
-_EMBEDDED_SOURCE = re.compile(r"(?m)^(script/source\s*=\s*)(" + _CFG_STRING + ")")
+_EMBEDDED_SOURCE = re.compile(r"(?m)^([ \t]*script/source\s*=\s*)(" + _CFG_STRING + ")")
+
+
+def containing_resource(path):
+    return path.partition("::")[0]
 
 
 def without_tool_annotation(text):
     if not re.search(r"@\s*tool\b", text):
         return text
     # The editor may load a PackedScene during analysis and inspect its
-    # scripts. Keep @tool code inert in that scratch filesystem. The parser
-    # receives the original source through didOpen.
+    # scripts. Keep @tool code inert in the scratch filesystem while
+    # preserving script line numbers for diagnostics.
     edits = []
     previous = None
     for token in _GD_TOKEN.finditer(text):
@@ -91,7 +95,7 @@ def analyze(editor, root, scripts, scratch):
         raise ValueError(f"Godot GDScript validation did not complete (status {result.returncode}):\n{output.strip()}")
     observed = json.loads(report.read_bytes())
     diagnostics = {(path, int(line), message) for message, path, line in _SCRIPT_ERROR.findall(output)}
-    unexplained = set(observed["missing"]) - {path for path, _, _ in diagnostics}
+    unexplained = set(observed["missing"]) - {containing_resource(path) for path, _, _ in diagnostics}
     if observed["checked"] != len(scripts) or unexplained:
         raise ValueError(f"Godot did not check every GDScript source: {', '.join(sorted(unexplained))}\n{output.strip()}")
     return sorted(diagnostics)

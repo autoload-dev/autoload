@@ -280,13 +280,18 @@ game. The editor's own project plugins and GDScript tool callbacks are disabled
 in this validation view. For a DLC against an archived inventory, give
 `validation_base` the matching released PCK when checking its scripts.
 The export path uses its selected editor and prepared project view. The
-checks cover standalone GDScript files. Godot's own import and export errors
-can also prevent a pack from being produced.
+checks cover standalone GDScript files and GDScript embedded in text
+`.tscn` and `.tres` resources. Embedded diagnostics include the resource
+path, the subresource ID when present and the line in the script. Scripts
+available only in binary resources fall outside the check. Godot's own import
+and export errors can also prevent a pack from being produced.
 
 Build [the strict content example](../examples/strict_content/BUILD.bazel)
 with `bazel build //examples/strict_content:strict`. Its `:broken` variant
 reports all three problems and fails. `:warnings` reports them and emits a
 pack. `:type_only` and `:deps_only` show independent settings.
+The [embedded-only example](../examples/strict_content/embedded/BUILD.bazel)
+has the equivalent type-check variants for text scenes and resources.
 
 For a Gazelle-managed target, regenerate its `deps` after changing static
 references. In Autoload's `examples/` and `e2e/`, run

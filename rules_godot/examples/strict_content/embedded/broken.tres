@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[sub_resource id="GDScript_wrong_type" type="GDScript"]
+script/source = "extends Resource
+
+func value() -> Array[int]:
+    return \"wrong\"
+"
+
+[resource]

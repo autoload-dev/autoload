@@ -723,15 +723,7 @@ def pack(request, *, sandbox_roots=None):
         from autoload_rules_godot_tools.content_validation import ContentValidation
         validation = ContentValidation(spec)
         validation.dependencies(owners, payloads.__getitem__, scanned=(uids, classes, refs))
-        if spec["modes"]["gdscript_errors"] != "off" and any(path.endswith(".gd") for path in files):
-            base_pck = spec.get("base_pck")
-            if against and not base_pck:
-                raise ValueError(f"{spec['owner']}: GDScript validation requires the base project. Set validation_base to the PCK matching the archived against inventory.")
-            if base_pck:
-                with Path(base_pck).open("rb") as handle:
-                    if hashlib.file_digest(handle, "sha256").hexdigest() != prior["pck_sha256"]:
-                        raise ValueError(f"{spec['owner']}: the validation base PCK does not match the against inventory.")
-            validation.scripts(owners, spec["editor"], payloads=payloads, base_pck=base_pck, bindings=spec.get("bindings", ()))
+        validation.scripts(owners, spec.get("editor"), payloads=payloads, base_inventory=prior if against else None, bindings=spec.get("bindings", ()))
         validation.finish()
     inventory = inventory_for(payloads, owners, profile, request["requires"], validate_ownership=not against, scanned=(uids, classes, refs))
     if against:

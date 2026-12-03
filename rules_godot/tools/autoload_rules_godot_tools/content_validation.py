@@ -1,6 +1,7 @@
 """Check the direct Bazel content graph and run Godot's GDScript compiler."""
 
 from collections import defaultdict
+import hashlib
 from pathlib import Path
 import re
 import sys
@@ -29,6 +30,10 @@ _RESOURCE_CALLS = {"change_scene_to_file", "load", "preload"}
 _FILE_READS = {"file_exists", "get_file_as_bytes", "get_file_as_string", "get_md5", "get_sha256"}
 _LOCAL_DECLARATIONS = {"class", "const", "enum", "for", "func", "signal", "var"}
 _TEXT_EXTENSIONS = {"gd", "gdshader", "gdshaderinc", "godot", "import", "remap", "tscn", "tres", "uid"}
+_EMBEDDED_GDSCRIPT = re.compile(
+    rb'(?m)^(?:\xef\xbb\xbf)?[ \t]*\[(?:sub_resource|gd_resource)(?:[ \t]+\w+[ \t]*=[ \t]*"(?:\\.|[^"\\\r\n])*")*'
+    rb'[ \t]+type[ \t]*=[ \t]*"GDScript"(?=[ \t\]])'
+)
 
 
 def _literal_path(token, source):
@@ -122,7 +127,7 @@ def _extra_edges(source, data, classes):
         return paths, set(), any(path is None for path, _ in paths)
     if kind in ("tscn", "tres"):
         # An embedded script can discover resources outside the ext_resource table.
-        opaque = bool(re.search(rb'(?m)^\[sub_resource type="(?:GDScript|CSharpScript)"', data))
+        opaque = bool(_EMBEDDED_GDSCRIPT.search(data) or re.search(rb'(?m)^\[sub_resource type="CSharpScript"', data))
         return set(), _resource_strings(data.decode("utf-8-sig"), source), opaque
     if kind in ("import", "remap"):
         return set(), set(), False
@@ -233,15 +238,34 @@ class ContentValidation:
                         "Remove it from deps or move it to runtime_deps if it must ship.",
                     )
 
-    def scripts(self, owners, editor, *, root=None, payloads=None, base_pck=None, bindings=()):
+    def scripts(self, owners, editor, *, root=None, payloads=None, base_inventory=None, bindings=()):
         if self.modes["gdscript_errors"] == "off":
             return
-        scripts = sorted(p for p in owners if p.endswith(".gd") and not p.startswith("res://.godot/"))
+        read = payloads.__getitem__ if root is None else lambda path: (root / path[6:]).read_bytes()
+        scripts = sorted(
+            path for path in owners if not path.startswith("res://.godot/") and (
+                path.endswith(".gd") or
+                path.endswith((".tscn", ".tres")) and _EMBEDDED_GDSCRIPT.search(read(path))
+            )
+        )
         if not scripts:
             return
+        if error := self.spec.get("editor_capability_error"):
+            raise ValueError(error)
+
+        base_pck = self.spec.get("base_pck")
+        if base_inventory is not None:
+            if not base_pck:
+                raise ValueError(
+                    f"{self.spec['owner']}: GDScript validation requires the base project. "
+                    "Set validation_base to the PCK matching the archived against inventory."
+                )
+            with Path(base_pck).open("rb") as handle:
+                if hashlib.file_digest(handle, "sha256").hexdigest() != base_inventory["pck_sha256"]:
+                    raise ValueError(f"{self.spec['owner']}: the validation base PCK does not match the against inventory.")
 
         from autoload_rules_godot_tools.editor import _install_editor_bindings
-        from autoload_rules_godot_tools.gdscript_validation import analyze
+        from autoload_rules_godot_tools.gdscript_validation import analyze, containing_resource
         from autoload_rules_godot_tools.pack import inspect_pck
 
         with tempfile.TemporaryDirectory(prefix="godot-validate-", dir=Path.cwd()) as temp:
@@ -269,9 +293,10 @@ class ContentValidation:
             except (OSError, ValueError) as error:
                 raise ValueError(f"{self.spec['owner']}: {error}") from error
             for path, line, message in diagnostics:
-                if path not in owners:
+                source = containing_resource(path)
+                if source not in owners:
                     continue
-                labels = ", ".join(owners[path])
+                labels = ", ".join(owners[source])
                 self.report(
                     "gdscript_errors",
                     f"{labels}: {path}:{line}: {message} Correct the script's GDScript types or syntax.",

@@ -45,11 +45,14 @@ def _pack(ctx):
     spec = dict(description(c), profile = profile_json(profile), against = prior.path if prior else None, pck = pck.path, inventory = inventory.path, validation = validation)
     files = [prior] if prior else []
     tools = []
-    if validation and ctx.attr.gdscript_errors != "off" and (spec["manifests"] or any([e["path"].endswith(".gd") for e in spec["entries"]])):
+    if validation and ctx.attr.gdscript_errors != "off" and (spec["manifests"] or any([e["path"].endswith((".gd", ".tscn", ".tres")) for e in spec["entries"]])):
         ed = ctx.attr.editor[GodotEditorInfo]
         missing = [c for c in spec["requires"] if c.startswith("class:") and c not in ed.capabilities]
         if missing:
-            fail("%s: editor %s lacks %s. Set editor to a Godot editor that provides those classes." % (ctx.label, ctx.attr.editor.label, ", ".join(missing)))
+            message = "%s: editor %s lacks %s. Set editor to a Godot editor that provides those classes." % (ctx.label, ctx.attr.editor.label, ", ".join(missing))
+            if any([e["path"].endswith(".gd") for e in spec["entries"]]):
+                fail(message)
+            validation["editor_capability_error"] = message
         if not ed.tool or not ed.tool.executable:
             fail("%s: editor %s must provide an executable GodotEditorInfo.tool." % (ctx.label, ctx.attr.editor.label))
         tools.append(ed.tool)
