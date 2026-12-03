@@ -201,13 +201,15 @@ Size says nothing about the cost of a test's build, so it does not select the fa
 test whose build or run starts a Godot process carries the `godot_process` tag, which
 `godot_test` and the test operations built on it add themselves
 ([godot-process-tests-tagged](conventions.md#godot-process-tests-tagged)); the fast tests,
-`bazel test --config=fast //...` in the root module and the ruleset, which `aspect check` and
-the pre-push hook run, are every other test but those tagged `android`, `ios` or
+`bazel test --config=fast --target_pattern_file=root.targets`, which `aspect check` and
+the pre-push hook run for the root and add-on modules, are every other test but those tagged
+`android`, `ios` or
 `emscripten`: the last resolve the web's Emscripten toolchain, whose SDK the pre-push hook
 on a fresh machine would otherwise download. The `smoke` tag marks the few integration tests
 that run with them anyway, as Bazel's encyclopedia defines it: run before committing code
 changes. A smoke test carries no `godot_process` tag. Keep it to an end-to-end path whose
-failure the other fast tests would miss.
+failure the other fast tests would miss. The ruleset snapshot has a separate fixture-independent
+test selection in `aspect work ruleset:fast`.
 
 ## Ruleset and consumer modules
 

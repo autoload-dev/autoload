@@ -6,8 +6,8 @@ shares.
 import unittest
 
 from tools.addons.modules import ROOT
-from tools.addons.registry import RULESET_METADATA
 from tools.addons.new import generate
+from tools.addons.registry import RULESET_METADATA
 from tools.conventions.rules.shared_module_files_as_generated import SharedModuleFiles
 from tools.conventions.test_support import RepositoryTest
 

@@ -14,7 +14,6 @@ godot_content(
     prefix = "main",
     deps = [
         "@autoload_firebase//analytics",
-        "@autoload_firebase//core",
         "@autoload_firebase//firestore",
     ],
 )

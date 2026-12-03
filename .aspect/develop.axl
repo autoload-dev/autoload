@@ -5,17 +5,12 @@ The repository's development verbs, which a developer, the Git hooks and CI shar
 runs one tier of tests; `aspect fix` formats the changed files and regenerates what the
 checks compare. Each is a thin layer over Bazel targets and the `.bazelrc` configs `check`
 and `fast`. The root module builds the add-on modules and consumers. `ruleset:fast`
-verifies the upstream snapshot in its own workspace. The embedded ruleset also runs its
-own checks while its workspace is present.
+verifies the upstream snapshot in its own workspace.
 """
 
 load("./work.axl", "python", "run", "run_work", "spawn")
 
-# Remove the embedded workspace checks when the legacy ruleset directory is deleted.
-_EMBEDDED_RULESET = "rules_godot"
-
-# The checks that are no Bazel tests, since they read the whole checkout: tools that
-# `bazel run` starts in the root module, each over every module.
+# The checks that read the checkout and run as tools in the root module.
 TOOL_CHECKS = [
     # The BUILD declarations that Gazelle generates (tools/gazelle).
     "//tools/gazelle:check",
@@ -24,7 +19,7 @@ TOOL_CHECKS = [
     "//tools/conventions",
 ]
 
-# `bazel test` with no test among the targets, such as a tier a workspace has none of.
+# `bazel test` with no tests selected.
 _NO_TESTS = 4
 
 # The test tiers, each a config of shared.bazelrc: `fast` leaves out the tests that start a
@@ -34,56 +29,20 @@ TIERS = ["fast", "all"]
 # The argument that lets a task's steps go on after one fails.
 KEEP_GOING = args.boolean(default = False, short = "k", description = "Run every step even after one fails")
 
-def _has_embedded_ruleset(ctx: TaskContext) -> bool:
-    root = ctx.std.env.aspect_root_dir()
-    return ctx.std.fs.exists(root + "/" + _EMBEDDED_RULESET + "/MODULE.bazel")
-
-def _targets(workspace: str):
-    """A workspace's targets: the ruleset's own, the root module's with the add-on modules'.
-
-    The root module builds, tests and lints the add-on modules from there; its target
-    patterns are generated with their declarations (root.targets, tools/addons/declarations.py).
-    """
-    if workspace != ".":
-        return ["--", "//..."]
-    return ["--target_pattern_file=root.targets"]
-
-def _first_failure(codes, ignored = []) -> int:
-    """The first exit code that is neither 0 nor ignored, else 0."""
-    return ([code for code in codes if code != 0 and code not in ignored] + [0])[0]
-
-def bazel(ctx: TaskContext, command: str, flags, env = {}, parallel = True) -> int:
-    """Run a Bazel command with the flags over every workspace's patterns.
-
-    The workspaces have servers of their own, so their commands may run side by side.
+def bazel(ctx: TaskContext, command: str, flags, env = {}) -> int:
+    """Run Bazel over the root and add-on modules' generated target patterns.
 
     Args:
         ctx: the running task's context.
         command: the Bazel command, such as `build` or `test`.
         flags: the flags of the command.
         env: variables of the command's environment.
-        parallel: whether the workspaces run at once, or one after the other, as CI's do:
-            two servers that fetch the same repository at once into a shared repository
-            contents cache can fail to move it there.
 
     Returns:
-        0, or the first workspace's failing exit code.
+        The command's exit code, treating an empty test selection as success.
     """
-    codes = []
-    children = []
-    workspaces = ["."] + ([_EMBEDDED_RULESET] if _has_embedded_ruleset(ctx) else [])
-    for workspace in workspaces:
-        child = spawn(ctx, "bazel", [command] + list(flags) + _targets(workspace), env = env, directory = workspace)
-        if parallel:
-            children.append(child)
-        else:
-            codes.append(child.wait().code)
-    codes += [child.wait().code for child in children]
-    return _first_failure(codes, ignored = [_NO_TESTS])
-
-def bazel_tests(ctx: TaskContext, flags) -> int:
-    """Run `bazel test` with the flags over every workspace's patterns at once."""
-    return bazel(ctx, "test", flags)
+    code = run(ctx, "bazel", [command] + list(flags) + ["--target_pattern_file=root.targets"], env = env)
+    return 0 if command == "test" and code == _NO_TESTS else code
 
 def tool_checks(ctx: TaskContext) -> int:
     """Run the checks that are no Bazel tests at once, each to its end.
@@ -91,9 +50,9 @@ def tool_checks(ctx: TaskContext) -> int:
     Returns:
         0, or the first failing check's exit code.
     """
-    targets = TOOL_CHECKS + (["//tools/gazelle:rules_godot_check"] if _has_embedded_ruleset(ctx) else [])
-    children = [spawn(ctx, "bazel", ["run", target]) for target in targets]
-    return _first_failure([child.wait().code for child in children])
+    children = [spawn(ctx, "bazel", ["run", target]) for target in TOOL_CHECKS]
+    codes = [child.wait().code for child in children]
+    return ([code for code in codes if code != 0] + [0])[0]
 
 def steps(ctx: TaskContext, steps):
     """Run named steps in order; stop at the first failure unless asked to keep going.
@@ -144,7 +103,7 @@ def run_checks(ctx: TaskContext, every: bool):
     return steps(ctx, [
         ("format", lambda: run(ctx, aspect, ["format", "--severity=fail"] + scope)),
         ("lint", lambda: file_lint(ctx, scope)),
-        ("bazel", lambda: bazel_tests(ctx, ["--config=check", "--config=fast"])),
+        ("bazel", lambda: bazel(ctx, "test", ["--config=check", "--config=fast"])),
         ("ruleset", lambda: run_work(ctx, "ruleset:fast")),
         ("tools", lambda: tool_checks(ctx)),
         ("code-health", lambda: run(ctx, aspect, ["code-health", "--if-available"])),
@@ -166,25 +125,24 @@ def _ci_steps(ctx: TaskContext, host: str):
     """A host's CI job: on Linux every check and the lint, then the host's tests and self-test.
 
     On Linux every check and the lint run first, on macOS the registry test modules last.
-    The tests are those of the active workspaces that the host's config `ci-<host>` selects
-    (shared.bazelrc); the add-on generator's self-test tests a fresh module the same way.
+    The host's config `ci-<host>` selects the tests of the root and add-on modules.
+    The ruleset snapshot and a freshly generated add-on have their own test runs.
     """
     linux = host == "linux"
 
-    # The ruleset's tests include its Android packaging tests, and analysing its
-    # targets needs the NDK, so both hosts' Bazel commands need the pinned SDK, which the
-    # setup provisions; the Aspect CLI's environment keeps ANDROID_HOME empty until then
+    # Both hosts need the pinned SDK to analyse Android packaging targets. Setup provisions
+    # it, and the Aspect CLI's environment keeps ANDROID_HOME empty until then
     # (.aspect/config.axl).
     android = {"ANDROID_HOME": ctx.std.env.var("ANDROID_SDK_ROOT") or ""}
     checks = [
         # The formatter on the whole tree, then the checks that are no Bazel tests.
         ("format", lambda: run(ctx, ctx.std.env.current_exe(), ["format", "--scope=all", "--severity=fail"])),
         ("tools", lambda: tool_checks(ctx)),
-        ("lint", lambda: bazel(ctx, "build", ["--config=lint"], env = android, parallel = False)),
+        ("lint", lambda: bazel(ctx, "build", ["--config=lint"], env = android)),
         ("file-lint", lambda: file_lint(ctx, ["--scope=all"])),
     ]
     return steps(ctx, [("android-setup", lambda: run_work(ctx, "android:setup"))] + (checks if linux else []) + [
-        ("tests", lambda: bazel(ctx, "test", ["--config=ci-" + host], env = android, parallel = False)),
+        ("tests", lambda: bazel(ctx, "test", ["--config=ci-" + host], env = android)),
         ("ruleset", lambda: run_work(ctx, "ruleset:fast")),
         ("selftest", lambda: run_work(ctx, "addon-template")),
     ] + ([] if linux else [
@@ -220,12 +178,12 @@ source_engine = task(
 )
 
 def _test_impl(ctx: TaskContext) -> int:
-    status = bazel_tests(ctx, ["--config=" + ctx.args.tier])
+    status = bazel(ctx, "test", ["--config=" + ctx.args.tier])
     return status or run_work(ctx, "ruleset:fast")
 
 tests = task(
     implementation = _test_impl,
-    summary = "Run a tier of tests in the root module and the ruleset: fast (default) or all this host can run.",
+    summary = "Run the selected root and add-on tests and the ruleset snapshot's fast tests.",
     args = {
         "tier": args.string(default = "fast", values = TIERS, description = "fast: every test that starts no Godot process; all: every test"),
     },
@@ -237,9 +195,6 @@ def _fix_impl(ctx: TaskContext):
         ("format", lambda: run(ctx, aspect, ["format", "--severity=info"])),
         # The BUILD declarations Gazelle generates for the Godot consumers.
         ("gazelle", lambda: run(ctx, "bazel", ["run", "//tools/gazelle:update"])),
-    ] + ([
-        ("gazelle-embedded", lambda: run(ctx, "bazel", ["run", "//tools/gazelle:rules_godot"])),
-    ] if _has_embedded_ruleset(ctx) else []) + [
         ("generate", lambda: run(ctx, aspect, ["generate"])),
     ])
 

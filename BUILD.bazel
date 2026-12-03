@@ -7,7 +7,6 @@
 # gazelle:resolve godot class AppAuthLogin @autoload_app_auth//app_auth
 # gazelle:resolve godot class AppAuthResult @autoload_app_auth//app_auth
 # gazelle:resolve godot class FirebaseAnalytics @autoload_firebase//analytics
-# gazelle:resolve godot class FirebaseCore @autoload_firebase//core
 # gazelle:resolve godot class FirebaseFirestore @autoload_firebase//firestore
 # gazelle:resolve godot class FirestoreTask @autoload_firebase//firestore
 # gazelle:resolve godot class GdUnitTestSuite @autoload_gdunit//gdunit

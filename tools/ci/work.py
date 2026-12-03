@@ -77,8 +77,10 @@ WORK = (
         "ruleset:fast",
         RULESET_DIR,
         (
-            "bazel test //tests/api:contract_test //tests/pack:pack_test"
-            " //tests/native_symbols:descriptor_test //tools:editor_unit_test",
+            (
+                "bazel test //tests/api:contract_test //tests/pack:pack_test"
+                " //tests/native_symbols:descriptor_test //tools:editor_unit_test"
+            ),
         ),
     ),
     # The add-on generator's self-test: a fresh module from the template, whose tests this

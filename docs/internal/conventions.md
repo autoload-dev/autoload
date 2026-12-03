@@ -593,8 +593,8 @@ Starlark files are outside it.
 
 **Tests that start a Godot process carry the `godot_process` tag.** A Godot process, in the
 test's build or in the test itself, is what makes a test expensive to rerun; the fast tests
-(`--config=fast` of the root module and the ruleset, which `aspect check` runs) are every
-test without the tag.
+selected by `--config=fast` omit that tag when `aspect check` tests the root and add-on
+modules. The ruleset snapshot uses the explicit `ruleset:fast` selection.
 A smoke test starts one and still runs with the fast tests, so it carries no tag; analysis
 tests start none, and `manual` tests run only when named.
 

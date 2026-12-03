@@ -12,10 +12,9 @@ permissions:
 
 # Every run runs every host's job; Bazel's caches keep unchanged work cheap. Each job runs
 # `aspect ci <host>` (.aspect/develop.axl): on Linux every check, then every test of the
-# root module and the ruleset that the host's config `ci-<host>` selects by tag
-# (shared.bazelrc), plus the replacement snapshot's fixture-independent tests.
-# The source engines run in a workflow of
-# their own (source-engine.yml). The macOS job runs on the self-hosted macos-ci runners, which keep
+# root and add-on modules that the host's config `ci-<host>` selects by tag (shared.bazelrc),
+# plus the ruleset snapshot's fixture-independent tests. The source engines run in their own
+# workflow (source-engine.yml). The macOS job runs on the self-hosted macos-ci runners, which keep
 # their repository cache and Bazel servers between jobs and share a Bazel cache server with
 # their host.
 # Policy: docs/internal/verification-platforms.md#apple-hosts.
@@ -58,8 +57,7 @@ jobs:
           persist-credentials: false
       - name: Set up repository
         uses: ./.github/actions/setup
-      # A stale MODULE.bazel.lock fails every Bazel command of the job, in the root
-      # module and the ruleset, rather than be rewritten (--config=ci, shared.bazelrc).
+      # Root Bazel commands fail on a stale MODULE.bazel.lock (--config=ci, shared.bazelrc).
       - name: Check MODULE.bazel.lock
         run: echo "common --config=ci" > ci.bazelrc
       - name: Run the host's job
