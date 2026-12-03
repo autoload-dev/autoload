@@ -24,8 +24,10 @@ PROCESS_INPUTS = (
     "kind('^(" + "|".join(sorted(PROCESS_RULES)) + ") rule$', deps($tests))",
     # Existing legacy tests still reach these toolchain types. Select matching graph nodes
     # so query works even in modules with no apparent repository for the embedded ruleset.
-    "filter('(/godot:(editor|runtime)_toolchain_type|"
-    "/godot/private/config:target_execution_toolchain_type)$', deps($tests))",
+    (
+        "filter('(/godot:(editor|runtime)_toolchain_type|"
+        "/godot/private/config:target_execution_toolchain_type)$', deps($tests))"
+    ),
 )
 
 # Analysis tests, rules_testing's and those tagged analysis_only that read what analysis

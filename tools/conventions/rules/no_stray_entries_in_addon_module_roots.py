@@ -4,7 +4,7 @@ files and lock file, its add-ons, third_party/, tests/, bcr/ and packages that a
 file outside them names by label.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from pathlib import Path
 
 from tools.addons.modules import module_name
@@ -16,7 +16,7 @@ from tools.conventions.addon_modules import (
     module_files,
     names_package,
 )
-from tools.conventions.context import BUILD_FILES, Context, Workspace
+from tools.conventions.context import Call, Context, Workspace
 from tools.conventions.framework import Finding, RuleInfo
 from tools.setup.modules import BCR
 
@@ -56,27 +56,31 @@ def referenced_by_label(workspace: Workspace, module: Path, package: Path) -> bo
     return False
 
 
+def addon_directories(calls: Iterable[Call]) -> frozenset[Path]:
+    """An add-on declares a GDExtension or a target named like its directory."""
+    directories = set()
+    for call in calls:
+        directory = Path(call.location.path).parent
+        if call.kind == "godot_gdextension" or call.literal_name == directory.name:
+            directories.add(directory)
+    return frozenset(directories)
+
+
 def allowed_entry(
     workspace: Workspace,
     module: Path,
     entry: tuple[str, bool],
-    names: Mapping[str, frozenset[str | None]],
+    addons: frozenset[Path],
 ) -> bool:
-    """
-    Whether a root entry, by name and whether it is a file, is a module file, a directory
-    every module may have, an add-on, whose BUILD file declares a target named like its
-    directory, or a package that other packages load by label.
-    """
+    """Check whether an entry plays one of the roles allowed in an add-on module root."""
     name, is_file = entry
     if is_file:
         return name in ROOT_FILES
-    path = module / name
-    builds = ((path / build).as_posix() for build in BUILD_FILES)
     if name in ROOT_DIRECTORIES:
         return True
-    package = [build for build in builds if build in workspace.file_set]
-    return any(name in names.get(build, ()) for build in package) or (
-        bool(package) and referenced_by_label(workspace, module, path)
+    package = module / name
+    return workspace.has_build(package) and (
+        package in addons or referenced_by_label(workspace, module, package)
     )
 
 
@@ -88,13 +92,14 @@ class NoStrayEntriesInAddonModuleRoots:
 
     def evaluate(self, context: Context) -> Iterable[Finding]:
         workspace = context.workspace
-        names = context.target_names
+        addons = addon_directories(context.calls)
         for module in addon_module_paths(workspace):
             for entry in sorted(module_root_entries(workspace, module).items()):
-                if not allowed_entry(workspace, module, entry, names):
-                    path = module / entry[0]
-                    yield Finding(
-                        at(path),
-                        f"{path}: the module's root holds only {ROOT_ENTRIES} and "
-                        "packages that other packages load by label",
-                    )
+                if allowed_entry(workspace, module, entry, addons):
+                    continue
+                path = module / entry[0]
+                yield Finding(
+                    at(path),
+                    f"{path}: the module's root holds only {ROOT_ENTRIES} and "
+                    "packages that other packages load by label",
+                )

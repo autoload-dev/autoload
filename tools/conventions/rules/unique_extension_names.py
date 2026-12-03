@@ -1,62 +1,72 @@
 """
-unique-extension-names: no two add-on modules' extension libraries share a name, since on
-iOS it names the library's framework and an application's frameworks share one directory.
+unique-extension-names: add-on modules' GDExtensions have distinct entry symbols.
+Apple's static linkage registers every bound extension by its entry symbol.
 """
 
-from collections import defaultdict
+import ast
 from collections.abc import Iterable
 from pathlib import Path
 
-from tools.conventions.addon_modules import addon_module_paths
-from tools.conventions.context import Call, Context
+from tools.conventions.context import BUILD_FILES, Context, Location, Workspace
 from tools.conventions.framework import Finding, RuleInfo
-
-# The rule of an add-on's extension library, whose library_name, or else its name, names
-# its framework on iOS.
-LIBRARY = "godot_extension_library"
+from tools.setup.modules import is_addon_module
 
 
-def library_name(call: Call) -> str | None:
-    """The library name of the call, or None where it is no string literal."""
-    if "library_name" in call.attrs:
-        return call.literals.get("library_name")
-    return call.literal_name
+def entry_symbols(tree: ast.Module) -> Iterable[tuple[int, str | None]]:
+    """Read direct GDExtension declarations using literal symbols or local constants."""
+    constants: dict[str, str | None] = {}
+    for statement in tree.body:
+        match statement:
+            case ast.Assign(targets=[ast.Name(id=name)], value=value):
+                constants[name] = (
+                    value.value
+                    if isinstance(value, ast.Constant) and isinstance(value.value, str)
+                    else None
+                )
+            case ast.Expr(value=ast.Call(func=ast.Name(id="godot_gdextension")) as call):
+                value = next(
+                    (item.value for item in call.keywords if item.arg == "entry_symbol"),
+                    None,
+                )
+                match value:
+                    case ast.Constant(value=str(symbol)):
+                        yield call.lineno, symbol
+                    case ast.Name(id=name):
+                        yield call.lineno, constants.get(name)
+                    case _:
+                        yield call.lineno, None
 
 
-def in_modules(name: str, modules: list[Path]) -> bool:
-    return any(Path(name).is_relative_to(module) for module in modules)
-
-
-def extension_owners(
-    calls: Iterable[Call], modules: list[Path]
-) -> dict[str | None, list[Call]]:
-    """The calls in the modules that declare each extension library, by name, in their order."""
-    owners: dict[str | None, list[Call]] = defaultdict(list)
-    for call in calls:
-        if call.kind == LIBRARY and in_modules(call.location.path, modules):
-            owners[library_name(call)].append(call)
-    return owners
+def declared_entry_symbols(workspace: Workspace) -> Iterable[tuple[Location, str | None]]:
+    """Locate the entry symbols declared in BUILD files owned by add-on modules."""
+    for build in workspace.files:
+        if Path(build).name not in BUILD_FILES:
+            continue
+        if not is_addon_module(workspace.owner(build)):
+            continue
+        for line, symbol in entry_symbols(workspace.syntax(build)):
+            yield Location(build, line), symbol
 
 
 class UniqueExtensionNames:
     info = RuleInfo(
         "unique-extension-names",
-        "No two add-on modules' extension libraries share a name",
+        "Add-on modules' GDExtensions have distinct entry symbols",
     )
 
     def evaluate(self, context: Context) -> Iterable[Finding]:
-        modules = addon_module_paths(context.workspace)
-        owners = extension_owners(context.calls, modules)
-        for call in owners.pop(None, []):
-            yield Finding(
-                call.location,
-                f"cannot read the library name of this {LIBRARY}",
-                "not_checked",
-            )
-        for extension, owning in sorted(owners.items()):
-            first = owning[0].location.path
-            for call in owning[1:]:
+        owners: dict[str, str] = {}
+        for location, symbol in declared_entry_symbols(context.workspace):
+            if symbol is None:
                 yield Finding(
-                    call.location,
-                    f"extension library name {extension} is taken by {first}",
+                    location,
+                    "cannot read the entry_symbol of this godot_gdextension",
+                    "not_checked",
                 )
+            elif symbol in owners:
+                yield Finding(
+                    location,
+                    f"extension entry symbol {symbol} is taken by {owners[symbol]}",
+                )
+            else:
+                owners[symbol] = location.path

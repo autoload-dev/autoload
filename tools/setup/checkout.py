@@ -58,6 +58,7 @@ def _copy_tree(source: Path, destination: Path) -> None:
         destination,
         symlinks=False,
         ignore=shutil.ignore_patterns("*.venv"),
+        copy_function=shutil.copyfile,
         dirs_exist_ok=True,
     )
 

@@ -34,7 +34,7 @@ the check does not load (see the [rule framework](#rule-framework)).
 | [no-stray-entries-in-addon-module-roots](#no-stray-entries-in-addon-module-roots) | An add-on module's root holds only its files, add-ons and the packages others load | Required | The root entries of every add-on module | Error |
 | [no-test-only-dependencies-in-addon-modules](#no-test-only-dependencies-in-addon-modules) | Add-on modules have no regular dependency that only their tests load | Required | The regular `bazel_dep`s of every add-on module | Error |
 | [addon-module-examples-define-edit-and-pack](#addon-module-examples-define-edit-and-pack) | Every add-on module has example projects, each defining `edit` and `pack` | Required | The example projects of every add-on module | Error; computed names are reported as not checked |
-| [unique-extension-names](#unique-extension-names) | No two add-on modules' extension libraries share a name | Required | Every `godot_extension_library` call of the add-on modules | Error; computed names are reported as not checked |
+| [unique-extension-names](#unique-extension-names) | Add-on modules' GDExtensions have distinct entry symbols | Required | Direct `godot_gdextension` declarations in the add-on modules | Error; unresolved entry symbols are reported as not checked |
 | [backends-under-native](#backends-under-native) | An add-on's backends live in its `native/backends/` | Required | Every `backends/` directory | Error |
 | [no-claude-md](#no-claude-md) | Agent instructions live in `AGENTS.md` | Required | Every `CLAUDE.md` in the working tree | Error |
 | [linked-skills](#linked-skills) | Skills live in `.agents/skills` and are linked for Claude Code | Required | Every skill in `.agents/skills/` and every entry of `.claude/skills/` | Error |
@@ -406,8 +406,8 @@ root holds the template's files and its lock file, its add-ons, `third_party/` w
 makes its dependencies usable, `tests/` for module-wide unit tests, `bcr/`, and packages that
 a Starlark file outside them names by label, as `//<package>` in the module or
 `@autoload_<module>//<package>` anywhere, such as Firebase's `config`. An add-on is a
-directory whose BUILD file declares a target named like it, as the generator writes it. The
-check thus rejects directories nothing uses rather than keep a list of allowed packages.
+directory whose BUILD file declares a `godot_gdextension`, as the generator writes it, or a
+target named like the directory. The check rejects directories that match none of these roles.
 
 ## no-test-only-dependencies-in-addon-modules
 
@@ -428,11 +428,11 @@ reported as not checked.
 
 ## unique-extension-names
 
-**No two add-on modules' extension libraries share a name.** On iOS the library name of a
-`godot_extension_library`, its `library_name` or else its target name, names the library's
-framework, and an application's frameworks share one directory. The check reads the parsed
-calls of the add-on modules' BUILD files; a name that is no string literal is reported as not
-checked.
+**Add-on modules' GDExtensions have distinct entry symbols.** On iOS, statically linked
+GDExtensions are registered by their entry symbols. The check reads `entry_symbol` from
+top-level `godot_gdextension` calls in the add-on modules' BUILD files. It resolves string
+literals and local constants assigned string literals. Other expressions are reported as
+not checked.
 
 ## backends-under-native
 
