@@ -23,6 +23,14 @@ class GDScriptValidationTest(unittest.TestCase):
             for filename in _FILES:
                 source = "broken.gd" if filename == "player.gd" else filename
                 shutil.copyfile(_FIXTURE / source, root / filename)
+            # A descriptor without an editor binding can trigger a script
+            # reload during the initial resource scan.
+            (root / "unused.gdextension").write_text(
+                '[configuration]\nentry_symbol = "unused_library_init"\n'
+                '[libraries]\nlinux = "missing.so"\nmacos = "missing.dylib"\n'
+                'windows = "missing.dll"\n',
+                encoding="utf-8",
+            )
 
             check = ContentValidation(dict(
                 owner="//:test",

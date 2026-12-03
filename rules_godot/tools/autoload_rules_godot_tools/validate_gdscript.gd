@@ -2,17 +2,13 @@
 extends EditorPlugin
 
 
-func _enter_tree() -> void:
-    _check.call_deferred()
-
-
-func _check() -> void:
+func _process(_delta: float) -> void:
     # Let the editor populate its class and UID caches and prepare resources
-    # before asking the compiler to load scripts.
-    var filesystem := EditorInterface.get_resource_filesystem()
-    await get_tree().process_frame
-    while filesystem.is_scanning():
-        await get_tree().process_frame
+    # before loading scripts. An editor script reload can cancel a coroutine
+    # suspended during the scan, so check from a fresh callback each frame.
+    if EditorInterface.get_resource_filesystem().is_scanning():
+        return
+    set_process(false)
 
     var args := OS.get_cmdline_user_args()
     var paths: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
