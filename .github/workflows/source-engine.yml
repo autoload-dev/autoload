@@ -96,9 +96,11 @@ jobs:
       - name: Check MODULE.bazel.lock
         run: echo "common --config=ci" > ci.bazelrc
       # The macOS job requires Fabric for engine builds. The root bazelrc selects its Xcodes.
+      # Use uncompressed cache transfers until Fabric handles compressed engine input uploads.
       - name: Run apps with source-built engines
         env:
           AUTOLOAD_BAZEL_FLAGS: >-
             ${{ matrix.host.id == 'macos'
-            && '--strategy=GodotEngineBuild=remote --noremote_local_fallback' || '' }}
+            && '--strategy=GodotEngineBuild=remote --noremote_local_fallback --noremote_cache_compression'
+            || '' }}
         run: aspect ci source-engine --host=${{ matrix.host.id }}
