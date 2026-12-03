@@ -74,8 +74,10 @@ alias(
     tags = ["manual"],
 )
 
-# Godot 4.7.2's GridMap does not compile with 3D physics disabled. Lichtpost does not use it.
+# Omit the unused CSG and GridMap modules, which fail to build in Godot 4.7.2
+# with 3D physics disabled.
 _SLIM_RUNTIME_OPTIONS = {
+    "module_csg_enabled": "no",
     "module_gridmap_enabled": "no",
     "opengl3": "yes",
 }
