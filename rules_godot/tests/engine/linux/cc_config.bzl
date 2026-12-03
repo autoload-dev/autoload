@@ -24,14 +24,22 @@ def _config(ctx):
             action_config(action_name = cxx, enabled = True, tools = [tool(path = "second_driver")]),
             action_config(action_name = link, enabled = True, tools = [tool(path = "second_driver")]),
         ],
-        features = [feature(name = "probe_flags", enabled = True, flag_sets = [
-            flag_set(actions = [c, cxx], flag_groups = [
-                flag_group(flags = ["-m64", "-isystem", "tests/engine/linux/sysroot/include"]),
+        features = [
+            feature(name = "probe_flags", enabled = True, flag_sets = [
+                flag_set(actions = [c, cxx], flag_groups = [
+                    flag_group(flags = ["-m64", "-isystem", "tests/engine/linux/sysroot/include"]),
+                ]),
+                flag_set(actions = [link], flag_groups = [
+                    flag_group(flags = ["-m64", "-nostdlib", "-static", "-Wl,-e,_start"]),
+                ]),
             ]),
-            flag_set(actions = [link], flag_groups = [
-                flag_group(flags = ["-m64", "-nostdlib", "-static", "-Wl,-e,_start"]),
-            ]),
-        ])],
+            feature(name = "user_link_flags", enabled = True, flag_sets = [flag_set(actions = [link], flag_groups = [
+                flag_group(flags = ["%{user_link_flags}"], iterate_over = "user_link_flags", expand_if_available = "user_link_flags"),
+            ])]),
+            feature(name = "probe_link_libs", enabled = True, flag_sets = [flag_set(actions = [link], flag_groups = [
+                flag_group(flags = ["-Wl,--defsym,ordered_link_probe=1"]),
+            ])]),
+        ],
     )
 
 linux_config = rule(implementation = _config)

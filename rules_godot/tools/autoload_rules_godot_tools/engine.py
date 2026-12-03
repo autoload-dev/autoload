@@ -265,9 +265,13 @@ def _linux_compilers(spec, staging, use_llvm):
         if not program.is_file():
             raise ValueError(f"C++ toolchain {role} is unavailable: {program}")
         flags = _compiler_flags(action["flags"], spec["sysroot"], execroot)
-        invocation = ["env", *[f"{key}={value}" for key, value in sorted(action["env"].items())], str(program), *flags]
+        argument_index = action.get("argument_index", len(flags))
+        invocation = ["env", *[f"{key}={value}" for key, value in sorted(action["env"].items())], str(program), *flags[:argument_index]]
+        command = [shlex.join(invocation), '"$@"']
+        if trailing_flags := flags[argument_index:]:
+            command.append(shlex.join(trailing_flags))
         launcher = staging / name
-        launcher.write_text("#!/bin/sh\nexec " + shlex.join(invocation) + ' "$@"\n', encoding="utf-8")
+        launcher.write_text("#!/bin/sh\nexec " + " ".join(command) + "\n", encoding="utf-8")
         launcher.chmod(0o755)
         result[role] = launcher
     return result

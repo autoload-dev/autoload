@@ -12,8 +12,11 @@ def required_capabilities(operation, request):
     if operation == "engine-build":
         if "engine_link_args" in request["artifacts"]:
             required.add("macos-link-closure")
-        if request.get("linux_toolchain") is not None:
+        linux_toolchain = request.get("linux_toolchain")
+        if linux_toolchain is not None:
             required.add("linux-toolchain-actions")
+            if "argument_index" in linux_toolchain["tools"]["LINK"]:
+                required.add("linux-toolchain-link-arguments")
     if operation in ("import", "export-pack", "pack"):
         if request.get("validation"):
             required.add("content-validation")

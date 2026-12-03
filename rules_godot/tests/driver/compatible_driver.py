@@ -17,6 +17,7 @@ def main():
             "export-prepared-imports",
             "import-sidecar-replacement",
             "linux-toolchain-actions",
+            "linux-toolchain-link-arguments",
         ]}))
         return
     legacy_main()

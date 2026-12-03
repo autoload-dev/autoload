@@ -61,6 +61,7 @@ requests.
 | --- | --- |
 | `macos-link-closure` | `engine-build` requests the macOS link response file alongside the archive and executable. |
 | `linux-toolchain-actions` | `engine-build` supplies explicit C, C++ and link actions in `linux_toolchain`. |
+| `linux-toolchain-link-arguments` | The explicit Linux `LINK` action supplies an `argument_index`. |
 | `export-prepared-imports` | `export-pack` receives prepared runtime imports. |
 | `import-sidecar-replacement` | `import` sees an authored sidecar for one of its roots, or a content operation consumes a manifest containing a `replaces` record. |
 
@@ -101,7 +102,9 @@ Original requests that omit it have a budget of eight workers.
 `linux_toolchain` member carries a
 nullable `sysroot` path and a `tools` map for `CC`, `CXX` and `LINK`.
 Each tool has a `path`, ordered `flags` and an `env` string map from its
-resolved C++ toolchain action. Resolve these paths from the execroot before
+resolved C++ toolchain action. If `LINK` supplies an `argument_index`, insert
+SCons's arguments at that zero-based position in `flags`. Otherwise, append
+SCons's arguments after `flags`. Resolve these paths from the execroot before
 running SCons in the staged source directory. The nullable `compiler` member
 identifies the C tool for original v1 requests. Explicit toolchain actions
 take precedence when supplied.

@@ -462,18 +462,30 @@ def _source_outputs(ctx, platform, options):
 def _linux_toolchain(ctx, cc):
     features = cc_common.configure_features(ctx = ctx, cc_toolchain = cc, requested_features = ctx.features, unsupported_features = ctx.disabled_features)
     compile_variables = cc_common.create_compile_variables(cc_toolchain = cc, feature_configuration = features)
-    link_variables = cc_common.create_link_variables(cc_toolchain = cc, feature_configuration = features)
+
+    # Keep default libraries (including their linker state flags) after SCons's objects.
+    link_arguments = "__rules_godot_scons_link_arguments__"
+    link_variables = cc_common.create_link_variables(cc_toolchain = cc, feature_configuration = features, user_link_flags = [link_arguments])
     tools = {}
     for key, action_name, variables in [
         ("CC", ACTION_NAMES.c_compile, compile_variables),
         ("CXX", ACTION_NAMES.cpp_compile, compile_variables),
         ("LINK", ACTION_NAMES.cpp_link_executable, link_variables),
     ]:
-        tools[key] = dict(
+        flags = cc_common.get_memory_inefficient_command_line(feature_configuration = features, action_name = action_name, variables = variables)
+        action = dict(
             path = cc_common.get_tool_for_action(feature_configuration = features, action_name = action_name),
-            flags = cc_common.get_memory_inefficient_command_line(feature_configuration = features, action_name = action_name, variables = variables),
+            flags = flags,
             env = cc_common.get_environment_variables(feature_configuration = features, action_name = action_name, variables = variables),
         )
+        if key == "LINK" and link_arguments in flags:
+            argument_index = flags.index(link_arguments)
+            action["flags"] = flags[:argument_index] + flags[argument_index + 1:]
+            if link_arguments in action["flags"]:
+                fail("Linux C++ toolchain expanded user_link_flags more than once for the Godot executable link")
+            if argument_index < len(action["flags"]):
+                action["argument_index"] = argument_index
+        tools[key] = action
     return dict(tools = tools, sysroot = cc.sysroot)
 
 def _source_capabilities(ctx, platform, options):

@@ -12,6 +12,7 @@ _CAPABILITIES = [
     "export-prepared-imports",
     "import-sidecar-replacement",
     "linux-toolchain-actions",
+    "linux-toolchain-link-arguments",
     "macos-link-closure",
 ]
 
