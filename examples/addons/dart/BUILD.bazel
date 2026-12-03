@@ -1,7 +1,10 @@
 # gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
 load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
@@ -67,4 +70,46 @@ stock_macos_app(
     },
     bundle_id = "org.example.dart",
     pack = ":pack",
+)
+
+stock_android_app(
+    name = "android",
+    application_id = "org.example.dart",
+    display_name = "Dart Scripts",
+    extensions = [":dart_extension_binding"],
+    pack = ":pack",
+)
+
+_IOS_SIMULATOR = select({
+    "@rules_apple//apple:ios_sim_arm64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+godot_apple_link(
+    name = "ios_runtime",
+    bundle_name = "DartDemo",
+    extensions = [":dart_extension_ios_binding"],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR,
+    template = "//examples/engines/stock:ios_arm64_simulator_template",
+)
+
+ios_application(
+    name = "ios_simulator",
+    bundle_id = "org.example.dart",
+    bundle_name = "DartDemo",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["//examples/engines/ios_host:Info.plist"],
+    minimum_os_version = "16.0",
+    resources = ["@godot_stock_ios//:PrivacyInfo.xcprivacy"],
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR,
+    deps = [
+        ":ios_runtime",
+        "//examples/engines/ios_host:host",
+    ],
 )

@@ -147,7 +147,7 @@ godot_prebuilt_engine(
     visibility = ["//visibility:public"],
 )
 
-# The pinned export archive has no arm64 Simulator slice. Lichtpost uses OpenGL ES.
+# The pinned export archive has no arm64 Simulator slice. These examples use OpenGL ES.
 godot_engine(
     name = "ios_arm64_simulator_template",
     build_options = {
@@ -163,7 +163,10 @@ godot_engine(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     variant = "template_release",
-    visibility = ["//examples/lichtpost/mobile/ios:__pkg__"],
+    visibility = [
+        "//examples/addons/dart:__pkg__",
+        "//examples/lichtpost/mobile/ios:__pkg__",
+    ],
 )
 
 # The native browser smoke serves these upstream loader files directly.

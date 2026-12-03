@@ -3,13 +3,13 @@
 # take the same source lists, which the archive's patch commands copy from the *.gni files
 # into loadable .bzl files.
 #
-# The runtime runs AOT snapshots that `dart compile aot-snapshot` of the same SDK release
-# writes: product mode, no compressed pointers, as the released SDK's gen_snapshot.
+# The runtime uses product mode. Desktop and iOS snapshots use uncompressed pointers;
+# Flutter's Android arm64 compiler uses compressed pointers.
 
+load("@autoload_dart//third_party:archives.bzl", "ARCHIVES")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
-load("@autoload_dart//third_party:archives.bzl", "ARCHIVES")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load("@rules_python//python:py_binary.bzl", "py_binary")
@@ -81,7 +81,10 @@ DEFINES = MODE_DEFINES + select({
     "@platforms//cpu:arm64": ["TARGET_ARCH_ARM64"],
     "@platforms//cpu:x86_64": ["TARGET_ARCH_X64"],
 }) + select({
-    "@platforms//os:android": ["DART_TARGET_OS_ANDROID"],
+    "@platforms//os:android": [
+        "DART_TARGET_OS_ANDROID",
+        "DART_COMPRESSED_POINTERS",
+    ],
     "@platforms//os:ios": [
         "DART_TARGET_OS_MACOS",
         "DART_TARGET_OS_MACOS_IOS",
@@ -226,6 +229,7 @@ cc_library(
     }),
     copts = COPTS,
     linkopts = select({
+        "@platforms//os:android": ["-llog"],
         "@platforms//os:linux": [
             "-ldl",
             "-lpthread",
@@ -248,6 +252,9 @@ objc_library(
     copts = COPTS + ["-D" + d for d in MODE_DEFINES + ["DART_TARGET_OS_MACOS"]] + select({
         "@platforms//cpu:arm64": ["-DTARGET_ARCH_ARM64"],
         "@platforms//cpu:x86_64": ["-DTARGET_ARCH_X64"],
+    }) + select({
+        "@platforms//os:ios": ["-DDART_TARGET_OS_MACOS_IOS"],
+        "//conditions:default": [],
     }),
     sdk_frameworks = ["Foundation"],
     deps = [":headers"],
@@ -279,6 +286,7 @@ cc_library(
         ":libdart",
         ":zlib",
     ] + select({
+        "@platforms//os:ios": [":platform_macos_cocoa"],
         "@platforms//os:macos": [":platform_macos_cocoa"],
         "//conditions:default": [],
     }),

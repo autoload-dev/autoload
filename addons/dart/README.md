@@ -33,6 +33,35 @@ final script = Script(Spinner.new);
    bazel test //examples/addons/dart/tests:pack_build_test
    ```
 
+### Run on Android
+
+Build the arm64 demo on an Apple Silicon Mac with the Android SDK and NDK r29 installed.
+With an arm64 device or emulator connected, run these commands from the repository root.
+
+```sh
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+bazel build --config=android //examples/addons/dart:android_apk
+adb install -r bazel-bin/examples/addons/dart/android_apk.apk
+adb shell am start -n org.example.dart/dev.autoload.demo.DemoActivity
+```
+
+The greeting and counter should appear in the app. `adb logcat -s godot` shows
+`DART_DEMO_OK` when the Dart greeting runs.
+
+### Run in the iOS Simulator
+
+Use Xcode on an Apple Silicon Mac with an arm64 iOS Simulator booted. The first
+build compiles Godot's arm64 Simulator template if it is missing from the cache.
+
+```sh
+bazel build --config=simulator //examples/addons/dart:ios_simulator
+unzip -o bazel-bin/examples/addons/dart/ios_simulator.ipa -d /tmp/autoload-dart-simulator
+xcrun simctl install booted /tmp/autoload-dart-simulator/Payload/DartDemo.app
+xcrun simctl launch booted org.example.dart
+```
+
+The app displays `Dart says: Hello, Godot`, a button and a turning square.
+
 ## Write scripts
 
 A script file declares a class that extends the Godot class it attaches to and a top-level
@@ -94,11 +123,12 @@ godot_dart_extension(
 )
 ```
 
-The macro generates the descriptor and an AOT snapshot with
-[rules_dart](https://github.com/aran/rules_dart). Pass `:dart_binding` to the
-editor or Linux distribution. The Dart extension loads `libdart_scripts.so`
-from beside itself. `deps` adds Dart libraries imported by the scripts.
-Each project declares one Dart extension.
+The macro generates the descriptor and an AOT snapshot. Pass `:dart_binding` to the
+editor, Linux distribution or `godot_android_runtime`. On Android the runtime delivers
+`libdart_scripts.so` in the same JNI directory as the extension. For arm64 iOS,
+pass `:dart_ios_binding` to `godot_apple_link`; the snapshot is linked into the
+app's executable. `deps` adds Dart
+libraries imported by the scripts. Each project declares one Dart extension.
 
 ## How it works
 
@@ -106,8 +136,10 @@ Dart does not distribute its VM as a library. The [module](MODULE.bazel) fetches
 Dart SDK sources of the release that rules_dart compiles with, and
 [`dart_sdk.BUILD.bazel`](third_party/dart_sdk.BUILD.bazel) builds the SDK's precompiled
 runtime and its `dart_engine.h` embedding API with rules_cc, from the source lists of the
-SDK's own GN build. An AOT snapshot runs only on the runtime of its own release, which
-checks this when the isolate starts. [`dart_sdk.patch`](third_party/dart_sdk.patch) drops an
+SDK's own GN build. Mobile uses Flutter's pinned Dart 3.14.0 front end and
+platform-specific `gen_snapshot` with the Dart 3.14.1 runtime. The Android runtime uses
+compressed pointers. The runtime
+checks the snapshot version and VM features when the isolate starts. [`dart_sdk.patch`](third_party/dart_sdk.patch) drops an
 unused BoringSSL include, so `dart:io` has no `SecureSocket`, and corrects the macOS
 version the runtime reads on Darwin 25 and newer.
 
@@ -118,8 +150,8 @@ code calls Godot through.
 
 ## Limits
 
-- The extension runs on macOS and Linux. It has no Android or iOS build; iOS also forbids
-  loading a snapshot as a library.
+- Mobile targets use arm64 and compile on an Apple Silicon Mac. The iOS example targets
+  the Simulator.
 - The editor shows Dart scripts as placeholders, as it does any script that is not a tool
   script, and offers no completion, errors or debugging; the build compiles the scripts and
   reports their errors. A script change takes effect after the next build.

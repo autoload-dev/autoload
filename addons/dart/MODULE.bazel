@@ -15,8 +15,8 @@ bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
 # The Python that generates the Dart runtime's version file.
 bazel_dep(name = "rules_python", version = "2.5.1")
 
-# rules_dart compiles scripts with the SDK release whose sources build the add-on's embedded
-# runtime; an AOT snapshot runs only on the runtime of its own release.
+# rules_dart compiles desktop scripts with the same SDK release as the embedded runtime.
+# Mobile builds use the pinned compiler declared in third_party/archives.bzl.
 bazel_dep(name = "rules_dart", version = "0.10.0")
 
 dart = use_extension("@rules_dart//dart:extensions.bzl", "dart")
@@ -30,7 +30,7 @@ bazel_dep(name = "zlib", version = "1.4")
 
 # The third-party archives, each declared with its version in third_party/archives.bzl.
 archives = use_extension("//third_party:archives.bzl", "archives")
-use_repo(archives, "dart_sdk_source")
+use_repo(archives, "dart_android_gen_snapshot", "dart_ios_gen_snapshot", "dart_mobile_sdk", "dart_sdk_source")
 
 # Contribute the C++ classes used by this module to the common bindings.
 cpp = use_extension("@autoload_rules_godot//godot:cpp.bzl", "cpp")

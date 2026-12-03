@@ -17,6 +17,10 @@ cc_library(
         "native/*.cc",
         "native/*.h",
     ]),
+    local_defines = select({
+        "@platforms//os:ios": ["GODOT_DART_LINKED_SNAPSHOT"],
+        "//conditions:default": [],
+    }),
     visibility = ["//visibility:public"],
     deps = [
         "@dart_sdk_source//:dart_engine_aot",
