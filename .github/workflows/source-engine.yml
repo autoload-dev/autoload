@@ -95,22 +95,10 @@ jobs:
       # A stale MODULE.bazel.lock fails the job's Bazel commands (--config=ci, shared.bazelrc).
       - name: Check MODULE.bazel.lock
         run: echo "common --config=ci" > ci.bazelrc
+      # The macOS job requires Fabric for engine builds. The root bazelrc selects its Xcodes.
       - name: Run apps with source-built engines
         env:
-          HOST: ${{ matrix.host.id }}
-          MACOS_FABRIC_SDK_ID: ${{ vars.MACOS_FABRIC_SDK_ID }}
-        run: |
-          if [[ "$HOST" == macos && -n "$MACOS_FABRIC_SDK_ID" ]]; then
-            if [[ ! "$MACOS_FABRIC_SDK_ID" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "::error::MACOS_FABRIC_SDK_ID must be sha256:<64 lowercase hex characters>." >&2
-              exit 1
-            fi
-            flags=(
-              "--action_env=RULES_GODOT_SDK_ID=$MACOS_FABRIC_SDK_ID"
-              "--remote_default_exec_properties=sdk-image=$MACOS_FABRIC_SDK_ID"
-              "--noremote_local_fallback"
-              "--strategy=GodotEngineBuild=remote"
-            )
-            export AUTOLOAD_BAZEL_FLAGS="${flags[*]}"
-          fi
-          aspect ci source-engine --host="$HOST"
+          AUTOLOAD_BAZEL_FLAGS: >-
+            ${{ matrix.host.id == 'macos'
+            && '--strategy=GodotEngineBuild=remote --noremote_local_fallback' || '' }}
+        run: aspect ci source-engine --host=${{ matrix.host.id }}

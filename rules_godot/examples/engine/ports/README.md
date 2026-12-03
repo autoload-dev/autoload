@@ -57,7 +57,7 @@ unzip -l bazel-bin/examples/engine/ports/android_runtime/godot.aar
 ## iOS Simulator archive
 
 The source target uses the iOS Simulator constraint from `apple_support`.
-The supplied Xcode selects the matching SDK. The engine archive is available
+Bazel's Xcode configuration selects the matching SDK. The engine archive is available
 as a File and through the native C++ linking context. The app owns frameworks
 and resources.
 
@@ -73,10 +73,9 @@ python3 examples/platforms/ios/check.py bazel-bin/examples/platforms/ios/source_
 The app uses the platform example's interface header, native resources and
 SDK link dependencies. See [platform fixture preparation](../../platforms/README.md).
 
-These SDKs come from the execution environment. Use the same versions on the
-worker and identify them in its execution platform properties for shared
-remote cache use. Set the static action environment to the same pinned
-SDK identity on each invocation, for example
+For remote Apple engine builds, advertise the worker's Xcode in Bazel's Xcode
+configuration. For Web and Android, select an execution platform with the
+matching SDK and pass the pinned SDK identity on each invocation, for example
 `--action_env=RULES_GODOT_SDK_ID="$WORKER_SDK_ID"`. The expected value is
 `sha256:` followed by the lowercase digest of an immutable worker image
 or SDK manifest.

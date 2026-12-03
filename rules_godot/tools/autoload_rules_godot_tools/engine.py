@@ -17,6 +17,12 @@ from autoload_rules_godot_tools.godot_version import version_matches
 
 
 _PLATFORM = {"linux": "linuxbsd"}
+_APPLE_SDK_OPTIONS = {
+    "ios": ("APPLE_SDK_PATH", "IOS_SDK_PATH"),
+    "macos": ("MACOS_SDK_PATH",),
+    "tvos": ("APPLE_SDK_PATH", "TVOS_SDK_PATH"),
+    "visionos": ("APPLE_SDK_PATH", "VISIONOS_SDK_PATH"),
+}
 _LINUX_LINK_MARKER = "linux-executable-linked"
 
 _LINUX_LINK_TOOL = """\
@@ -300,6 +306,20 @@ def _configure_linux_linker(source):
         tool.write_text(_LINUX_LINK_TOOL, encoding="utf-8")
 
 
+def _apple_sdk_options(platform, options, environment):
+    if platform not in _APPLE_SDK_OPTIONS or not environment.get("XCODE_VERSION_OVERRIDE"):
+        return
+    sdkroot = environment.get("SDKROOT")
+    if not sdkroot or not environment.get("DEVELOPER_DIR"):
+        raise ValueError("the Bazel Apple action must resolve the selected Xcode and SDK to DEVELOPER_DIR and SDKROOT")
+    sdk_options = _APPLE_SDK_OPTIONS[platform]
+    if not any(options.get(option) for option in sdk_options):
+        options[sdk_options[0]] = sdkroot
+    # Godot passes only explicitly imported variables to SCons's build commands.
+    inherited = options.get("import_env_vars", "").split(",")
+    options["import_env_vars"] = ",".join(dict.fromkeys([*filter(None, inherited), "DEVELOPER_DIR", "SDKROOT"]))
+
+
 def build(request):
     """Build one Godot variant with declared source, module and tool inputs."""
     launcher = Path(request["scons"]).absolute()
@@ -325,6 +345,7 @@ def build(request):
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)
+        _apple_sdk_options(request["platform"], options, environment)
         source = _bundle(request["source"], staging / "source", "SConstruct")
         if request["platform"] == "macos" and "engine_archive" in outputs:
             options["library_type"] = "executable"

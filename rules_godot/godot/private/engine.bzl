@@ -1,5 +1,6 @@
 """Engine variants and native GDExtension bindings."""
 
+load("@apple_support//lib:apple_support.bzl", "apple_support")
 load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
@@ -14,6 +15,15 @@ _EditorBuildInfo = provider(fields = ["version", "capabilities"])
 _ENGINE_JOBS = 8
 
 _VARIANTS = ["editor", "template_debug", "template_release"]
+_APPLE_PLATFORMS = ["ios", "macos", "tvos", "visionos"]
+_APPLE_TOOL_OVERRIDES = [
+    "MACOS_SDK_PATH",
+    "TVOS_SDK_PATH",
+    "VISIONOS_SDK_PATH",
+    "accesskit_sdk_path",
+    "angle_libs",
+    "vulkan_sdk_path",
+]
 
 _OPERATING_SYSTEMS = {
     "android": "android",
@@ -504,6 +514,24 @@ def _source_capabilities(ctx, platform, options):
 def _engine_resources(_os, _inputs):
     return {"cpu": _ENGINE_JOBS}
 
+def _run_source_engine(ctx, platform, options, sdk_identity, **action_args):
+    execution_requirements = {} if sdk_identity else {"no-remote": "1"}
+    if platform not in _APPLE_PLATFORMS:
+        ctx.actions.run(execution_requirements = execution_requirements, **action_args)
+        return
+
+    xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
+    custom_tools = options.get("macports_clang", "no").lower() != "no" or any([options.get(name) for name in _APPLE_TOOL_OVERRIDES])
+    if not custom_tools and xcode_config.availability() in ["both", "remote"]:
+        execution_requirements = {}
+    apple_support.run(
+        actions = ctx.actions,
+        apple_platform_info = apple_support.platform_info_from_rule_ctx(ctx),
+        xcode_config = xcode_config,
+        execution_requirements = execution_requirements,
+        **action_args
+    )
+
 def _source_engine(ctx):
     platform = _platform(ctx)
     abi = target_abi(ctx)
@@ -561,14 +589,17 @@ def _source_engine(ctx):
         artifacts = {key: value.path for key, value in artifacts.items()},
     )))
     command = driver_command(ctx.toolchains[DRIVER], "engine-build", spec, guard = cc_spec != None or "engine_link_args" in artifacts)
-    ctx.actions.run(
+    _run_source_engine(
+        ctx,
+        platform,
+        options,
+        sdk_identity,
         executable = command.executable,
         arguments = command.arguments,
         inputs = depset([spec] + ctx.files.build_profile, transitive = [ctx.attr.source.files] + ([cc.all_files] if cc else []) + [t.files for t in ctx.attr.modules]),
         tools = [ctx.attr._scons[DefaultInfo].files_to_run] + command.tools,
         outputs = artifacts.values() + [version],
         use_default_shell_env = True,
-        execution_requirements = {} if sdk_identity else {"no-remote": "1"},
         mnemonic = "GodotEngineBuild",
         resource_set = _engine_resources,
         toolchain = DRIVER,
@@ -601,7 +632,7 @@ def _source_engine(ctx):
         OutputGroupInfo(engine_version = depset([version])),
     ]
 
-_SOURCE_ATTRS = dict(
+_SOURCE_ATTRS = apple_support.action_required_attrs() | apple_support.platform_constraint_attrs() | dict(
     _PLATFORM_ATTRS,
     **dict(
         _VARIANT_ATTRS,
@@ -615,8 +646,8 @@ _SOURCE_ATTRS = dict(
 )
 _SOURCE_TOOLCHAINS = [DRIVER] + use_cc_toolchain(mandatory = False)
 
-_engine_editor_rule = rule(implementation = _source_engine, executable = True, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
-_engine_template_rule = rule(implementation = _source_engine, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
+_engine_editor_rule = rule(implementation = _source_engine, executable = True, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["apple", "cpp"])
+_engine_template_rule = rule(implementation = _source_engine, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["apple", "cpp"])
 
 def _godot_engine(name, visibility, variant, **kwargs):
     if variant == "editor":

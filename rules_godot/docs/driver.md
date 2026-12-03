@@ -109,6 +109,10 @@ running SCons in the staged source directory. The nullable `compiler` member
 identifies the C tool for original v1 requests. Explicit toolchain actions
 take precedence when supplied.
 
+Apple engine actions use Bazel's selected Xcode and platform SDK. The executor
+resolves them to `DEVELOPER_DIR` and `SDKROOT`. Use the resolved SDK for SCons
+and carry both variables through to its compiler and linker commands.
+
 The optional `sdk_identity` is the action's nullable SDK identity. SDKs supplied by a
 worker use `sha256:<64 lowercase hex characters>`. The pinned worker or
 SDK manifest is chosen by the execution operator. Configure immutable

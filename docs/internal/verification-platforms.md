@@ -19,7 +19,7 @@ Godot features are covered from one passing cell.
 | Source-built engines | Source engine workflow: macOS ARM64 CI with Xcode and the Android SDK/NDK, and Linux CI for the cases Linux can build; local Mac for focused feedback | The stable and next-minor preview engines `patched` and `patched_beta`, with the patch/module fixture; the ruleset's tests tagged `source_engine` | Build and headless execution of the consumer's patched-engine apps; build-output tests of apps with source-built Android and iOS engines |
 | Android packaging | The ruleset's tests in the Linux and macOS host jobs, with SDK/NDK and Java 21; the consumer's tests tagged `android` in the Linux job | Stable and preview prebuilt engines; ARM64 baseline; dedicated ARM64+x86_64 bundle case, each selected by its test's transition | APK/AAB build-output tests and platform library contracts in the ruleset; the consumer's Android smoke bundle |
 | Android release symbols | The host jobs, with Android packaging | Optimized native compilation, debug information and stripping, selected by the test's transition | Match retained symbols/Build IDs/DWARF to delivered libraries |
-| iOS packaging | macOS CI with Xcode, local Mac for focused feedback: the ruleset's tests in the macOS job; the consumer's tests tagged `ios` in the macOS job | Stable prebuilt x86_64 Simulator and prebuilt unsigned ARM64 device link in the ruleset; source-built ARM64 Simulator in the Source engine workflow | Build-output tests of configured products; the consumer's iOS smoke app; a device link is not a provisioned device IPA |
+| iOS packaging | macOS CI with Xcode, local Mac for focused feedback: the ruleset's tests in the macOS job; the consumer's tests tagged `ios` in the macOS job | Stable prebuilt x86_64 Simulator and prebuilt unsigned ARM64 device link in the ruleset; source-built ARM64 Simulator in the [individual source-mobile recipe](verification-recipes.md#source-built-engine-applications) | Build-output tests of configured products; the consumer's iOS smoke app; a device link is not a provisioned device IPA |
 | iOS release symbols | The macOS job, with iOS packaging | Optimized build, stripping and dSYM, selected by the test's transition | Match executable/dSYM UUIDs and expected native libraries |
 | Web applications | The Linux and macOS host jobs, with a Chromium browser (preinstalled on the macOS runner image, installed by the Linux job's setup) | Stable and preview prebuilt web templates, without threads | The ruleset's build-output test that compares the web export with Godot's own; the consumer's web smoke app, which starts in the headless browser and exits with its own code |
 | Mobile operating-system behavior | Matching Android device/emulator or iOS device/simulator | One representative environment for the changed operating-system behavior | Focused runtime acceptance only if that behavior or explicit feature acceptance requires it |
@@ -118,20 +118,15 @@ and shell scripts, are linted by the [file lint](verification-recipes.md#the-fil
 
 The [Source engine](../../.github/workflows/source-engine.yml) workflow runs the root module's
 `source_engine` tests on macOS and Linux. Bazel skips targets incompatible with each host.
-The Apple silicon job covers the explicit patched engine fixtures and the macOS example
-products. Linux covers the examples' Linux source-engine paths.
+The Apple silicon job covers the patched editor and four patched runtimes, Petri's
+simulation editor and runtime, and Lichtpost's slim runtime. Bazel builds both editors
+in the target and execution configurations. These engines target macOS arm64. Linux
+covers the examples' Linux source-engine paths.
 
-The root module's Fabric Xcode configuration selects Xcode for Apple toolchain
-actions. SCons engine actions have a separate SDK identity.
-
-To enable remote engine builds, add an `sdk-image` property to the Fabric worker
-with the `sha256:<digest>` of its pinned VM image. Apply the Fabric configuration
-first so NativeLink registers the property for exact matching. Verify dispatch for
-the matching digest and rejection for a different digest with a fresh Bazel output
-base for each check. Then set the repository Actions variable `MACOS_FABRIC_SDK_ID`
-to the same digest. The workflow adds that digest to the engine action key and
-uses it to select a remote worker. Without the variable, the job builds engines
-in the CI VM and uses Fabric for other remote-capable actions.
+The macOS job uses Fabric's advertised Xcodes to select the Xcode build and SDK for
+each engine action. It requires remote execution for `GodotEngineBuild` on cache
+misses. Each engine action occupies one Fabric slot while SCons can run eight
+compilers in that slot. The worker's slot limit counts actions.
 
 The workflow runs on a pull request whose changes reach those tests, on the `source-engine`
 label and on manual dispatch. The watched paths include the pinned source archives,

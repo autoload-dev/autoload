@@ -62,15 +62,19 @@ dependencies. Android source templates use upstream Gradle packaging to produce
 a variant-specific AAR. Web templates expose corresponding JavaScript, WASM and
 audio worklet files, plus the Godot side WASM for `dlink_enabled=yes`.
 
-The configured C++ toolchain contributes its declared files. SDK-specific SCons
-builds use the tools provided on their execution platform. For local builds,
-use the appropriate Xcode/Android SDK/NDK/JDK/Emscripten environment. For RBE,
-scope the eligible execution platform using immutable `exec_properties`
-and supply `--action_env=RULES_GODOT_SDK_ID="$WORKER_SDK_ID"` with the
-`sha256:` identity of the worker image or SDK manifest. The value becomes
-part of the engine action's inputs. Without a configured identity, the
-engine action stays local. Android Gradle dependencies must be available to
-the worker.
+The configured C++ toolchain contributes its declared files. Apple source
+engines use Bazel's Xcode and platform SDK selection. They can run remotely
+when the selected Xcode is advertised for remote execution and SCons uses
+the selected SDK and tools. Configure the execution platforms for that
+Xcode and SDK as for other Bazel Apple actions. The executor resolves the
+selected versions to its local `DEVELOPER_DIR` and `SDKROOT`.
+
+For other SDKs or custom Apple SDK and tool paths, scope the eligible execution
+platform using immutable `exec_properties` and pass
+`--action_env=RULES_GODOT_SDK_ID="$WORKER_SDK_ID"` with the `sha256:` identity of
+the worker image or SDK manifest. The identity becomes part of the engine
+action's inputs. Without it, those builds use local execution. Android Gradle
+dependencies must be available to the worker.
 [Godot source build documentation](https://docs.godotengine.org/en/4.7/engine_details/development/compiling/index.html)
 
 A prebuilt Apple template points at a native CcInfo target, for example
@@ -112,14 +116,14 @@ and the iOS Simulator archive.
 
 ## Reproduce incremental RBE
 
-Use a compatible NativeLink macOS/arm64 worker. The example execution platform
-declares Xcode build `27B52`. The builds can use separate output bases so
-Bazel must consult the execution service for any reusable result.
+Use a compatible NativeLink macOS/arm64 worker and advertise its Xcode in
+Bazel's Xcode configuration. The example execution platform declares Xcode
+build `27B52`. Use separate output bases so Bazel must consult the execution
+service for any reusable result.
 
 1. Build `//examples/engine:probe_template //examples/engine:probe_pack` with
    `--extra_execution_platforms=//examples/engine:mac_rbe`, remote execution
-   and caching configured, the pinned `RULES_GODOT_SDK_ID` action environment,
-   `--noremote_local_fallback`, and
+   and caching configured, `--noremote_local_fallback`, and
    `--execution_log_json_file`. Record the two artifacts' SHA-256 values.
 2. Repeat in a fresh output base and check that both `GodotEngineBuild` and
    `GodotPack` are remote cache hits.
