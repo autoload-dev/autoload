@@ -35,7 +35,10 @@ godot_project(
 
 godot_pack(
     name = "pack",
-    extensions = [":counter_editor_binding"],
+    extensions = [
+        ":counter_editor_binding",
+        "@autoload_app_auth//app_auth:editor_binding",
+    ],
     project = ":android",
 )
 
