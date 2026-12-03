@@ -107,7 +107,6 @@ def macro_types(paths):
         "godot_engine": ("engine", "_SOURCE_ATTRS", {}),
         "godot_prebuilt_engine": ("engine", "_PREBUILT_ATTRS", {"artifact": "deps"}),
         "godot_extension_binding": ("engine", "_binding_rule", {"native": "deps"}),
-        "godot_project": ("content", "project", {}),
         "godot_apple_link": ("apple", "_apple_link_rule", {"extensions": "deps"}),
         "godot_android_runtime": ("android", "_runtime", {}),
     }
@@ -155,7 +154,9 @@ def compare(contract, modules, fields, macros):
                 "aus Template, falls vorhanden": "None",
                 "vom Pack, direkt portable": "None",
                 "—": "None",
-                ":project.godot": '":project.godot"',
+                # The initializer sets the caller-relative default when declaring a
+                # target. check_analysis.py verifies it through the public entry point.
+                ":project.godot": "None",
                 "@autoload_rules_godot//profiles:portable": '"//profiles:portable"',
             }.get(value, value)
             assert default == effective_default, (name, attr, default, effective_default)
@@ -164,7 +165,7 @@ def compare(contract, modules, fields, macros):
 def main():
     directory = Path(sys.argv[1]).parent
     contract = json.loads((directory / "contract.json").read_bytes())
-    backing = dict(zip(("android", "apple", "content", "engine"), map(Path, sys.argv[2:])))
+    backing = dict(zip(("android", "apple", "engine"), map(Path, sys.argv[2:])))
     modules = {}
     for name, module in {
         "godot": "@autoload_rules_godot//godot:defs.bzl",

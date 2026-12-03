@@ -97,10 +97,38 @@ def _project(ctx):
     c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, ctx.file.config, "res://project.godot")], requirements = ctx.attr.requires_capabilities)
     return [GodotProjectInfo(config = ctx.file.config, content = c, requirements = c.requirements)]
 
-project = rule(implementation = _project, attrs = dict(common, config = attr.label(allow_single_file = True, mandatory = True), requires_capabilities = attr.string_list()))
+def _project_defaults(name, config = None, **_kwargs):
+    if config == None:
+        return {"config": native.package_relative_label(":project.godot")}
+    return {}
 
-def godot_project(name, config = ":project.godot", srcs = [], deps = [], requires_capabilities = [], **kwargs):
-    project(name = name, config = config, srcs = srcs, deps = deps, requires_capabilities = requires_capabilities, **kwargs)
+godot_project = rule(
+    doc = """
+    Declare a Godot project and its content for packs, editor sessions, and tests.
+
+    The target provides `GodotProjectInfo`. See the
+    [base pack example](https://github.com/autoload-dev/autoload/blob/main/rules_godot/docs/api.md#content-dependencies-between-packages).
+    """,
+    implementation = _project,
+    initializer = _project_defaults,
+    attrs = {
+        "config": attr.label(
+            doc = "One project settings file, staged as `res://project.godot`. Defaults to `:project.godot` in the package declaring this target.",
+            allow_single_file = True,
+        ),
+        "deps": attr.label_list(
+            doc = "Content targets whose files and capability requirements are included transitively.",
+            providers = [GodotContentInfo],
+        ),
+        "requires_capabilities": attr.string_list(
+            doc = "Capability IDs required by this project, such as `class:CustomNode` for an engine module's class.",
+        ),
+        "srcs": attr.label_list(
+            doc = "Files from this package, staged at their package-relative `res://` paths.",
+            allow_files = True,
+        ),
+    },
+)
 
 def description(c, authoring = False):
     es = (c.authoring if authoring else c.entries).to_list()

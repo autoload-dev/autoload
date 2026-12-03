@@ -37,7 +37,6 @@ py_test(
         "$(rootpath :contract.json)",
         "$(rootpath //android:defs.bzl)",
         "$(rootpath //apple:defs.bzl)",
-        "godot/private/content.bzl",
         "godot/private/engine.bzl",
     ],
     data = [

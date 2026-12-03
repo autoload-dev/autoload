@@ -92,6 +92,14 @@ def verify_role(name, expected_signature, rows, contract_providers):
     assert observed == expected, (name, observed, expected)
 
 
+def verify_project(bazel, label, default_config, row):
+    kind = run(bazel, "query", label, "--output=label_kind").strip()
+    assert kind == f"godot_project rule {label}", kind
+    package = label.split(":", 1)[0].removeprefix("//")
+    expected_config = Path(package) / default_config.removeprefix(":")
+    assert row["project_config"] == expected_config.as_posix(), row
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bazel", default="bazel")
@@ -114,6 +122,9 @@ def main():
         for name, labels in probes.items():
             signature = contract["rules"][name]["returns"]
             verify_role(name, signature, [rows[label] for label in labels], set(contract["providers"]))
+            if name == "godot_project":
+                default_config = contract["rules"][name]["attributes"]["config"][1]
+                verify_project(args.bazel, labels[0], default_config, rows[labels[0]])
             if signature == "TestResult":
                 assert run(args.bazel, "query", f"tests({labels[0]})").strip() == labels[0]
     print(f"{len(contract['rules'])} return roles and {len(contract['support'])} support labels matched configured targets.")

@@ -26,7 +26,9 @@ because their upstream implementation library is private.
 The configured-target check compares both directions for every expected return
 role. It checks executable targets, test targets, default PCK files and their
 inventory output groups, Linux archive groups, the Web tree, and native
-platform providers. The support-label check queries the actual public rules in
+platform providers. It also checks the `godot_project` Rule class reported
+by query and the caller-package `project.godot` supplied by its initializer.
+The support-label check queries the actual public rules in
 the support packages, accounting for four known implementation targets used
 by the Bzlmod and profile machinery.
 

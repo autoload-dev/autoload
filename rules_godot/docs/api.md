@@ -45,7 +45,11 @@ Load from `@autoload_rules_godot//toolchains:defs.bzl`.
 | --- | --- | --- |
 | `godot_tools_toolchain` | **`tool`**, `api_version` | ToolchainInfo |
 
-Bold attributes are required. `godot_pack` has two valid modes.
+Bold attributes are required. When `godot_project` omits `config`, it uses
+`:project.godot` from the package declaring the target. An explicit `config`
+can select another settings file.
+
+`godot_pack` has two valid modes.
 Supply `project` for a base. Supply nonempty `deps` and `against` for a DLC.
 The latter accepts either a pack target or one archived schema-1 inventory.
 The effective profile defaults to `@autoload_rules_godot//profiles:portable` (text
