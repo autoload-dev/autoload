@@ -4,15 +4,19 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
+import signal
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import xml.etree.ElementTree as ET
+from contextlib import suppress
+from pathlib import Path
 
 from autoload_rules_godot_tools.godot_version import version_matches
 from autoload_rules_godot_tools.pack import (
@@ -858,6 +862,61 @@ def _check_report(report):
     return 0
 
 
+def _relaunch_command(*args):
+    # Keep the interpreter arguments and entry point, including Bazel's Python bootstrap.
+    prefix_length = len(sys.orig_argv) - len(sys.argv) + 1
+    return [sys.executable, *sys.orig_argv[1:prefix_length], *args]
+
+
+def _launch_supervised(args):
+    owner, guard = socket.socketpair()
+    with owner, guard:
+        supervisor = subprocess.Popen(
+            _relaunch_command("_supervise_run", str(guard.fileno()), *args),
+            pass_fds=(guard.fileno(),),
+            start_new_session=True,
+        )
+        # The supervisor sees EOF when this launcher dies, including with SIGKILL.
+        guard.close()
+        try:
+            status = supervisor.wait()
+        except KeyboardInterrupt:
+            with suppress(BrokenPipeError):
+                owner.sendall(b"\x03")
+            supervisor.wait()
+            raise
+        outcome = owner.recv(32)
+        return int(outcome) if outcome else status
+
+
+def _watch_launcher(owner):
+    try:
+        if owner.recv(1):
+            # Ctrl-C goes to the launcher. Allow the worker to unwind its view.
+            os.killpg(0, signal.SIGINT)
+            owner.settimeout(1.0)
+            with suppress(TimeoutError):
+                owner.recv(1)
+    finally:
+        os.killpg(0, signal.SIGKILL)
+
+
+def _supervise_run(owner_fd, args):
+    if os.getsid(0) != os.getpid():
+        raise ValueError("the editor supervisor must lead its own session")
+    with socket.socket(fileno=owner_fd) as owner:
+        worker = subprocess.Popen(_relaunch_command("_run_worker", *args))
+        try:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            threading.Thread(target=_watch_launcher, args=(owner,), daemon=True).start()
+            with suppress(BrokenPipeError):
+                owner.sendall(str(worker.wait()).encode())
+        finally:
+            # The supervisor keeps the group ID reserved until cleanup.
+            # Signal it too, after reporting the worker's exit status.
+            os.killpg(0, signal.SIGKILL)
+
+
 def editor_test(request, argv):
     sharded = int(os.environ.get("TEST_TOTAL_SHARDS", "1")) != 1
     manages_selection = request.get("adapter_manages_selection", False)
@@ -890,11 +949,17 @@ def editor_test(request, argv):
 
 
 def main():
-    mode, spec, *argv = sys.argv[1:]
+    mode, *args = sys.argv[1:]
+    if mode == "run":
+        return _launch_supervised(args)
+    if mode == "_supervise_run":
+        owner_fd, *args = args
+        return _supervise_run(int(owner_fd), args)
+    spec, *argv = args
     request = json.loads(Path(spec).read_text(encoding="utf-8"))
     if request.get("schema") != 1:
         raise ValueError("unsupported launcher request schema")
-    return {"run": editor_run, "test": editor_test}[mode](request, argv)
+    return {"_run_worker": editor_run, "test": editor_test}[mode](request, argv)
 
 
 if __name__ == "__main__":

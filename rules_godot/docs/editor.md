@@ -116,7 +116,12 @@ bazel run //examples/editor:edit -- --view /tmp/rules-godot-view
 bazel run //examples/editor:edit -- --apply-edits /tmp/rules-godot-view
 ```
 
-By default an isolated temporary view is removed after the process terminates.
+By default the launcher removes its isolated temporary view when the run exits
+normally. Forced termination can leave that view on disk. Each run has its own
+process group for Godot and its preparation commands. Stopping the launcher
+also stops descendants that stay in that group. Programs launched in a new
+session or process group have a separate lifetime.
+
 `--game` runs the same project view with the editor binary without
 `--editor`; Godot's `--` separator and subsequent user arguments are preserved.
 The launcher forwards other Godot arguments but reserves project/mode flags.
