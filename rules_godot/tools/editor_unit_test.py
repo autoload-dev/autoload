@@ -8,7 +8,19 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from editor import _apply_edits, _check_report, _digest, _generated_sidecars, _sections, _set_settings, _snapshot_edits, _stage, _view, editor_test
+from editor import (
+    _apply_edits,
+    _check_report,
+    _digest,
+    _generated_sidecars,
+    _import_members,
+    _sections,
+    _set_settings,
+    _snapshot_edits,
+    _stage,
+    _view,
+    editor_test,
+)
 
 
 class EditorDriverTest(unittest.TestCase):
@@ -71,6 +83,34 @@ class EditorDriverTest(unittest.TestCase):
         self.assertEqual(sections["editor_plugins"], {"enabled": 'PackedStringArray("res://c/plugin.cfg")'})
         self.assertEqual(sections["application"]["config/name"], '"x; y"')
         self.assertNotIn("plugin.cfg\") ; old", file.read_text())
+
+    def test_texture_import_checks_format_of_generic_sidecar_path(self):
+        source = "res://icon.png"
+        sidecar = self.base / "icon.png.import"
+        imported = self.base / ".godot" / "imported"
+        imported.mkdir(parents=True)
+
+        for texture_format, matching_profile, other_profile in (
+            ("s3tc", "s3tc_bptc", "etc2_astc"),
+            ("bptc", "s3tc_bptc", "etc2_astc"),
+            ("etc2", "etc2_astc", "s3tc_bptc"),
+            ("astc", "etc2_astc", "s3tc_bptc"),
+        ):
+            with self.subTest(texture_format=texture_format):
+                payload = imported / f"icon.png-1234.{texture_format}.ctex"
+                payload.touch()
+                destination = "res://" + payload.relative_to(self.base).as_posix()
+                sidecar.write_text(
+                    f'[remap]\nimporter="texture"\npath="{destination}"\n',
+                    encoding="utf-8",
+                )
+
+                self.assertEqual(
+                    _import_members(self.base, source, {"texture_formats": [matching_profile]}),
+                    [(source + ".import", sidecar), (destination, payload)],
+                )
+                with self.assertRaisesRegex(ValueError, rf"res://icon\.png: .*\['{texture_format}'\]"):
+                    _import_members(self.base, source, {"texture_formats": [other_profile]})
 
     def test_reports_require_an_executed_case_and_fail_on_assertion(self):
         report = self.base / "report.xml"

@@ -293,7 +293,7 @@ def _check_texture_sidecar(path, settings, profile):
         if key.startswith("path."):
             actual.add(key.removeprefix("path."))
         if key == "path" or key.startswith("path."):
-            match = re.search(r"\\.(s3tc|bptc|etc2|astc)\\.ctex$", _cfg_string(value))
+            match = re.search(r"\.(s3tc|bptc|etc2|astc)\.ctex$", _cfg_string(value))
             if match:
                 actual.add(match[1])
     if unexpected := sorted(actual - allowed):
