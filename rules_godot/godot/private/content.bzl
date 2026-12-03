@@ -94,8 +94,14 @@ def _assets(ctx):
 godot_asset_set = rule(implementation = _assets, attrs = {"directory": attr.label(mandatory = True), "manifest": attr.label(mandatory = True, allow_single_file = True)})
 
 def _project(ctx):
-    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, ctx.file.config, "res://project.godot")], requirements = ctx.attr.requires_capabilities)
-    return [GodotProjectInfo(config = ctx.file.config, content = c, requirements = c.requirements)]
+    config = ctx.file.config
+    if config == None:
+        fail(
+            "%s: config must resolve to a project settings file." % ctx.label,
+            "Use a file label in each select() branch, or omit config to use :project.godot.",
+        )
+    c = content(parts(ctx), entries(ctx, ctx.files.srcs) + [entry(ctx, config, "res://project.godot")], requirements = ctx.attr.requires_capabilities)
+    return [GodotProjectInfo(config = config, content = c, requirements = c.requirements)]
 
 def _project_defaults(name, config = None, **_kwargs):
     if config == None:
