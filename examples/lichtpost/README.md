@@ -18,7 +18,7 @@ Run these commands from the repository root on macOS or Linux:
    Use `bazel run //examples/lichtpost:test_edit` for the test context with GdUnit and suites.
 3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing
    `.uid` and `.import` files. Declare them in the BUILD packages that own
-   their sources. `bazel test //examples/lichtpost:sidecars_test` checks the
+   their sources. `bazel test //examples/lichtpost/tests:sidecars_test` checks the
    production project. Use `:test_edit -- --sidecars write` to update the suites.
 4. `bazel test //examples/lichtpost/tests` runs the gameplay and input suites.
    Run the replay recorder with

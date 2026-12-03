@@ -12,10 +12,13 @@ _PLATFORM = [
     "@platforms//os:osx",
 ]
 
-exports_files([
-    "classes.gdbuild",
-    "no_advanced_gui.gdbuild",
-])
+exports_files(
+    [
+        "classes.gdbuild",
+        "no_advanced_gui.gdbuild",
+    ],
+    visibility = ["//e2e/rules_godot/patched_engine/engines:__pkg__"],
+)
 
 godot_content(
     name = "main",

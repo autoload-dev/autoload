@@ -2,10 +2,16 @@ load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "go
 load("@rules_python//python:defs.bzl", "py_test")
 load(":configure.bzl", "configured_web")
 
-exports_files([
-    "browser_exit_test.py",
-    "shell.html",
-])
+exports_files(
+    [
+        "browser_exit_test.py",
+        "shell.html",
+    ],
+    visibility = [
+        "//e2e/addons/sqlite/web:__pkg__",
+        "//e2e/rules_godot/smoke/web/early_quit:__pkg__",
+    ],
+)
 
 platform(
     name = "wasm32",

@@ -1,8 +1,11 @@
-exports_files([
-    "emcc.sh.tpl",
-    "emscripten_config.tpl",
-    "sdk.BUILD.tpl",
-])
+exports_files(
+    [
+        "emcc.sh.tpl",
+        "emscripten_config.tpl",
+        "sdk.BUILD.tpl",
+    ],
+    visibility = ["//visibility:private"],
+)
 
 # Keep registration in this package so only the selected host's SDK is fetched.
 

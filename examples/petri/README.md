@@ -48,9 +48,9 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
 
 Use `bazel run //examples/petri:edit -- --sidecars write` to create missing
 `.uid` and `.import` files. Declare the new files in the BUILD packages that
-own their sources. `bazel test //examples/petri:sidecars_test` checks the
+own their sources. `bazel test //examples/petri/tests:sidecars_test` checks the
 production project. Use the same `--sidecars write` option on `:test_edit`
-for the suites. `bazel test //examples/petri:test_sidecars_test` checks them.
+for the suites. `bazel test //examples/petri/tests:test_sidecars_test` checks them.
 
 ## Build for Android and iOS
 

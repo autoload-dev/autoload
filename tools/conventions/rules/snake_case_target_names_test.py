@@ -37,6 +37,21 @@ class TargetNamesTest(RepositoryTest):
             ],
         )
 
+    def test_snapshot_macros_keep_upstream_generated_names(self) -> None:
+        call = Call(
+            Location("BUILD.bazel", 1), "godot_custom", frozenset({"name"}), "good"
+        )
+        records: list[Record] = [
+            {
+                "name": "//:good__native",
+                "path": "BUILD.bazel",
+                "strings": {"generator_function": "godot_custom"},
+                "owner": "@@autoload_rules_godot+//godot/private:engine.bzl%godot_custom",
+            }
+        ]
+        findings = list(TargetNames({}).evaluate(self.context((call,), records)))
+        self.assertEqual([], findings)
+
     def test_test_suites_of_tests_packages_name_tests_after_functions(self) -> None:
         calls = (
             Call(
@@ -189,19 +204,20 @@ class TargetNamesTest(RepositoryTest):
         )
 
     def test_artifact_qualification_requires_a_shared_binary(self) -> None:
-        for kind, shared, count in (
-            ("cc_binary", True, 0),
-            ("cc_binary", False, 1),
-            ("filegroup", True, 1),
+        for filename, kind, shared, count in (
+            ("libnative.so", "cc_binary", True, 0),
+            ("libnative.wasm", "cc_binary", True, 0),
+            ("libnative.wasm", "cc_binary", False, 1),
+            ("libnative.wasm", "filegroup", True, 1),
+            ("libnative.so", "cc_binary", False, 1),
+            ("libnative.so", "filegroup", True, 1),
         ):
             calls = (
-                Call(
-                    Location("BUILD.bazel", 1), kind, frozenset({"name"}), "libnative.so"
-                ),
+                Call(Location("BUILD.bazel", 1), kind, frozenset({"name"}), filename),
             )
             records: list[Record] = [
                 {
-                    "name": "//:libnative.so",
+                    "name": f"//:{filename}",
                     "path": "BUILD.bazel",
                     "booleans": {"linkshared": shared},
                 }

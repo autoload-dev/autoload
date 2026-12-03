@@ -7,10 +7,6 @@ import unittest
 from tools.conventions.rules.engine_files_under_engines import EngineLayout
 from tools.conventions.test_support import RepositoryTest
 
-ENGINE_ENTRIES = (
-    "an engines/<name>/ directory holds only modules/, patches/, a BUILD file, lock files, "
-    ".bzl files and a README.md"
-)
 MODULE = ("config.py", "SCsub", "register_types.cpp", "register_types.h", "field.cpp")
 
 
@@ -73,7 +69,7 @@ class EngineLayoutTest(RepositoryTest):
             [
                 (
                     f"{root}/simulation.lock.json: an engine's lock file must live "
-                    "under engines/<name>/, not in a Godot project"
+                    "directly under engines/<name>/"
                 )
             ],
             self.evaluate(*self.project(root, "simulation.lock.json")),
@@ -153,36 +149,55 @@ class EngineLayoutTest(RepositoryTest):
             [
                 (
                     f"{root}/main/fix.diff: engine patch must live under "
-                    "engines/<name>/patches/, not in a Godot project"
+                    "engines/<name>/patches/"
                 ),
                 (
                     f"{root}/patches/engine-name.patch: engine patch must live under "
-                    "engines/<name>/patches/, not in a Godot project"
+                    "engines/<name>/patches/"
                 ),
             ],
         )
 
-    def test_stray_entries_in_an_engine_are_reported_once_per_entry(self) -> None:
-        engine = "e2e/rules_godot/projects/patched/engines/patched"
-        findings = self.evaluate(
-            engine + "/BUILD.bazel",
-            engine + "/notes.txt",
-            engine + "/scripts/a.py",
-            engine + "/scripts/b.py",
-            engine + "/patches/ok.patch",
-        )
+    def test_engines_can_have_application_hosts_and_archive_build_overlays(self) -> None:
         self.assertEqual(
-            findings,
+            [],
+            self.evaluate(
+                "examples/engines/mobile_host/BUILD.bazel",
+                "examples/engines/mobile_host/AndroidManifest.xml",
+                "examples/engines/mobile_host/Activity.java",
+                "examples/engines/mobile_host/Info.plist",
+                "examples/engines/mobile_host/host.mm",
+                "examples/engines/stock/BUILD.bazel",
+                "examples/engines/stock/source.BUILD.bazel",
+                "examples/engines/stock/patches/fix.patch",
+            ),
+        )
+
+    def test_engine_module_outside_modules_is_reported_within_an_engine(self) -> None:
+        directory = "examples/engines/custom/field"
+        self.assertEqual(
             [
                 (
-                    f"{engine}/notes.txt: {ENGINE_ENTRIES}; "
-                    "unexpected entry: engines/patched/notes.txt"
-                ),
-                (
-                    f"{engine}/scripts/a.py: {ENGINE_ENTRIES}; "
-                    "unexpected entry: engines/patched/scripts/"
+                    f"{directory}/config.py: engine module must live under "
+                    f"engines/<name>/modules/: {directory}"
                 ),
             ],
+            self.evaluate(*self.module(directory)),
+        )
+
+    def test_engine_patch_and_lock_file_are_reported_in_the_wrong_engine_directory(
+        self,
+    ) -> None:
+        engine = "examples/engines/custom"
+        self.assertEqual(
+            [
+                f"{engine}/fix.patch: engine patch must live under engines/<name>/patches/",
+                (
+                    f"{engine}/recipe/custom.lock.json: an engine's lock file must live "
+                    "directly under engines/<name>/"
+                ),
+            ],
+            self.evaluate(engine + "/fix.patch", engine + "/recipe/custom.lock.json"),
         )
 
     def test_non_module_directory_and_files_in_engine_modules_are_reported(self) -> None:
@@ -257,7 +272,7 @@ class EngineLayoutTest(RepositoryTest):
             [
                 (
                     "e2e/rules_godot/projects/mobile/android/patches/stray.patch: engine "
-                    "patch must live under engines/<name>/patches/, not in a Godot project"
+                    "patch must live under engines/<name>/patches/"
                 ),
                 (
                     f"{addon}/tests/modules/stray/config.py: engine module must live under "

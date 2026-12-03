@@ -10,7 +10,6 @@ load(
     "godot_pack",
     "godot_project",
 )
-load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
@@ -26,17 +25,6 @@ godot_editor(
     editor = "@godot_stock//:editor",
     project = ":lichtpost",
     tags = ["manual"],
-)
-
-native_test(
-    name = "sidecars_test",
-    size = "small",
-    src = ":edit",
-    args = [
-        "--sidecars",
-        "check",
-    ],
-    tags = ["godot_process"],
 )
 
 godot_pack(
@@ -163,15 +151,4 @@ godot_editor(
     plugins = ["@autoload_gdunit//gdunit:editor_plugin"],
     project = ":test_project",
     tags = ["manual"],
-)
-
-native_test(
-    name = "test_sidecars_test",
-    size = "small",
-    src = ":test_edit",
-    args = [
-        "--sidecars",
-        "check",
-    ],
-    tags = ["godot_process"],
 )

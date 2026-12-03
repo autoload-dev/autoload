@@ -1,8 +1,37 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 
 package(default_testonly = True)
+
+native_test(
+    name = "sidecars_test",
+    size = "small",
+    src = "//examples/petri:edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
+)
+
+native_test(
+    name = "test_sidecars_test",
+    size = "small",
+    src = "//examples/petri:test_edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
+)
 
 godot_content(
     name = "suites",

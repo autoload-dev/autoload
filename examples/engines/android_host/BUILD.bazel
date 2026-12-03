@@ -1,6 +1,9 @@
-exports_files([
-    "AndroidManifest.xml",
-    "BundleConfig.pb.json",
-    "DemoActivity.java",
-    "LibraryManifest.xml",
-])
+exports_files(
+    [
+        "AndroidManifest.xml",
+        "BundleConfig.pb.json",
+        "DemoActivity.java",
+        "LibraryManifest.xml",
+    ],
+    visibility = ["//examples/addons:__subpackages__"],
+)

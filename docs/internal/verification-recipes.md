@@ -75,7 +75,7 @@ the critical path and action timings. Keep these files only for the investigatio
 ## API documentation
 
 Update the public Starlark definitions and [inventory](../../rules_godot/docs/api-index.md)
-together. From `rules_godot/`, run `bazel test //tests/api:contract_test`.
+together. Run `aspect work ruleset:fast` to check the API contract in the ruleset workspace.
 
 ## Generated BUILD declarations
 

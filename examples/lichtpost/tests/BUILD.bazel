@@ -8,6 +8,28 @@ load("//tools/artifact_tests:ios_app_test.bzl", "ios_app_test")
 
 package(default_testonly = True)
 
+native_test(
+    name = "sidecars_test",
+    size = "small",
+    src = "//examples/lichtpost:edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = ["godot_process"],
+)
+
+native_test(
+    name = "test_sidecars_test",
+    size = "small",
+    src = "//examples/lichtpost:test_edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = ["godot_process"],
+)
+
 godot_content(
     name = "suites",
     srcs = [
@@ -129,7 +151,10 @@ py_test(
         "//examples/lichtpost/mobile/android:release_debug_symbols",
         "@godot_stock_android//file",
     ],
-    tags = ["android"],
+    tags = [
+        "android",
+        "godot_process",
+    ],
     deps = ["//tools/artifact_tests:native_symbols"],
 )
 
@@ -143,6 +168,9 @@ ios_app_test(
         "PrivacyInfo.xcprivacy",
     ],
     infoplist_keys = ["UIApplicationSceneManifest"],
-    tags = ["ios"],
+    tags = [
+        "godot_process",
+        "ios",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
 )

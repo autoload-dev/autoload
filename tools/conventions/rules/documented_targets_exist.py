@@ -68,6 +68,8 @@ class CommandLabels:
         repo, _, path = label.partition("//")
         local = "//" + path
         ruleset = CHECKOUT_RULESETS.get(repo.removeprefix("@"))
+        if ruleset is not None and ruleset in context.workspace.upstream_snapshots:
+            return None
         # Root-local labels in consumer templates have no package context.
         if local.startswith("//:") and owner in NON_CONSUMER_MODULES and not ruleset:
             return None

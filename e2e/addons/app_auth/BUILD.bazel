@@ -33,7 +33,7 @@ native_binary(
 )
 
 native_test(
-    name = "update.test",
+    name = "update_test",
     size = "small",
     src = ":edit",
     args = [
