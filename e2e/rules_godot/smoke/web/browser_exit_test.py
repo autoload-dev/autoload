@@ -1,27 +1,40 @@
 """Run a packaged Godot Web product and assert the browser's real exit event."""
 
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import queue
 import shutil
 import subprocess
 import sys
 import tempfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
+from typing import NotRequired, TypedDict
 from urllib.parse import urlencode
 
 
+class BrowserResult(TypedDict):
+    code: NotRequired[int]
+    error: NotRequired[str]
+    logs: list[str]
+
+
+class ResultServer(ThreadingHTTPServer):
+    results: queue.Queue[BrowserResult]
+
+
 class Handler(SimpleHTTPRequestHandler):
-    def end_headers(self):
+    server: ResultServer
+
+    def end_headers(self) -> None:
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         super().end_headers()
 
-    def do_POST(self):
+    def do_POST(self) -> None:
         if self.path != "/_result":
             self.send_error(404)
             return
@@ -31,7 +44,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
 
-def chromium():
+def chromium() -> str | Path:
     configured = os.environ.get("CHROME_BIN")
     if configured:
         return configured
@@ -51,7 +64,7 @@ def chromium():
     raise SystemExit("Install Chromium or set CHROME_BIN for the Web test.")
 
 
-def chromium_command(profile, url):
+def chromium_command(profile: str, url: str) -> list[str | Path]:
     args = [
         chromium(),
         "--headless",
@@ -68,10 +81,10 @@ def chromium_command(profile, url):
     return [*args, url]
 
 
-def run(directory, args):
+def run(directory: Path, args: list[str]) -> BrowserResult:
     with tempfile.TemporaryDirectory() as work:
         handler = partial(Handler, directory=directory.resolve())
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        with ResultServer(("127.0.0.1", 0), handler) as server:
             server.results = queue.Queue()
             Thread(target=server.serve_forever, daemon=True).start()
             query = urlencode([("arg", arg) for arg in args])
@@ -92,7 +105,7 @@ def run(directory, args):
                     server.shutdown()
 
 
-def check(result, code, messages):
+def check(result: BrowserResult, code: int, messages: list[str]) -> None:
     if result.get("code") != code:
         raise ValueError(f"expected exit code {code}, got {result}")
     logs = "\n".join(result["logs"])
@@ -105,7 +118,7 @@ def check(result, code, messages):
     print(json.dumps(result, sort_keys=True))
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product", type=Path)
     parser.add_argument("--code", type=int, default=0)

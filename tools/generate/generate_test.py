@@ -19,6 +19,7 @@ class GenerateTest(unittest.TestCase):
             mock.patch.object(generate.declarations, "write"),
             mock.patch.object(generate.new, "stale_shared_files", return_value={}),
             mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
+            mock.patch.object(generate, "unstaged_files", return_value=[]),
         ):
             getattr(generate, call)(*args)
         return [tuple(c.args) for c in bazel.call_args_list]
