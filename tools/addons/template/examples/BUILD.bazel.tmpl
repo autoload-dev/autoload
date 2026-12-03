@@ -10,6 +10,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
+    extensions = ["@{{module_name}}//{{addon}}:shared_binding"],
     project = ":{{module}}",
 )
 
