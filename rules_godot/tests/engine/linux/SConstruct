@@ -1,5 +1,6 @@
 import os
 from SCons.Script import ARGUMENTS, Environment
 
-env = Environment(CC=ARGUMENTS["CC"], CXX=ARGUMENTS["CXX"], LINK=ARGUMENTS["LINK"], ENV=os.environ)
+env = Environment(tools=[], CC=ARGUMENTS["CC"], CXX=ARGUMENTS["CXX"], LINK=ARGUMENTS["LINK"], ENV=os.environ)
+env.Tool("default")
 env.Program("bin/godot.linuxbsd.template_release.x86_64", ["probe.c", "use_probe.cpp"])

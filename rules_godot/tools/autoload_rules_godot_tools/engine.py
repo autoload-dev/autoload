@@ -17,6 +17,16 @@ from autoload_rules_godot_tools.godot_version import version_matches
 
 
 _PLATFORM = {"linux": "linuxbsd"}
+_LINUX_LINK_MARKER = "linux-executable-linked"
+
+_LINUX_LINK_TOOL = """\
+from SCons.Script import ARGUMENTS
+from SCons.Tool.gnulink import exists, generate as generate_gnulink
+
+def generate(env):
+    generate_gnulink(env)
+    env.Replace(LINK=ARGUMENTS["LINK"])
+"""
 
 
 def _only(items, description):
@@ -271,10 +281,23 @@ def _linux_compilers(spec, staging, use_llvm):
         if trailing_flags := flags[argument_index:]:
             command.append(shlex.join(trailing_flags))
         launcher = staging / name
-        launcher.write_text("#!/bin/sh\nexec " + " ".join(command) + "\n", encoding="utf-8")
+        header = "#!/bin/sh\n"
+        if role == "LINK":
+            header += ": > " + shlex.quote(str(staging / _LINUX_LINK_MARKER)) + "\n"
+        launcher.write_text(header + "exec " + " ".join(command) + "\n", encoding="utf-8")
         launcher.chmod(0o755)
         result[role] = launcher
     return result
+
+
+def _configure_linux_linker(source):
+    # Godot reads LINK before loading the SCons tools. The GNU linker tool
+    # replaces it with $SMARTLINK, which would use the compile wrapper to link.
+    site_tools = source / "site_scons" / "site_tools"
+    tool = site_tools / "gnulink.py"
+    if not (tool.exists() or (site_tools / "gnulink").is_dir()):
+        site_tools.mkdir(parents=True, exist_ok=True)
+        tool.write_text(_LINUX_LINK_TOOL, encoding="utf-8")
 
 
 def build(request):
@@ -314,12 +337,19 @@ def build(request):
                 options.update(_linux_compilers(
                     request["linux_toolchain"], staging, options.get("use_llvm") == "yes",
                 ))
+                _configure_linux_linker(source)
             elif compiler := request.get("compiler"):
                 path = Path(compiler).absolute()
                 cxx_name = path.name.replace("gcc", "g++") if "gcc" in path.name else path.name.replace("clang", "clang++")
                 options.update(CC=path, CXX=path.with_name(cxx_name))
         arguments = [f"{key}={value}" for key, value in sorted(options.items())]
         subprocess.run([launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True)
+        if (
+            request["platform"] == "linux"
+            and "linux_toolchain" in request
+            and not (staging / _LINUX_LINK_MARKER).is_file()
+        ):
+            raise ValueError("SCons did not use the Bazel C++ toolchain's LINK action to build the Linux executable")
         if request["platform"] == "android":
             java = source / "platform/android/java"
             gradle = [java / "gradlew.bat"] if os.name == "nt" else [java / "gradlew"]
