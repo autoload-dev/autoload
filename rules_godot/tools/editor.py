@@ -14,6 +14,8 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+from godot_version import version_matches
+
 
 def _digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -347,7 +349,7 @@ def _verify_version(editor, home, request, resolve):
         text=True, check=True,
     ).stdout.strip()
     for version in _identity_versions(request, resolve):
-        if version and actual != version and not actual.startswith(version + "."):
+        if version and not version_matches(actual, version):
             raise ValueError(f"Godot editor version mismatch: expected {version}, got {actual}")
     if not re.match(r"^4\.\d+\.", actual):
         raise ValueError(f"expected a Godot 4 editor but received {actual!r}")

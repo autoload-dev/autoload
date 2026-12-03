@@ -17,6 +17,13 @@ py_library(
     imports = ["."],
 )
 
+py_library(
+    name = "godot_version",
+    srcs = ["godot_version.py"],
+    imports = ["."],
+    visibility = ["//visibility:private"],
+)
+
 py_binary(
     name = "driver",
     srcs = [
@@ -28,6 +35,7 @@ py_binary(
     imports = ["."],
     deps = [
         ":bindings",
+        ":godot_version",
         ":pack_format",
     ],
 )
@@ -41,6 +49,7 @@ py_binary(
     main = "editor.py",
     deps = [
         ":bindings",
+        ":godot_version",
         ":pack_format",
     ],
 )
@@ -54,6 +63,7 @@ py_binary(
     main = "desktop.py",
     deps = [
         ":bindings",
+        ":godot_version",
         ":pack_format",
         "@rules_python//python/runfiles",
     ],
@@ -68,6 +78,23 @@ py_test(
     imports = ["."],
     deps = [
         ":bindings",
+        ":godot_version",
+        ":pack_format",
+    ],
+)
+
+py_test(
+    name = "engine_unit_test",
+    srcs = [
+        "editor.py",
+        "engine.py",
+        "engine_unit_test.py",
+    ],
+    imports = ["."],
+    visibility = ["//visibility:private"],
+    deps = [
+        ":bindings",
+        ":godot_version",
         ":pack_format",
     ],
 )

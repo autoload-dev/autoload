@@ -13,6 +13,8 @@ import tarfile
 import tempfile
 import zipfile
 
+from godot_version import version_matches
+
 
 _PLATFORM = {"linux": "linuxbsd"}
 
@@ -334,7 +336,7 @@ def editor_api(request):
             [executable, "--headless", "--version"], cwd=staging, env=env,
             text=True, stdout=subprocess.PIPE, check=True,
         ).stdout.strip()
-        if expected and version != expected and not version.startswith(expected + "."):
+        if expected and not version_matches(version, expected):
             raise ValueError(f"Godot editor version mismatch: expected {expected}, got {version}")
         subprocess.run([executable, "--headless", "--dump-extension-api"], cwd=staging, env=env, check=True)
         api = json.loads((staging / "extension_api.json").read_text(encoding="utf-8"))

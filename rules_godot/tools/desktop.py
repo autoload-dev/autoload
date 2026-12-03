@@ -11,6 +11,7 @@ import tarfile
 import zipfile
 
 from bindings import install_bindings
+from godot_version import version_matches
 from pack import digest, read_inventory, relative
 
 
@@ -137,7 +138,7 @@ def check(spec, args):
             expected_version = json.loads(locate("version_file").read_bytes())["version"]
         if expected_version:
             observed = subprocess.check_output([executable, "--version"], env=env, cwd=home, text=True).strip()
-            if observed != expected_version and not observed.startswith(expected_version + "."):
+            if not version_matches(observed, expected_version):
                 raise ValueError(f"expected Godot {expected_version}, observed {observed}")
         result = subprocess.run([executable, "--headless", "--", *args], cwd=home, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
