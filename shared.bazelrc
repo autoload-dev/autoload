@@ -4,6 +4,9 @@
 # their GitHub URLs, as Bazel's own repository does; the registry's hashes verify them.
 common --module_mirrors=https://bcr.cloudflaremirrors.com
 
+# Share extracted reproducible repositories when an action cache is configured.
+startup --experimental_remote_repo_contents_cache
+
 # Collect unused entries of the repo contents cache after two days instead of 14. It holds
 # extracted repositories, among them a full Godot source tree per engine recipe, and grew
 # to about 1 TiB with the default.

@@ -280,6 +280,26 @@ archive_override(
     urls = ["https://github.com/bazel-contrib/supply-chain/archive/b096bfe928df459d8a413fb970fd6b0787235eeb.tar.gz"],
 )
 
+# Pin all validator toolchains since resolution may fetch more than the host slice.
+sbom_validators = use_extension("@supply_chain_tools//sbom:extensions.bzl", "sbom_validators", dev_dependency = True)
+sbom_validators.cyclonedx_cli(
+    sha256s = {
+        "cyclonedx-linux-arm": "9be17c77aa70c85d82184195b9e06ad621693ebf90c22e0080c35b27629c707a",
+        "cyclonedx-linux-arm64": "b2e9fdf9665ef49868a2ec012171c6e785dcd69745bc5869e53e4f4bfb096a5f",
+        "cyclonedx-linux-x64": "bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746",
+        "cyclonedx-osx-arm64": "750c148780154833f6401f9067d08c5a4c31567b6ee3c26c062c3a95c62d741c",
+        "cyclonedx-osx-x64": "0ea92306fc7d7c30ed112a7463781a200585a3bf1cdaf77229181c5aabd1d4b6",
+        "cyclonedx-win-arm64.exe": "49e169fe8dd579e16dc5d31b32cb5c832cebbd1e6d4d317df9d363985fb907a2",
+        "cyclonedx-win-x64.exe": "9b360974c41a5d612eb026fb5e3bb1fa28e08865f7a4f915665b8bc94bd3bc31",
+        "cyclonedx-win-x86.exe": "a9fee1f946b4d6b200b898ce16715274444e88a7b6ab5ebff4fd1aa2ec6eaeb5",
+    },
+    version = "v0.33.1",
+)
+sbom_validators.spdx_tools_java(
+    sha256 = "2dc63c3399c5178058b1be8a3de6f13b9f24981cd86c4292ef98f4a7e90de36d",
+    version = "v2.0.7",
+)
+
 # Official Godot artifacts and sources used by the native product targets.
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 

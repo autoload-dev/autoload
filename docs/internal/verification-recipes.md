@@ -10,6 +10,7 @@ The [verification policy](verification.md) determines when evidence is needed, a
 - Platform Paths operating-system integration:
   [runtime acceptance](#platform-paths-runtime-acceptance).
 - Offloading work and tests to BuildBuddy: [remote execution](#remote-execution-with-buildbuddy).
+- Diagnosing archive downloads and extracted repository reuse: [repository caches](#repository-caches).
 - Finding an existing ruleset regression: [fixture catalogue](#regression-fixtures).
 
 ## Toolchains
@@ -71,6 +72,35 @@ The compact execution log records actions, their inputs, outputs and cache resul
 The gRPC log records calls to a remote cache or executor. Open the JSON trace profile in
 [Perfetto](https://ui.perfetto.dev) or summarize it with `bazel analyze-profile` to inspect
 the critical path and action timings. Keep these files only for the investigation.
+
+## Repository caches
+
+Bazel's download cache stores fetched bytes by digest. When a Remote Asset downloader
+is configured, it can fetch pinned bytes from the upstream URL and Bazel checks the same
+digest after retrieval. The BuildBuddy and Fabric configurations keep HTTP fallback for
+downloads the service cannot handle. Use the `fetch` events in a build event JSON file to
+identify the URL and outcome of a downloader warning.
+
+The root, add-on modules, and standalone ruleset enable Bazel 9's
+`--experimental_remote_repo_contents_cache` startup option. It uses the configured
+HTTP or gRPC `--remote_cache` or `--remote_executor` to share eligible extracted
+repositories, including generated BUILD files. Bazel still verifies recorded inputs
+when reusing a repository. Bazel 9.3 skips repository trees containing cross-repository
+symlinks. [Bazel's repository cache notes](https://github.com/bazelbuild/bazel/discussions/27509)
+
+- Download pins cover the Godot source, editor, template and Android archives, SCons,
+  godot-cpp, the per-platform Emscripten archives, add-on archives, and the root's
+  other archive and file overrides. The root also pins all eight CycloneDX CLI assets
+  and the SPDX tools-java ZIP through the validator extension's checksum tags.
+  [CycloneDX CLI release](https://github.com/CycloneDX/cyclonedx-cli/releases/tag/v0.33.1),
+  [SPDX tools-java release](https://github.com/spdx/tools-java/releases/tag/v2.0.7).
+- The first-party stock editor hub, Godot license inventory, godot-cpp, Emscripten
+  and iOS template repositories declare reproducible outputs. The iOS repository
+  copies the BUILD text from its declared input.
+- Local SDK, Xcode and compiler discovery uses host state. Keep those repositories
+  out of the reproducible contents cache. Upstream repo rules still control their
+  own metadata. A `checksum.sri` rejection identifies a download request without a
+  digest. Fix the pin in its owning rule or extension before expecting downloader reuse.
 
 ## API documentation
 

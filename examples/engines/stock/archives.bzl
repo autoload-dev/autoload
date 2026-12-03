@@ -2,7 +2,8 @@
 
 def _ios_templates(ctx):
     ctx.extract(ctx.attr.archive)
-    ctx.symlink(ctx.attr.build_file, "BUILD.bazel")
+    ctx.file("BUILD.bazel", ctx.read(ctx.attr.build_file), executable = False)
+    return ctx.repo_metadata(reproducible = True)
 
 ios_templates = repository_rule(
     implementation = _ios_templates,
