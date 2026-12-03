@@ -14,7 +14,8 @@ build --host_macos_minimum_os=12.0
 build:android --platforms=//examples:android_arm64
 build:android --android_platforms=@rules_android//:arm64-v8a
 build:android --extra_toolchains=@androidndk//:all
-# Native Android targets in these suites may transition without the Android build profile.
+# Lint and test roots may transition to native Android targets without the Android build profile.
+build:lint --extra_toolchains=@androidndk//:all
 test:all --extra_toolchains=@androidndk//:all
 test:ci-linux --extra_toolchains=@androidndk//:all
 test:source-engine --extra_toolchains=@androidndk//:all

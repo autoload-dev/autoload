@@ -81,6 +81,9 @@ macos_application(
         ":game",
         "//examples/engines/stock:macos_payload",
     ],
+    # The Apple rule transitions to macOS before checking platform compatibility.
+    # The app alias selects the product for the test platform.
+    tags = ["manual"],
     target_compatible_with = ["@platforms//os:osx"],
     deps = ["@autoload_rules_godot//apple:packaging_main"],
 )

@@ -74,14 +74,20 @@ alias(
     tags = ["manual"],
 )
 
+# Godot 4.7.2's GridMap does not compile with 3D physics disabled. Lichtpost does not use it.
+_SLIM_RUNTIME_OPTIONS = {
+    "module_gridmap_enabled": "no",
+    "opengl3": "yes",
+}
+
 godot_engine(
     name = "slim_runtime",
     build_options = select({
-        "@platforms//os:linux": {
-            "debug_symbols": "yes",
-            "opengl3": "yes",
-        },
-        "//conditions:default": {"opengl3": "yes"},
+        "@platforms//os:linux": dict(
+            _SLIM_RUNTIME_OPTIONS,
+            debug_symbols = "yes",
+        ),
+        "//conditions:default": _SLIM_RUNTIME_OPTIONS,
     }),
     build_profile = "runtime.gdbuild",
     source = "@godot_stock_source//:sources",

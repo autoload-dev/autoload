@@ -15,8 +15,8 @@ permissions:
 # root and add-on modules that the host's config `ci-<host>` selects by tag (shared.bazelrc),
 # plus the ruleset snapshot's fixture-independent tests. The source engines run in their own
 # workflow (source-engine.yml). The macOS job runs on the self-hosted macos-ci runners, which keep
-# their repository cache and Bazel servers between jobs and share a Bazel cache server with
-# their host.
+# their repository cache and Bazel servers between jobs and use the host's build fabric for
+# remote execution and caching.
 # Policy: docs/internal/verification-platforms.md#apple-hosts.
 
 # Blacksmith provisions its Bazel remote cache for build outputs before the job
