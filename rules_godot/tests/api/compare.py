@@ -15,6 +15,7 @@ DOCUMENTED_RULES = {
     "godot_editor_plugin",
     "godot_export_pack",
     "godot_import",
+    "godot_linux_distribution",
     "godot_pack",
     "godot_pack_test",
     "godot_project",

@@ -14,7 +14,7 @@ target. The template variants are packaging inputs.
 | `godot_asset_set` | **`directory`**, **`manifest`** | GodotContentInfo |
 | `godot_content` | `deps`, `prefix`, `remap`, `srcs`, `strip_prefix` | GodotContentInfo |
 | `godot_content_profile` | `feature_tags`, `script_mode`, `texture_formats` | GodotProfileInfo |
-| `godot_linux_distribution` | **`pack`**, **`template`**, `downloads`, `extensions` | GodotDesktopInfo |
+| `godot_linux_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `split_debug_symbols` | GodotDesktopInfo |
 | `godot_editor` | **`editor`**, **`project`**, `extensions`, `plugins` | DefaultInfo |
 | `godot_editor_plugin` | **`config`**, **`root`**, `deps`, `extensions`, `srcs` | GodotEditorPluginInfo |
 | `godot_engine` | **`source`**, **`variant`**, `build_options`, `build_profile`, `capabilities`, `modules` | GodotEditorInfo or GodotTemplateInfo |
@@ -169,6 +169,9 @@ The stock Android and Web examples shipped byte-identical copies.
   `godot_pack_test` extracts the TAR.GZ into a fresh directory, checks
   `game.pck` against the inventory, and starts the archived `game` from an
   unrelated working directory. An optional explicit `pack` must match.
+  Enable `split_debug_symbols` to ship ELF files with separate debug
+  information and fetch the matching symbols via the `debug_symbols`
+  output group. [Build and use Linux debug symbols](../examples/linux/README.md#separate-debug-symbols)
 - Stock and custom macOS products use the native `macos_application`.
   It owns the bundle ID, `infoplists`, resources and signing. For stock,
   use `@autoload_rules_godot//apple:packaging_main` as a dependency and set

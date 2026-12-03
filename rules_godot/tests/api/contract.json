@@ -355,6 +355,10 @@
           "label",
           "Pflicht"
         ],
+        "split_debug_symbols": [
+          "bool",
+          "False"
+        ],
         "template": [
           "label",
           "Pflicht"

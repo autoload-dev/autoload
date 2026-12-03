@@ -1,6 +1,7 @@
 """Assemble runnable desktop products and exercise their normal startup scene."""
 
 load("@rules_apple//apple:providers.bzl", "AppleBundleInfo")
+load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
 load("//godot:providers.bzl", "GodotBindingInfo", "GodotDesktopInfo", "GodotPackInfo", "GodotTemplateInfo")
 load(":content.bzl", "DRIVER", "action", "path", "single")
 load(":engine.bzl", "LinuxTemplateDataInfo")
@@ -9,6 +10,7 @@ load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi", "template_features")
 visibility("//godot/...")
 
 _EngineIdentity = provider(fields = ["version", "version_file"])
+_CC_TOOLCHAIN = Label(CC_TOOLCHAIN_TYPE)
 
 def _key(ctx, file):
     return file.short_path[3:] if file.short_path.startswith("../") else ctx.workspace_name + "/" + file.short_path
@@ -78,8 +80,9 @@ def _app(ctx):
             owners[dest] = target.label
     version_files = getattr(ctx.attr.template[OutputGroupInfo], "engine_version", depset()).to_list() if not runtime.version else []
     version_file = version_files[0] if version_files else None
-    request = dict(version_file = version_file.path if version_file else None, directory = directory.path, executable = exe, binary = binary.path, bindings = bindings, tags = tags, downloads = downloads, data = [dict(file = f.path, dest = d) for d, f in data.items()], pck = pack.pck.path, inventory = pack.inventory.path)
-    action(ctx, "stage", request, [directory], depset(files + [binary] + data.values() + version_files))
+    stage = ctx.actions.declare_directory(ctx.label.name + ".unstripped") if ctx.attr.split_debug_symbols else directory
+    request = dict(version_file = version_file.path if version_file else None, directory = stage.path, executable = exe, binary = binary.path, bindings = bindings, tags = tags, downloads = downloads, data = [dict(file = f.path, dest = d) for d, f in data.items()], pck = pack.pck.path, inventory = pack.inventory.path)
+    action(ctx, "stage", request, [stage], depset(files + [binary] + data.values() + version_files))
     run = _launcher(ctx, """exec "$(locate '%s')/%s" "$@"\n""" % (_key(ctx, directory), exe))
     archive = ctx.actions.declare_file(ctx.label.name + "-" + runtime.abi + ".tar.gz")
     ctx.actions.run(
@@ -89,21 +92,68 @@ def _app(ctx):
         outputs = [archive],
         mnemonic = "GodotLinuxArchive",
     )
+    groups = {"distribution": depset([archive])}
+    if ctx.attr.split_debug_symbols:
+        groups["debug_symbols"] = depset([_split_debug_symbols(ctx, stage, directory, runtime.abi)])
     return [
         DefaultInfo(executable = run, files = depset([archive]), runfiles = ctx.runfiles(files = [directory])),
-        OutputGroupInfo(distribution = depset([archive])),
+        OutputGroupInfo(**groups),
         GodotDesktopInfo(executable = run, pack = pack, runtime_files = depset([directory]), distribution = archive),
         _EngineIdentity(version = runtime.version, version_file = version_file),
     ]
 
-godot_linux_distribution = rule(implementation = _app, executable = True, toolchains = [DRIVER], attrs = dict(TARGET_CPU_ATTRS, **{
-    "_archive": attr.label(default = "//tools:linux_archive", executable = True, cfg = "exec"),
-    "_linux": attr.label(default = "@platforms//os:linux"),
-    "template": attr.label(mandatory = True, providers = [GodotTemplateInfo]),
-    "pack": attr.label(mandatory = True, providers = [GodotPackInfo]),
-    "extensions": attr.label_list(providers = [GodotBindingInfo]),
-    "downloads": attr.label_keyed_string_dict(providers = [GodotPackInfo]),
-}))
+def _split_debug_symbols(ctx, stage, directory, abi):
+    toolchain = ctx.exec_groups["split_debug"].toolchains[_CC_TOOLCHAIN]
+    cc = getattr(toolchain, "cc", toolchain)
+    if not cc or not cc.objcopy_executable:
+        fail("%s: split_debug_symbols requires a C++ toolchain with an ELF-capable objcopy" % ctx.label)
+    symbols = ctx.actions.declare_directory(ctx.label.name + ".symbols")
+    ctx.actions.run(
+        executable = ctx.executable._split_debug,
+        arguments = [cc.objcopy_executable, stage.path, directory.path, symbols.path],
+        inputs = depset([stage], transitive = [cc.all_files]),
+        outputs = [directory, symbols],
+        exec_group = "split_debug",
+        mnemonic = "GodotLinuxSplitDebug",
+    )
+    archive = ctx.actions.declare_file(ctx.label.name + "-" + abi + ".debug-symbols.tar.gz")
+    ctx.actions.run(
+        executable = ctx.executable._archive,
+        arguments = [symbols.path, archive.path, "--debug-symbols"],
+        inputs = [symbols],
+        outputs = [archive],
+        mnemonic = "GodotLinuxDebugArchive",
+    )
+    return archive
+
+godot_linux_distribution = rule(
+    doc = """
+    Stage, run and archive a Godot application for a Linux target platform.
+    The release TAR.GZ is both the default output and the `distribution`
+    output group. The rule provides `GodotDesktopInfo` for startup tests.
+    Request the optional companion archive with `--output_groups=debug_symbols`.
+    """,
+    implementation = _app,
+    executable = True,
+    toolchains = [DRIVER],
+    exec_groups = {"split_debug": exec_group(toolchains = [config_common.toolchain_type(_CC_TOOLCHAIN, mandatory = False)])},
+    attrs = dict(TARGET_CPU_ATTRS, **{
+        "_archive": attr.label(default = "//tools:linux_archive", executable = True, cfg = "exec"),
+        "_linux": attr.label(default = "@platforms//os:linux"),
+        "_split_debug": attr.label(default = "//tools:linux_split_debug", executable = True, cfg = config.exec(exec_group = "split_debug")),
+        "template": attr.label(doc = "Godot executable template for the target Linux ABI.", mandatory = True, providers = [GodotTemplateInfo]),
+        "pack": attr.label(doc = "Base game pack to install next to the executable as game.pck.", mandatory = True, providers = [GodotPackInfo]),
+        "extensions": attr.label_list(doc = "Shared GDExtension bindings for the target Linux ABI, covering the base and download pack requirements.", providers = [GodotBindingInfo]),
+        "downloads": attr.label_keyed_string_dict(doc = "Additional packs mapped to their relative installation paths in the release.", providers = [GodotPackInfo]),
+        "split_debug_symbols": attr.bool(doc = """
+            Extract embedded DWARF from the engine and packaged native ELF files
+            into the `debug_symbols` archive. The release ELF files carry debug
+            links to their companions. The symbol archive lists ELF inputs
+            missing DWARF and fails if there are no debug files to provide.
+            Requires an ELF-capable objcopy in the selected C++ toolchain.
+            """),
+    }),
+)
 
 def _test(ctx):
     if ctx.attr.shard_count > 1:

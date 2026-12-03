@@ -33,6 +33,9 @@ Run these commands from the repository root on macOS or Linux:
    with the checked-in [`runtime.gdbuild`](runtime.gdbuild). Use Godot's
    Build Profile editor for intentional size reviews and commit the updated
    file. After a profile change, start the packaged game and play a route.
+   On Linux, add `--output_groups=distribution,debug_symbols` to build both
+   the release and the matching engine DWARF archive. Keep the two
+   TAR.GZ files together for [symbolication](../../rules_godot/examples/linux/README.md#separate-debug-symbols).
 
 The host workflow needs no mobile SDK. The macOS app is ad-hoc signed for local
 use; distribution signing is a separate step. Game tests and their data live

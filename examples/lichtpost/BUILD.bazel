@@ -88,7 +88,13 @@ alias(
 
 godot_engine(
     name = "slim_runtime",
-    build_options = {"opengl3": "yes"},
+    build_options = select({
+        "@platforms//os:linux": {
+            "debug_symbols": "yes",
+            "opengl3": "yes",
+        },
+        "//conditions:default": {"opengl3": "yes"},
+    }),
     build_profile = "runtime.gdbuild",
     source = "@godot_stock_source//:sources",
     tags = ["manual"],
@@ -104,6 +110,7 @@ godot_engine(
 godot_linux_distribution(
     name = "slim_linux_app",
     pack = ":pack",
+    split_debug_symbols = True,
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
     template = ":slim_runtime",

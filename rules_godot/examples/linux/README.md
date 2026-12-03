@@ -38,3 +38,57 @@ archive drops the executable bit and the second swaps the PCK. The product
 test rejects each archive before starting the game. The positive fixture
 extracts under an installation path containing a space and starts from a
 different directory without the product runfiles.
+
+## Separate debug symbols
+
+Set `split_debug_symbols = True` on your `godot_linux_distribution`. The
+selected C++ toolchain must supply a GNU or LLVM `objcopy` that runs on
+the execution platform and supports the target ELF. For a source engine,
+set `build_options = {"debug_symbols": "yes"}` on its `godot_engine`.
+Alternatively, give `godot_prebuilt_engine` a template ELF with embedded
+DWARF. Build native libraries with embedded DWARF, for example with
+`copts = ["-g"]` and `--strip=never` for C++. Use regular in-ELF DWARF
+without split DWARF (`.dwo` files).
+
+```sh
+bazel build //my_game:linux +  --platforms=//examples/linux:linux_x86_64 --strip=never +  --output_groups=distribution,debug_symbols
+```
+
+Publish `linux-x86_64.tar.gz` as the release and keep
+`linux-x86_64.debug-symbols.tar.gz` with that exact release. To fetch only
+the companion archive, use `--output_groups=debug_symbols` with the same
+build flags. A release pipeline can also use a `filegroup` with
+`srcs = [":linux"]` and `output_group = "debug_symbols"`.
+
+The split includes the engine, GDExtensions and other linked ELF files
+installed alongside them. The symbols archive has a `manifest.json`
+listing each ELF's release path, SHA-256 of the shipped ELF and debug
+file path. A null debug path means the input lacked embedded DWARF. For
+example, a stock template can ship unchanged with symbols for the
+extensions. Requesting the companion archive fails with the affected paths
+if every ELF lacks DWARF.
+
+```sh
+mkdir -p release symbols
+tar -xzf linux-x86_64.tar.gz -C release
+tar -xzf linux-x86_64.debug-symbols.tar.gz -C symbols
+cp -R symbols/files/. release/
+gdb release/game
+```
+
+GDB locates each `.debug` file via the corresponding ELF's
+`.gnu_debuglink` and checks its CRC. For an address from a crash report,
+use `addr2line -f -C -e symbols/files/.debug/game.debug 0xADDRESS` with
+the ELF virtual address. For a PIE or shared library, use the address
+after subtracting that module's load bias. Look up the debug file for the
+crashing module in the manifest.
+
+The tiny `//tests/distribution/symbols:release` target can be built with
+the same output groups on Linux without building Godot. It packages a
+native fixture executable and a shared library. After extracting the
+two archives, get the address of `probe_entry` from the shipped library:
+
+```sh
+address=$(nm -D release/native/libprobe.so | awk '$3 == "probe_entry" {print $1}')
+addr2line -f -e symbols/files/native/.debug/libprobe.so.debug "0x$address"
+```

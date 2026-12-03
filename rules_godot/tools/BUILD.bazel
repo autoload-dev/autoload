@@ -152,6 +152,12 @@ py_binary(
 )
 
 py_binary(
+    name = "linux_split_debug",
+    srcs = ["linux_split_debug.py"],
+    visibility = ["//godot/private:__pkg__"],
+)
+
+py_binary(
     name = "driver_guard",
     srcs = ["driver_guard.py"],
 )
