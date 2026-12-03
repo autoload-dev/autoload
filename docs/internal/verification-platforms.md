@@ -121,14 +121,14 @@ The [Source engine](../../.github/workflows/source-engine.yml) workflow runs the
 The Apple silicon job covers the explicit patched engine fixtures and the macOS example
 products. Linux covers the examples' Linux source-engine paths.
 
-Set the repository Actions variable `MACOS_FABRIC_SDK_ID` to the immutable
-`sha256:<digest>` of the Fabric worker image to enable remote Source Engine actions.
-The Fabric worker must advertise that same digest as its `sdk-image` execution
-property. Update the worker property with the image pin and update the variable
-after the worker advertises the new digest. The workflow adds the digest to the
-engine action key and requires a matching remote worker. Without the variable,
-the job builds the engines in the CI VM and still uses Fabric for other
-remote-capable actions.
+To enable remote engine builds, add an `sdk-image` property to the Fabric worker
+with the `sha256:<digest>` of its pinned VM image. Apply the Fabric configuration
+first so NativeLink registers the property for exact matching. Verify dispatch for
+the matching digest and rejection for a different digest with a fresh Bazel output
+base for each check. Then set the repository Actions variable `MACOS_FABRIC_SDK_ID`
+to the same digest. The workflow adds that digest to the engine action key and
+uses it to select a remote worker. Without the variable, the job builds engines
+in the CI VM and uses Fabric for other remote-capable actions.
 
 The workflow runs on a pull request whose changes reach those tests, on the `source-engine`
 label and on manual dispatch. The watched paths include the pinned source archives,
@@ -143,12 +143,13 @@ for individual cases and for the source mobile port coverage.
 ### Apple hosts
 
 The work that needs a macOS runner is the macOS job, with the iOS apps, and the Source engine
-workflow's macOS job, with the patched-engine scenario and the macOS example products. Both jobs run on the self-hosted runners labeled `macos-ci`: four runners in one
-macOS VM that keep their tools and repository cache on their own disk between jobs. The
-runner's system Bazel configuration routes remote-capable actions to the host's build
-fabric, sharing its workers and action cache with the host's own builds. The private
-repository `autoload-dev/macos-ci` sets up the VM, its runners and the Fabric client.
-CI runs the macOS job like the Linux job, on pull requests and in the merge queue.
+workflow's macOS job, with the patched-engine scenario and the macOS example products.
+Both jobs run on the self-hosted runners labeled `macos-ci`: four runners in one macOS VM
+that keep their tools and repository cache on their own disk between jobs. The runner's
+system Bazel configuration routes remote-capable actions to the host's build fabric, sharing
+its workers and action cache with the host's own builds. The private repository
+`autoload-dev/macos-ci` sets up the VM, its runners and the Fabric client. CI runs the macOS
+job like the Linux job, on pull requests and in the merge queue.
 CI's `Linux` and `macOS` jobs are the merge queue's required checks: a pull request
 whose jobs fail there leaves the queue and does not reach main. The ruleset of main, which
 requires the merge queue and those checks, is managed in the repository settings. Main receives the merge group's commit unchanged, so its
