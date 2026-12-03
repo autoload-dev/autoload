@@ -31,8 +31,17 @@ def _runtime_aar(ctx):
             fail("Android extension requires a shared binding for the template ABI")
         binary = single(binding.native)
         desc = binding.extension.descriptor
-        specs.append(dict(descriptor = desc.path, path = identity, entry_symbol = binding.extension.entry_symbol, mode = binding.mode, native = binary.path, target_abi = binding.target_abi))
+        specs.append(dict(
+            companions = {file.path: destination for file, destination in binding.companions.items()},
+            descriptor = desc.path,
+            path = identity,
+            entry_symbol = binding.extension.entry_symbol,
+            mode = binding.mode,
+            native = binary.path,
+            target_abi = binding.target_abi,
+        ))
         inputs.extend([binary, desc])
+        inputs.extend(binding.companions.keys())
     output = ctx.actions.declare_file(ctx.label.name + ".aar")
     request = ctx.actions.declare_file(ctx.label.name + ".json")
     version_files = getattr(ctx.attr.template[OutputGroupInfo], "engine_version", depset()).to_list() if not template.version else []
@@ -100,7 +109,10 @@ godot_android_runtime = macro(
     attrs = {
         "aar": None,
         "extensions": attr.label_list(
-            doc = "Shared GDExtension bindings to install in the selected Android ABI's JNI directory.",
+            doc = """
+            Shared GDExtension bindings and their native companions for the selected ABI.
+            Companion destinations must be plain `lib*.so` filenames in the JNI directory.
+            """,
             providers = [GodotBindingInfo],
         ),
         "template": attr.label(

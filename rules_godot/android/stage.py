@@ -19,6 +19,21 @@ def write_file(archive, name, source):
         shutil.copyfileobj(source, out)
 
 
+def check_jni_abi(source, architecture):
+    try:
+        elf_header(source.read(20), architecture)
+    except ValueError as error:
+        raise ValueError(f"{source.name}: {error}") from error
+    source.seek(0)
+
+
+def write_jni_library(archive, names, name, source):
+    if name in names:
+        raise ValueError(f"ambiguous JNI destination: {name} ({names[name]} and {source.name})")
+    names[name] = source.name
+    write_file(archive, name, source)
+
+
 def runtime(request_path):
     request = json.loads(Path(request_path).read_text())
     version = request["version"]
@@ -30,7 +45,7 @@ def runtime(request_path):
     prefix = f"jni/{request['abi']}/"
     tags = native_features("android", architecture, request["variant"], request.get("capabilities", []))
     with ZipFile(request["source"]) as original, ZipFile(request["output"], "w") as output:
-        names = set()
+        names = {}
         for item in sorted(original.infolist(), key=lambda entry: entry.filename):
             name = item.filename
             if item.is_dir() or name.startswith("jni/") and not name.startswith(prefix):
@@ -39,11 +54,10 @@ def runtime(request_path):
                 raise ValueError(f"unsafe engine AAR member: {name}")
             if name in names:
                 raise ValueError(f"duplicate engine AAR member: {name}")
-            names.add(name)
+            names[name] = f"{request['source']}:{name}"
             with original.open(item) as source:
                 if name.startswith(prefix) and name.endswith(".so"):
-                    elf_header(source.read(20), architecture)
-                    source.seek(0)
+                    check_jni_abi(source, architecture)
                 write_file(output, name, source)
 
         for required in ("AndroidManifest.xml", "classes.jar", prefix + "libgodot_android.so"):
@@ -56,11 +70,19 @@ def runtime(request_path):
             if not library.startswith("lib") or not library.endswith(".so"):
                 raise ValueError(f"Android JNI libraries must be named lib*.so: {library}")
             verify_library(source, "android", architecture, binding["entry_symbol"])
-            if name in names:
-                raise ValueError(f"ambiguous JNI destination: {name}")
-            names.add(name)
             with source.open("rb") as stream:
-                write_file(output, name, stream)
+                write_jni_library(output, names, name, stream)
+            for file, companion in binding.get("companions", {}).items():
+                if (not companion.startswith("lib") or not companion.endswith(".so")
+                        or any(char in companion for char in ("/", "\\", ":", "\0"))):
+                    raise ValueError(
+                        f"{binding['path']}: companion {file} has destination {companion!r}; "
+                        "use a plain lib*.so filename for a JNI companion, or package "
+                        "non-JNI files with the Android application."
+                    )
+                with Path(file).open("rb") as stream:
+                    check_jni_abi(stream, architecture)
+                    write_jni_library(output, names, prefix + companion, stream)
 
 
 def assets(pack, inventory, output):

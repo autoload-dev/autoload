@@ -1,9 +1,19 @@
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 
 exports_files(["defs.bzl"])
 
 py_binary(
     name = "stage",
     srcs = ["stage.py"],
+    deps = ["//tools:bindings"],
+)
+
+py_test(
+    name = "stage_test",
+    size = "small",
+    srcs = [
+        "stage.py",
+        "stage_test.py",
+    ],
     deps = ["//tools:bindings"],
 )
