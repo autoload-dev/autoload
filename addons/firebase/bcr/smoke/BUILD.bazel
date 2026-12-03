@@ -5,12 +5,18 @@ godot_project(
     name = "smoke",
     deps = [
         "@autoload_firebase//analytics",
+        "@autoload_firebase//core",
         "@autoload_firebase//firestore",
     ],
 )
 
 godot_pack(
     name = "pack",
+    extensions = [
+        "@autoload_firebase//analytics:shared_binding",
+        "@autoload_firebase//core:shared_binding",
+        "@autoload_firebase//firestore:shared_binding",
+    ],
     project = ":smoke",
 )
 
