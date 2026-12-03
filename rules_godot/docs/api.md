@@ -2,9 +2,12 @@
 
 Load the rules in the first table from `@autoload_rules_godot//godot:defs.bzl`.
 All entries also accept the Bazel common attributes appropriate to their
-role. The engine facade reads `variant` when expanding the macro. To vary
+role. Both engine macros read `variant` during expansion. To vary
 the role by configuration, select between complete engine labels at the
 consumer.
+
+Set `args` on an editor variant to supply default arguments to its runnable
+target. The template variants are packaging inputs.
 
 | Entry | Godot-specific attributes | Result |
 | --- | --- | --- |
@@ -38,6 +41,10 @@ Load from `@autoload_rules_godot//android:defs.bzl`.
 | --- | --- | --- |
 | `godot_android_assets` | **`pack`**, `assets_dir` | Files |
 | `godot_android_runtime` | **`template`**, `extensions` | AndroidLibrary |
+
+`godot_android_runtime` supplies the generated `aar` and forwards the standard
+`aar_import` attributes, including `data`, `deps`, `exports`, `has_lint_jar`,
+`package` and `srcjar`.
 
 Load from `@autoload_rules_godot//toolchains:defs.bzl`.
 

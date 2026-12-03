@@ -113,7 +113,11 @@ _apple_link_rule = rule(
     toolchains = use_cc_toolchain(),
     fragments = ["cpp"],
     attrs = {
-        "template": attr.label(mandatory = True, providers = [GodotTemplateInfo]),
+        "template": attr.label(
+            doc = "The engine template supplying native link inputs for the Apple product's selected platform and ABI.",
+            mandatory = True,
+            providers = [GodotTemplateInfo],
+        ),
         # rules_apple's resource aspect traverses deps in the consumer's split.
         "deps": attr.label_list(providers = [GodotBindingInfo]),
         "_simulator": attr.label(default = "@apple_support//constraints:simulator"),
@@ -121,6 +125,22 @@ _apple_link_rule = rule(
     },
 )
 
-def godot_apple_link(name, template, extensions = [], **kwargs):
-    """Provide CcInfo in the split selected by rules_apple."""
-    _apple_link_rule(name = name, template = template, deps = extensions, **kwargs)
+def _godot_apple_link(name, visibility, extensions, **kwargs):
+    _apple_link_rule(name = name, visibility = visibility, deps = extensions, **kwargs)
+
+godot_apple_link = macro(
+    doc = """
+    Supply `CcInfo` to a native Apple product in the split selected by
+    rules_apple. iOS products can include static GDExtensions. macOS
+    products package shared extensions on the application target.
+    """,
+    inherit_attrs = _apple_link_rule,
+    attrs = {
+        "deps": None,
+        "extensions": attr.label_list(
+            doc = "Static iOS extension bindings to register and link into the product.",
+            providers = [GodotBindingInfo],
+        ),
+    },
+    implementation = _godot_apple_link,
+)

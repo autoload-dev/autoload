@@ -15,6 +15,9 @@
       }
     },
     "godot_android_runtime": {
+      "kind": "macro",
+      "inherit_attrs": "aar_import",
+      "excluded_inherited_attrs": ["aar"],
       "module": "@autoload_rules_godot//android:defs.bzl",
       "returns": "AndroidLibrary",
       "attributes": {
@@ -29,6 +32,7 @@
       }
     },
     "godot_apple_link": {
+      "kind": "macro",
       "module": "@autoload_rules_godot//apple:defs.bzl",
       "returns": "CcInfo",
       "attributes": {
@@ -149,9 +153,15 @@
       }
     },
     "godot_engine": {
+      "kind": "macro",
+      "nonconfigurable": ["variant"],
       "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotEditorInfo | GodotTemplateInfo",
       "attributes": {
+        "args": [
+          "string_list",
+          "—"
+        ],
         "build_options": [
           "string_dict",
           "{}"
@@ -217,6 +227,7 @@
       }
     },
     "godot_extension_binding": {
+      "kind": "macro",
       "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotBindingInfo",
       "attributes": {
@@ -381,9 +392,15 @@
       }
     },
     "godot_prebuilt_engine": {
+      "kind": "macro",
+      "nonconfigurable": ["variant"],
       "module": "@autoload_rules_godot//godot:defs.bzl",
       "returns": "GodotEditorInfo | GodotTemplateInfo",
       "attributes": {
+        "args": [
+          "string_list",
+          "—"
+        ],
         "artifact": [
           "label",
           "Pflicht"

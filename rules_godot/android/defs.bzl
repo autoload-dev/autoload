@@ -65,31 +65,52 @@ _runtime = rule(
     },
 )
 
-def godot_android_runtime(name, template, extensions = [], **kwargs):
-    """Expose the Godot Java API and selected JNI libraries to native Android rules."""
+def _godot_android_runtime(name, visibility, template, extensions, tags, **kwargs):
     artifact = name + "_godot_aar"
     private_attributes = {
         attr_name: kwargs[attr_name]
-        for attr_name in ("compatible_with", "deprecation", "features", "restricted_to", "tags", "target_compatible_with", "testonly")
+        for attr_name in ("compatible_with", "deprecation", "features", "restricted_to", "target_compatible_with", "testonly")
         if attr_name in kwargs
     }
     _runtime(
         name = artifact,
         template = template,
         extensions = extensions,
-        visibility = ["//visibility:private"],
+        tags = tags,
         **private_attributes
     )
 
     # The Android host supplies the Java dependencies of this prebuilt artifact.
     # aar_import's per-target Java checker cannot see the host's complete classpath.
-    tags = kwargs.pop("tags", [])
     aar_import(
         name = name,
         aar = ":" + artifact,
-        tags = tags + ["incomplete-deps-this-may-cause-runtime-errors"],
+        tags = (tags or []) + ["incomplete-deps-this-may-cause-runtime-errors"],
+        visibility = visibility,
         **kwargs
     )
+
+godot_android_runtime = macro(
+    doc = """
+    Expose the Godot Java API and selected JNI libraries to native Android
+    rules. The macro stages the AAR for the configured Android ABI and
+    passes the other `aar_import` attributes to the public import target.
+    """,
+    inherit_attrs = aar_import,
+    attrs = {
+        "aar": None,
+        "extensions": attr.label_list(
+            doc = "Shared GDExtension bindings to install in the selected Android ABI's JNI directory.",
+            providers = [GodotBindingInfo],
+        ),
+        "template": attr.label(
+            doc = "The Android engine template supplying the input AAR for the configured ABI.",
+            mandatory = True,
+            providers = [GodotTemplateInfo],
+        ),
+    },
+    implementation = _godot_android_runtime,
+)
 
 def _assets(ctx):
     pack = ctx.attr.pack[GodotPackInfo]

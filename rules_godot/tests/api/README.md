@@ -18,10 +18,11 @@ bazel test //tests/api:contract_test
 
 The test compares the reviewed rule and macro names, explicit attribute names
 and defaults, types, and provider fields with the actual entry points.
-Stardoc supplies the rule types and defaults and the macro signatures.
-The test checks the attribute declarations backing untyped macro parameters.
-For the Android entry points it reads the Starlark definitions directly
-because their upstream implementation library is private.
+Stardoc supplies the types and defaults of rules and symbolic macros. The
+test also checks which engine attributes may use `select()`. It reads the
+Android definitions directly because their upstream implementation library
+is private, and checks that the runtime macro inherits `aar_import` with
+the managed `aar` attribute excluded.
 
 The configured-target check compares both directions for every expected return
 role. It checks executable targets, test targets, default PCK files and their

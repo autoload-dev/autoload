@@ -36,14 +36,10 @@ py_test(
     args = [
         "$(rootpath :contract.json)",
         "$(rootpath //android:defs.bzl)",
-        "$(rootpath //apple:defs.bzl)",
-        "godot/private/engine.bzl",
     ],
     data = [
         "contract.json",
         "//android:defs.bzl",
-        "//apple:defs.bzl",
-        "//godot/private:rule_sources",
     ] + [":" + name + ".textproto" for name in [
         "apple",
         "godot",

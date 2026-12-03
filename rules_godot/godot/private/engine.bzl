@@ -69,17 +69,22 @@ _editor_rule = rule(
     toolchains = [DRIVER],
 )
 
-def _make_editor(implementation, name, variant, version = "", **kwargs):
+def _make_editor(implementation, name, variant, version = None, **kwargs):
     runner = name + "__tool"
+    if version != None:
+        kwargs["version"] = version
     implementation(name = runner, variant = variant, **dict(kwargs, visibility = ["//visibility:private"]))
 
     # The configured tool provides FilesToRunProvider to the public facade.
     facade_attrs = [
+        "args",
         "capabilities",
         "compatible_with",
         "deprecation",
         "exec_compatible_with",
+        "exec_group_compatible_with",
         "exec_properties",
+        "output_licenses",
         "restricted_to",
         "tags",
         "target_compatible_with",
@@ -94,6 +99,7 @@ def _make_editor(implementation, name, variant, version = "", **kwargs):
     )
 
 def _prebuilt_editor(ctx):
+    _pinned_version(ctx)
     target = ctx.attr.deps
     binary = target[DefaultInfo].files_to_run.executable or single(target)
     executable = ctx.actions.declare_file(ctx.label.name + (".exe" if _platform(ctx) == "windows" else ""))
@@ -133,6 +139,7 @@ def _web_artifacts(primary, siblings):
     return artifacts
 
 def _prebuilt_template(ctx):
+    version = _pinned_version(ctx)
     platform = _platform(ctx)
     abi = target_abi(ctx)
     target = ctx.attr.deps
@@ -162,7 +169,7 @@ def _prebuilt_template(ctx):
         artifacts = _web_artifacts(single(target), ctx.files.data)
     else:
         artifacts = {"executable": target[DefaultInfo].files_to_run.executable or single(target)}
-    result = _template_result(ctx, artifacts, platform, abi, ctx.attr.version, _runfiles(ctx, artifacts.values(), [target] + ctx.attr.data), link)
+    result = _template_result(ctx, artifacts, platform, abi, version, _runfiles(ctx, artifacts.values(), [target] + ctx.attr.data), link)
     if platform == "linux":
         result.append(LinuxTemplateDataInfo(files = depset(ctx.files.data)))
     return result
@@ -179,22 +186,58 @@ _PREBUILT_ATTRS = dict(_PLATFORM_ATTRS, **dict(
     version = attr.string(mandatory = True),
 ))
 
-_prebuilt_editor_rule = rule(implementation = _prebuilt_editor, executable = True, attrs = {key: attr for key, attr in _PREBUILT_ATTRS.items() if key != "version"})
+_prebuilt_editor_rule = rule(implementation = _prebuilt_editor, executable = True, attrs = _PREBUILT_ATTRS)
 _prebuilt_template_rule = rule(implementation = _prebuilt_template, attrs = _PREBUILT_ATTRS)
 
-def _variant(variant):
-    if type(variant) != "string" or variant not in _VARIANTS:
-        fail("variant must be editor, template_debug, or template_release; use select() at the consumer")
-    return variant
-
-def godot_prebuilt_engine(name, variant, artifact, version, data = [], capabilities = [], **kwargs):
-    kwargs = dict(kwargs, data = data, capabilities = capabilities)
+def _pinned_version(ctx):
+    version = ctx.attr.version
     if not version:
-        fail("godot_prebuilt_engine requires a pinned version")
-    if _variant(variant) == "editor":
-        _make_editor(_prebuilt_editor_rule, name, variant, version, deps = artifact, **kwargs)
+        fail("%s: godot_prebuilt_engine requires a pinned version" % ctx.label)
+    return version
+
+def _godot_prebuilt_engine(name, visibility, variant, artifact, version, **kwargs):
+    if variant == "editor":
+        _make_editor(_prebuilt_editor_rule, name, variant, version, deps = artifact, visibility = visibility, **kwargs)
     else:
-        _prebuilt_template_rule(name = name, variant = variant, deps = artifact, version = version, **kwargs)
+        _make_template(_prebuilt_template_rule, name, visibility, variant, deps = artifact, version = version, **kwargs)
+
+def _make_template(implementation, name, visibility, variant, **kwargs):
+    for editor_attr in ["args", "output_licenses"]:
+        if kwargs.pop(editor_attr, None) != None:
+            fail("%s: %s is only supported for the editor variant" % (name, editor_attr))
+    implementation(name = name, visibility = visibility, variant = variant, **kwargs)
+
+_MACRO_VARIANT_DOC = """
+Choose `editor`, `template_debug`, or `template_release`. To select
+between different roles, use `select()` on the consuming target's attribute.
+"""
+
+_MACRO_CAPABILITIES_DOC = "Capability IDs exposed to consumers of the selected editor or template."
+
+godot_prebuilt_engine = macro(
+    doc = """
+    Adapt a pinned Godot executable or template artifact to the engine contract.
+    The editor variant is runnable and provides `GodotEditorInfo`. Template
+    variants provide `GodotTemplateInfo` for platform packaging.
+    """,
+    inherit_attrs = _prebuilt_editor_rule,
+    attrs = {
+        "artifact": attr.label(
+            doc = "The executable, Android AAR, Apple static library target, or main Web loader/wasm file for this variant.",
+            mandatory = True,
+            allow_files = True,
+        ),
+        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC),
+        "data": attr.label_list(
+            doc = "Additional runtime files, including companion Web files for a Web template or files in an editor bundle.",
+            allow_files = True,
+        ),
+        "deps": None,
+        "variant": attr.string(doc = _MACRO_VARIANT_DOC, mandatory = True, configurable = False, values = _VARIANTS),
+        "version": attr.string(doc = "Pinned, nonempty Godot version of the supplied engine.", mandatory = True),
+    },
+    implementation = _godot_prebuilt_engine,
+)
 
 def _extension(ctx):
     descriptor = ctx.file.descriptor
@@ -254,15 +297,46 @@ _binding_rule = rule(implementation = _binding, attrs = dict(
 
 _native_alias = native.alias
 
-def godot_extension_binding(name, extension, mode, native, companions = {}, **kwargs):
-    # rules_apple's resource aspects traverse a list-valued deps edge.
-    if type(native) == "select":
-        # The Apple resource aspect follows deps (a list); resolve the selected
-        # native label before placing it on that edge.
-        alias = name + "__native"
-        _native_alias(name = alias, actual = native, visibility = ["//visibility:private"])
-        native = ":" + alias
-    _binding_rule(name = name, extension = extension, mode = mode, deps = [native], companions = companions, **kwargs)
+def _godot_extension_binding(name, visibility, native, **kwargs):
+    # The selectable native label resolves behind an alias on the list-valued
+    # deps edge traversed by rules_apple's resource aspects.
+    alias = name + "__native"
+    _native_alias(
+        name = alias,
+        actual = native,
+        tags = ["manual"],
+        target_compatible_with = kwargs.get("target_compatible_with"),
+        testonly = kwargs.get("testonly"),
+    )
+    _binding_rule(name = name, visibility = visibility, deps = [":" + alias], **kwargs)
+
+godot_extension_binding = macro(
+    doc = "Bind a logical GDExtension to one native target for this configuration. Provides `GodotBindingInfo`.",
+    inherit_attrs = _binding_rule,
+    attrs = {
+        "companions": attr.label_keyed_string_dict(
+            doc = "Additional shared-library files mapped to relative installation paths. Only valid for shared bindings.",
+            allow_files = True,
+        ),
+        "deps": None,
+        "extension": attr.label(
+            doc = "The logical GDExtension descriptor target.",
+            mandatory = True,
+            providers = [GodotExtensionInfo],
+        ),
+        "mode": attr.string(
+            doc = "Native linkage for the consuming product: shared, static, or wasm_side_module.",
+            mandatory = True,
+            values = ["shared", "static", "wasm_side_module"],
+        ),
+        "native": attr.label(
+            doc = "One shared library or WebAssembly side module file, or a target supplying CcInfo for static linkage.",
+            mandatory = True,
+            allow_files = True,
+        ),
+    },
+    implementation = _godot_extension_binding,
+)
 
 _RESERVED_OPTIONS = [
     "ANDROID_HOME",
@@ -492,9 +566,36 @@ _SOURCE_TOOLCHAINS = [DRIVER] + use_cc_toolchain(mandatory = False)
 _engine_editor_rule = rule(implementation = _source_engine, executable = True, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
 _engine_template_rule = rule(implementation = _source_engine, attrs = _SOURCE_ATTRS, toolchains = _SOURCE_TOOLCHAINS, fragments = ["cpp"])
 
-def godot_engine(name, variant, source, modules = [], build_profile = None, build_options = {}, capabilities = [], **kwargs):
-    kwargs = dict(kwargs, modules = modules, build_profile = build_profile, build_options = build_options, capabilities = capabilities)
-    if _variant(variant) == "editor":
-        _make_editor(_engine_editor_rule, name, variant, source = source, **kwargs)
+def _godot_engine(name, visibility, variant, **kwargs):
+    if variant == "editor":
+        _make_editor(_engine_editor_rule, name, variant, visibility = visibility, **kwargs)
     else:
-        _engine_template_rule(name = name, variant = variant, source = source, **kwargs)
+        _make_template(_engine_template_rule, name, visibility, variant, **kwargs)
+
+godot_engine = macro(
+    doc = """
+    Build Godot from source for the selected target platform. The editor variant
+    is runnable and provides `GodotEditorInfo`. Template variants provide
+    `GodotTemplateInfo` for platform packaging.
+    """,
+    inherit_attrs = _engine_editor_rule,
+    attrs = {
+        "build_options": attr.string_dict(doc = "Additional SCons options for the engine build."),
+        "build_profile": attr.label(
+            doc = "Optional Godot .gdbuild file limiting the classes and features compiled into the engine.",
+            allow_single_file = [".gdbuild"],
+        ),
+        "capabilities": attr.string_list(doc = _MACRO_CAPABILITIES_DOC),
+        "modules": attr.label_list(
+            doc = "Additional Godot engine module source targets supplied to the engine build.",
+            allow_files = True,
+        ),
+        "source": attr.label(
+            doc = "One target supplying the Godot source tree, as a file list or directory.",
+            mandatory = True,
+            allow_files = True,
+        ),
+        "variant": attr.string(doc = _MACRO_VARIANT_DOC, mandatory = True, configurable = False, values = _VARIANTS),
+    },
+    implementation = _godot_engine,
+)
