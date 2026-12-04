@@ -91,10 +91,12 @@ class EditorStateTest(unittest.TestCase):
         )
 
     def test_branch_state_survives_commits_and_isolates_a_branch_switch(self):
-        self._repository()
+        self._git("first", "init", "-q", "-b", "topic/saves")
         topic_home, saved = self._launch("first", "--game")
         self.assertFalse(saved)
         self.assertTrue(topic_home.is_relative_to(self.user_home))
+        self._git("first", "commit", "-qm", "Initial", "--allow-empty")
+        self.assertEqual(self._launch("first", "--game"), (topic_home, True))
         self._git("first", "commit", "-qm", "Next", "--allow-empty")
         self.assertEqual(self._launch("first", "--game"), (topic_home, True))
 

@@ -19,7 +19,8 @@ import xml.etree.ElementTree as ET
 from contextlib import suppress
 from pathlib import Path
 
-from autoload_rules_godot_tools.editor_env import editor_env, launch_state, run_env
+from autoload_rules_godot_tools.editor_env import editor_env, run_env
+from autoload_rules_godot_tools.editor_state import launch_state
 from autoload_rules_godot_tools.godot_version import version_matches
 from autoload_rules_godot_tools.pack import (
     DESKTOP_TEXTURE_FORMATS,

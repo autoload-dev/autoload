@@ -177,12 +177,13 @@ apply. A successful apply updates the snapshot for subsequent edits.
 The `--state-scope` option applies to the final editor or game process,
 including a headless game or an editor launched with `--view`. The editor
 uses `global` by default. With `bazel run`, `--game` defaults to `branch` on
-an existing named Git branch and to `local` on a detached `HEAD` or without
-Git. An explicit scope overrides either default.
+a named Git branch, including before its first commit. A detached `HEAD` or
+a workspace without a Git branch uses `local`. An explicit scope overrides
+either default.
 
 | Scope | Godot user data and Editor Settings |
 | --- | --- |
-| `branch` | Reuses this user's state for the named branch in this Git clone, across commits and linked worktrees. A separate clone starts with its own state. An explicit `branch` needs an existing named branch. |
+| `branch` | Reuses this user's state for the named branch in this Git clone, across commits and linked worktrees. A separate clone starts with its own state. An explicit `branch` needs a named branch. |
 | `local` | Reuses state from `.autoload_rules_godot/` in the Bazel workspace across launches and branch changes. The directory supplies its own Git ignore file. |
 | `global` | Uses the user's normal Godot directories. Worktrees share Editor Settings and see the same game saves when their projects use the same `user://` location. |
 | `session` | Starts with fresh user state and removes it when the run exits normally. |
