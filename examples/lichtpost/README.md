@@ -13,8 +13,10 @@ particle bursts and bouncing animation while keeping the same controls and route
 Run these commands from the repository root on macOS or Linux:
 
 1. `bazel run //examples/lichtpost:edit -- --game` previews the game. Choose **Let's go** to play.
-   The preview uses a temporary save directory, so options and best scores reset
-   on the next launch. Run the packaged game in step 6 to keep them between runs.
+   Options and best scores persist for the current Git branch, or in this workspace
+   when there is no named branch. Add `--state-scope=session` for a fresh run or
+   `--state-scope=global` to use the normal Godot save directory. See
+   [Godot state scopes](../../rules_godot/docs/editor.md#choose-where-godot-stores-saves-and-editor-settings).
 2. `bazel run //examples/lichtpost:edit` opens Godot for live editing. Saving
    in Godot updates the worktree. When you save a declared file in VS Code,
    switch back to Godot to see the change. New scenes and scripts land under

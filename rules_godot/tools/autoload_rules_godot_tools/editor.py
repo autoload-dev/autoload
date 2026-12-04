@@ -16,9 +16,10 @@ import sys
 import tempfile
 import threading
 import xml.etree.ElementTree as ET
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from pathlib import Path
 
+from autoload_rules_godot_tools.editor_env import editor_env, launch_state, run_env
 from autoload_rules_godot_tools.godot_version import version_matches
 from autoload_rules_godot_tools.pack import (
     DESKTOP_TEXTURE_FORMATS,
@@ -283,54 +284,6 @@ def _host_identity():
     return os_tag, arch
 
 
-def _env(home, *, scratch=None):
-    if scratch is None:
-        scratch = home / "tmp"
-    scratch.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
-    env.update(
-        GODOT_SILENCE_ROOT_WARNING="1",
-        TMPDIR=str(scratch),
-        TMP=str(scratch),
-        TEMP=str(scratch),
-    )
-    if home is not None:
-        env.update(
-            HOME=str(home),
-            XDG_CONFIG_HOME=str(home / "config"),
-            XDG_CACHE_HOME=str(home / "cache"),
-            XDG_DATA_HOME=str(home / "data"),
-            XDG_STATE_HOME=str(home / "state"),
-        )
-    return env
-
-
-def _worktree_home(workspace):
-    if sys.platform == "darwin":
-        state = Path.home() / "Library" / "Application Support"
-    else:
-        state = Path(os.environ.get("XDG_STATE_HOME", ""))
-        if not state.is_absolute():
-            state = Path.home() / ".local" / "state"
-    # Use the canonical checkout path so separate worktrees never share state.
-    checkout = hashlib.sha256(os.fsencode(workspace)).hexdigest()
-    home = state / "autoload_rules_godot" / "worktrees" / checkout
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return home
-
-
-@contextmanager
-def _run_env(scope, workspace):
-    with tempfile.TemporaryDirectory(prefix="godot-state-") as directory:
-        scratch = Path(directory)
-        home = None
-        if scope == "worktree":
-            home = _worktree_home(workspace)
-        elif scope == "session":
-            home = scratch
-        yield _env(home, scratch=scratch / "tmp")
-
-
 def _editor_precision(request, resolve, staging):
     if path := request.get("api"):
         identity = json.loads(resolve(path).read_text(encoding="utf-8"))
@@ -343,7 +296,7 @@ def _editor_precision(request, resolve, staging):
         subprocess.run(
             [resolve(request["editor"]).absolute(), "--headless", "--dump-extension-api"],
             cwd=home,
-            env=_env(home),
+            env=editor_env(home),
             check=True,
             stdout=subprocess.PIPE,
         )
@@ -500,7 +453,7 @@ def _editor_proc(editor, args, home, *, extra_env=None):
     home.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         [str(editor), *args],
-        env=dict(_env(home), **(extra_env or {})),
+        env=dict(editor_env(home), **(extra_env or {})),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -526,7 +479,7 @@ def _verify_version(editor, home, request, resolve):
     # Godot may report optional system libraries on stderr before writing its version.
     actual = subprocess.run(
         [str(editor), "--version"],
-        env=_env(home),
+        env=editor_env(home),
         stdout=subprocess.PIPE,
         text=True,
         check=True,
@@ -1327,7 +1280,7 @@ def _run_live_editor(command, env, edits):
         edits.publish_new()
 
 
-def _launch_worktree(request, workspace, forwarded, state_scope):
+def _launch_worktree(request, workspace, forwarded, state):
     editor = _runfile(request["editor"])
     view = _new_live_view(workspace)
     edits = None
@@ -1341,7 +1294,7 @@ def _launch_worktree(request, workspace, forwarded, state_scope):
         )
         edits = _WorktreeEdits(root, workspace, new_source_root)
         edits.link_owned(editable, isolated_settings=bool(request["plugins"]))
-        with _run_env(state_scope, workspace) as env:
+        with run_env(*state) as env:
             status = _run_live_editor(
                 [str(editor), "--path", str(root), "--editor", *forwarded], env, edits
             )
@@ -1354,7 +1307,7 @@ def _launch_worktree(request, workspace, forwarded, state_scope):
 def _editor_arguments(argv):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--game", action="store_true")
-    parser.add_argument("--state-scope", choices=("global", "worktree", "session"))
+    parser.add_argument("--state-scope", choices=("branch", "local", "global", "session"))
     parser.add_argument("--view", type=Path)
     parser.add_argument("--apply-edits", type=Path)
     parser.add_argument("--sidecars", choices=["check", "write"])
@@ -1392,11 +1345,9 @@ def editor_run(request, argv):
         raise ValueError(
             "--path, --editor, --import and --main-pack are controlled by the launcher"
         )
-    state_scope = opts.state_scope or ("worktree" if workspace else "session")
-    if state_scope == "worktree" and workspace is None:
-        raise ValueError("--state-scope=worktree requires bazel run in a workspace")
+    state = launch_state(opts.state_scope, workspace, game=opts.game)
     if live:
-        return _launch_worktree(request, workspace, forwarded, state_scope)
+        return _launch_worktree(request, workspace, forwarded, state)
     editor = _runfile(request["editor"])
 
     def launch(view, persistent):
@@ -1416,7 +1367,7 @@ def editor_run(request, argv):
             _generated_sidecars(root, installed, editable, workspace)
             return 0
         args = [] if opts.game else ["--editor"]
-        with _run_env(state_scope, workspace) as env:
+        with run_env(*state) as env:
             return subprocess.run(
                 [str(editor), "--path", str(root), *args, *forwarded], env=env
             ).returncode
@@ -1535,7 +1486,7 @@ def editor_test(request, argv):
             args += ["--empty-selection", str(empty_selection)]
         adapter = _runfile(request["adapter"])
         result = subprocess.run(
-            [str(adapter), *args, "--", *argv], env=_env(base / "home"), cwd=root
+            [str(adapter), *args, "--", *argv], env=editor_env(base / "home"), cwd=root
         ).returncode
         if report.is_file() and os.environ.get("XML_OUTPUT_FILE"):
             shutil.copyfile(report, os.environ["XML_OUTPUT_FILE"])

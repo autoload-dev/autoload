@@ -334,8 +334,10 @@ godot_editor = rule(
     and scripts saved by the editor land under the project's Bazel package.
     Use `--game` for an isolated source preview or `--view DIR` to retain an
     isolated editor view and apply edits later. Set `--state-scope` to
-    `worktree` (default), `global`, or `session` to choose where Godot keeps
-    `user://` files and Editor Settings for the launch.
+    `branch`, `local`, `global`, or `session` to choose where Godot keeps
+    `user://` files and Editor Settings for the launch. The editor defaults
+    to `global`. With `bazel run`, `--game` defaults to `branch` on a named
+    Git branch and `local` otherwise.
     Produces a POSIX launcher and its runfiles. The editor and shared bindings
     are selected in the target configuration. Editing and sidecar writeback
     require one editable resource path per worktree source.

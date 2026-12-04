@@ -67,6 +67,7 @@ py_library(
         "autoload_rules_godot_tools/desktop.py",
         "autoload_rules_godot_tools/driver.py",
         "autoload_rules_godot_tools/editor.py",
+        "autoload_rules_godot_tools/editor_env.py",
         "autoload_rules_godot_tools/engine.py",
         "autoload_rules_godot_tools/gdscript_validation.py",
     ],
@@ -89,6 +90,7 @@ py_binary(
     name = "editor_launcher",
     srcs = [
         "autoload_rules_godot_tools/editor.py",
+        "autoload_rules_godot_tools/editor_env.py",
     ],
     main = "autoload_rules_godot_tools/editor.py",
     deps = [

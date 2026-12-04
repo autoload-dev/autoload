@@ -175,25 +175,31 @@ apply. A successful apply updates the snapshot for subsequent edits.
 ### Choose where Godot stores saves and Editor Settings
 
 The `--state-scope` option applies to the final editor or game process,
-including a headless game or an editor launched with `--view`.
+including a headless game or an editor launched with `--view`. The editor
+uses `global` by default. With `bazel run`, `--game` defaults to `branch` on
+an existing named Git branch and to `local` on a detached `HEAD` or without
+Git. An explicit scope overrides either default.
 
 | Scope | Godot user data and Editor Settings |
 | --- | --- |
-| `worktree` (default with `bazel run`) | Reuses the same user state whenever you launch from the same checkout path. Each worktree has its own state. |
-| `global` | Uses the user's normal Godot directories. Worktrees share Editor Settings and see the same game save when their Godot projects use the same `user://` location. |
+| `branch` | Reuses this user's state for the named branch in this Git clone, across commits and linked worktrees. A separate clone starts with its own state. An explicit `branch` needs an existing named branch. |
+| `local` | Reuses state from `.autoload_rules_godot/` in the Bazel workspace across launches and branch changes. The directory supplies its own Git ignore file. |
+| `global` | Uses the user's normal Godot directories. Worktrees share Editor Settings and see the same game saves when their projects use the same `user://` location. |
 | `session` | Starts with fresh user state and removes it when the run exits normally. |
 
 ```sh
-bazel run //examples/editor:edit -- --state-scope=global
+bazel run //examples/editor:edit -- --game --state-scope=local
 bazel run //examples/editor:edit -- --game --headless --state-scope=session -- --once
 ```
 
-Place `--state-scope` before Godot's `--` separator. A direct invocation of
-an already built launcher without Bazel's workspace context defaults to
-`session`. The `worktree` state is stored below `autoload_rules_godot/worktrees/`
-in `~/Library/Application Support/` on macOS, or `${XDG_STATE_HOME:-$HOME/.local/state}/`
-on Linux, keyed by the resolved checkout path. Moving the checkout creates a
-new scope at the new path.
+Place `--state-scope` before Godot's `--` separator. An already built
+launcher invoked directly without Bazel's workspace context defaults to
+`global` for the editor and `session` for `--game`. `branch` and `local`
+require Bazel's workspace context.
+
+`branch` state lives below `autoload_rules_godot/branches/` in
+`~/Library/Application Support/` on macOS or `${XDG_STATE_HOME:-$HOME/.local/state}/`
+on Linux. Its key is the resolved shared Git directory and the branch name.
 
 This controls files such as game saves written to `user://` and Godot's
 user-level Editor Settings. Godot keeps the `.godot` cache and local editor
