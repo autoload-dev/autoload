@@ -2,10 +2,9 @@
 
 import ast
 import json
-from pathlib import Path
 import re
 import sys
-
+from pathlib import Path
 
 DOCUMENTED_RULES = {
     "godot_asset_set",
@@ -28,6 +27,53 @@ def documented(body, indent):
     return bool(doc and ast.literal_eval(doc[1]).strip())
 
 
+def _provider_fields(name, body):
+    assert documented(body, "  "), (name, "missing provider documentation")
+    fields = []
+    for field in re.findall(r"^  field_info \{\n(.*?)^  \}", body, re.M | re.S):
+        label = re.search(r'    name: "(.*?)"', field)[1]
+        assert documented(field, "    "), (name, label, "missing field documentation")
+        fields.append(label)
+    return fields
+
+
+def _macro_attribute(kind, label, body):
+    if kind != "macro_info" or label == "args":
+        return True
+    return "    natively_defined: true" not in body
+
+
+def _documented_attributes(name, body, kind):
+    check_docs = name in DOCUMENTED_RULES
+    if check_docs:
+        assert documented(body, "  "), (name, "missing rule documentation")
+    attributes = {}
+    nonconfigurable = set()
+    for attr in re.findall(
+        r"^  (?:attribute|parameter) \{\n(.*?)^  \}", body, re.M | re.S
+    ):
+        label = re.search(r'    name: "(.*?)"', attr)[1]
+        if label == "name":
+            continue
+        if not _macro_attribute(kind, label, attr):
+            continue
+        if check_docs:
+            assert documented(attr, "    "), (
+                name,
+                label,
+                "missing attribute documentation",
+            )
+        attr_type = re.search(r"^    type: (\w+)$", attr, re.M)
+        default = re.search(r"^    default_value: (.*)$", attr, re.M)
+        attributes[label] = (
+            attr_type[1] if attr_type else None,
+            json.loads(default[1]) if default else None,
+        )
+        if re.search(r"^    nonconfigurable: true$", attr, re.M):
+            nonconfigurable.add(label)
+    return attributes, nonconfigurable
+
+
 def stardoc(path):
     rules, providers = {}, {}
     for kind, body in re.findall(
@@ -37,45 +83,9 @@ def stardoc(path):
     ):
         name = re.search(r'^  \w+_name: "(.*?)"', body, re.M)[1]
         if kind == "provider_info":
-            assert documented(body, "  "), (name, "missing provider documentation")
-            fields = []
-            for field in re.findall(r"^  field_info \{\n(.*?)^  \}", body, re.M | re.S):
-                label = re.search(r'    name: "(.*?)"', field)[1]
-                assert documented(field, "    "), (
-                    name,
-                    label,
-                    "missing field documentation",
-                )
-                fields.append(label)
-            providers[name] = fields
+            providers[name] = _provider_fields(name, body)
             continue
-        if name in DOCUMENTED_RULES:
-            assert documented(body, "  "), (name, "missing rule documentation")
-        attributes = {}
-        nonconfigurable = set()
-        for attr in re.findall(
-            r"^  (?:attribute|parameter) \{\n(.*?)^  \}", body, re.M | re.S
-        ):
-            label = re.search(r'    name: "(.*?)"', attr)[1]
-            builtin_macro_attr = (
-                kind == "macro_info" and "    natively_defined: true" in attr
-            )
-            if label == "name" or (builtin_macro_attr and label != "args"):
-                continue
-            if name in DOCUMENTED_RULES:
-                assert documented(attr, "    "), (
-                    name,
-                    label,
-                    "missing attribute documentation",
-                )
-            attr_type = re.search(r"^    type: (\w+)$", attr, re.M)
-            default = re.search(r"^    default_value: (.*)$", attr, re.M)
-            attributes[label] = (
-                attr_type[1] if attr_type else None,
-                json.loads(default[1]) if default else None,
-            )
-            if re.search(r"^    nonconfigurable: true$", attr, re.M):
-                nonconfigurable.add(label)
+        attributes, nonconfigurable = _documented_attributes(name, body, kind)
         rules[name] = {
             "kind": kind.removesuffix("_info"),
             "attributes": attributes,
@@ -84,55 +94,60 @@ def stardoc(path):
     return rules, providers
 
 
+def _attribute_settings(definition):
+    settings = {kw.arg: kw.value for kw in definition.keywords}
+    attr_type = definition.func.attr
+    if "default" in settings:
+        default = ast.literal_eval(settings["default"])
+    else:
+        default = {"label_list": [], "string_list": []}.get(attr_type)
+    configurable = ast.literal_eval(settings.get("configurable", ast.Constant(True)))
+    mandatory = ast.literal_eval(settings.get("mandatory", ast.Constant(False)))
+    formatted = "None" if default is None else json.dumps(default)
+    return (attr_type.upper(), None if mandatory else formatted), configurable
+
+
+def _android_attributes(declarations):
+    attributes = {}
+    nonconfigurable = set()
+    excluded = set()
+    for key, definition in zip(declarations.keys, declarations.values):
+        if key.value.startswith("_"):
+            continue
+        if isinstance(definition, ast.Constant) and definition.value is None:
+            excluded.add(key.value)
+            continue
+        attributes[key.value], configurable = _attribute_settings(definition)
+        if not configurable:
+            nonconfigurable.add(key.value)
+    return attributes, nonconfigurable, excluded
+
+
+def _android_rule(node):
+    options = {kw.arg: kw.value for kw in node.value.keywords}
+    attributes, nonconfigurable, excluded = _android_attributes(options["attrs"])
+    rule = {
+        "kind": node.value.func.id,
+        "attributes": attributes,
+        "nonconfigurable": nonconfigurable,
+    }
+    if "inherit_attrs" in options:
+        rule["inherit_attrs"] = options["inherit_attrs"].id
+        rule["excluded_inherited_attrs"] = excluded
+    return rule
+
+
 def android(source):
     # rules_android's Starlark library target is private. Inspect the local
     # declarations; the actual native Android targets exercise the inherited
     # schema and expand the symbolic macro with Bazel.
     rules = {}
     for node in ast.parse(source.read_text()).body:
-        if not (
-            isinstance(node, ast.Assign)
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id.startswith("godot_")
-        ):
+        if not isinstance(node, ast.Assign):
             continue
-        options = {kw.arg: kw.value for kw in node.value.keywords}
-        kind = node.value.func.id
-        attributes = {}
-        nonconfigurable = set()
-        excluded = set()
-        for key, definition in zip(options["attrs"].keys, options["attrs"].values):
-            if key.value.startswith("_"):
-                continue
-            if isinstance(definition, ast.Constant) and definition.value is None:
-                excluded.add(key.value)
-                continue
-            settings = {kw.arg: kw.value for kw in definition.keywords}
-            attr_type = definition.func.attr
-            default = {
-                "label_list": [],
-                "string_list": [],
-            }.get(attr_type)
-            if "default" in settings:
-                default = ast.literal_eval(settings["default"])
-            if "configurable" in settings and not ast.literal_eval(
-                settings["configurable"]
-            ):
-                nonconfigurable.add(key.value)
-            mandatory = "mandatory" in settings and ast.literal_eval(
-                settings["mandatory"]
-            )
-            formatted = "None" if default is None else json.dumps(default)
-            attributes[key.value] = (attr_type.upper(), None if mandatory else formatted)
-        rule = {
-            "kind": kind,
-            "attributes": attributes,
-            "nonconfigurable": nonconfigurable,
-        }
-        if "inherit_attrs" in options:
-            rule["inherit_attrs"] = options["inherit_attrs"].id
-            rule["excluded_inherited_attrs"] = excluded
-        rules[node.targets[0].id] = rule
+        target = node.targets[0]
+        if isinstance(target, ast.Name) and target.id.startswith("godot_"):
+            rules[target.id] = _android_rule(node)
     return rules
 
 

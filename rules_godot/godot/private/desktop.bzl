@@ -27,32 +27,41 @@ locate() {
 """ + commands, is_executable = True)
     return out
 
-def _app(ctx):
+def _linux_template(ctx):
     runtime = ctx.attr.template[GodotTemplateInfo]
-    if not ctx.target_platform_has_constraint(ctx.attr._linux[platform_common.ConstraintValueInfo]) or runtime.platform != "linux" or "executable" not in runtime.artifacts:
+    linux_target = ctx.target_platform_has_constraint(ctx.attr._linux[platform_common.ConstraintValueInfo])
+    has_executable = runtime.platform == "linux" and "executable" in runtime.artifacts
+    if not linux_target or not has_executable:
         fail("%s requires a Linux target platform and Linux executable template" % ctx.attr.template.label)
     abi = target_abi(ctx)
     if runtime.abi != abi:
         fail("%s: template ABI %s disagrees with target platform ABI %s" % (ctx.label, runtime.abi, abi))
-    pack = ctx.attr.pack[GodotPackInfo]
+    return runtime
+
+def _packs(pack, targets):
     files = [pack.pck, pack.inventory]
     requirements = pack.requirements.to_list()
     downloads = []
-    for target, dest in ctx.attr.downloads.items():
+    for target, dest in targets.items():
         dlc = target[GodotPackInfo]
         files.extend([dlc.pck, dlc.inventory])
         downloads.append(dict(file = dlc.pck.path, inventory = dlc.inventory.path, dest = path(dest)))
         requirements += dlc.requirements.to_list()
+    return files, requirements, downloads
+
+def _bindings(ctx, runtime, requirements):
     needed = {r[len("extension:"):]: True for r in requirements if r.startswith("extension:")}
     for cap in requirements:
         if not cap.startswith("extension:") and cap not in runtime.capabilities:
             fail("%s lacks required capability %s" % (ctx.attr.template.label, cap))
+    files = []
     bindings = []
     seen = {}
     for target in ctx.attr.extensions:
         binding = target[GodotBindingInfo]
         ext = binding.extension
-        if binding.mode != "shared" or binding.target_abi != runtime.abi or ext.path in seen:
+        compatible = binding.mode == "shared" and binding.target_abi == runtime.abi
+        if not compatible or ext.path in seen:
             fail("duplicate or incompatible desktop binding: %s" % target.label)
         native = single(binding.native)
         bindings.append(dict(version = runtime.version, descriptor = ext.descriptor.path, path = ext.path, entry_symbol = ext.entry_symbol, mode = binding.mode, native = native.path, target_abi = runtime.abi))
@@ -60,15 +69,14 @@ def _app(ctx):
         seen[ext.path] = True
     if seen != needed:
         fail("desktop bindings %s differ from pack requirements %s" % (seen.keys(), needed.keys()))
-    binary = runtime.artifacts["executable"]
-    directory = ctx.actions.declare_directory(ctx.label.name + ".product")
-    exe = "game"
-    tags = template_features(runtime, pack.profile)
+    return bindings, files
+
+def _runtime_data(ctx):
     data = {}
     owners = {}
     template_data = ctx.attr.template[LinuxTemplateDataInfo].files.to_list() if LinuxTemplateDataInfo in ctx.attr.template else []
     for file in template_data:
-        if file.basename in data and data[file.basename] != file:
+        if data.get(file.basename, file) != file:
             fail("runtime data collision for %s: %s and %s" % (file.basename, data[file.basename], file))
         data[file.basename] = file
         owners[file.basename] = ctx.attr.template.label
@@ -78,29 +86,7 @@ def _app(ctx):
                 fail("companion destination %s is claimed by %s and %s" % (dest, owners[dest], target.label))
             data[dest] = file
             owners[dest] = target.label
-    version_files = getattr(ctx.attr.template[OutputGroupInfo], "engine_version", depset()).to_list() if not runtime.version else []
-    version_file = version_files[0] if version_files else None
-    stage = ctx.actions.declare_directory(ctx.label.name + ".unstripped") if ctx.attr.split_debug_symbols else directory
-    request = dict(version_file = version_file.path if version_file else None, directory = stage.path, executable = exe, binary = binary.path, bindings = bindings, tags = tags, downloads = downloads, data = [dict(file = f.path, dest = d) for d, f in data.items()], pck = pack.pck.path, inventory = pack.inventory.path)
-    action(ctx, "stage", request, [stage], depset(files + [binary] + data.values() + version_files))
-    run = _launcher(ctx, """exec "$(locate '%s')/%s" "$@"\n""" % (_key(ctx, directory), exe))
-    archive = ctx.actions.declare_file(ctx.label.name + "-" + runtime.abi + ".tar.gz")
-    ctx.actions.run(
-        executable = ctx.executable._archive,
-        arguments = [directory.path, archive.path, runtime.abi],
-        inputs = [directory],
-        outputs = [archive],
-        mnemonic = "GodotLinuxArchive",
-    )
-    groups = {"distribution": depset([archive])}
-    if ctx.attr.split_debug_symbols:
-        groups["debug_symbols"] = depset([_split_debug_symbols(ctx, stage, directory, runtime.abi)])
-    return [
-        DefaultInfo(executable = run, files = depset([archive]), runfiles = ctx.runfiles(files = [directory])),
-        OutputGroupInfo(**groups),
-        GodotDesktopInfo(executable = run, pack = pack, runtime_files = depset([directory]), distribution = archive),
-        _EngineIdentityInfo(version = runtime.version, version_file = version_file),
-    ]
+    return data
 
 def _split_debug_symbols(ctx, stage, directory, abi):
     toolchain = ctx.exec_groups["split_debug"].toolchains[_CC_TOOLCHAIN]
@@ -125,6 +111,45 @@ def _split_debug_symbols(ctx, stage, directory, abi):
         mnemonic = "GodotLinuxDebugArchive",
     )
     return archive
+
+def _linux_archive(ctx, directory, abi):
+    archive = ctx.actions.declare_file(ctx.label.name + "-" + abi + ".tar.gz")
+    ctx.actions.run(
+        executable = ctx.executable._archive,
+        arguments = [directory.path, archive.path, abi],
+        inputs = [directory],
+        outputs = [archive],
+        mnemonic = "GodotLinuxArchive",
+    )
+    return archive
+
+def _app(ctx):
+    runtime = _linux_template(ctx)
+    pack = ctx.attr.pack[GodotPackInfo]
+    files, requirements, downloads = _packs(pack, ctx.attr.downloads)
+    bindings, binding_files = _bindings(ctx, runtime, requirements)
+    files.extend(binding_files)
+    binary = runtime.artifacts["executable"]
+    directory = ctx.actions.declare_directory(ctx.label.name + ".product")
+    exe = "game"
+    tags = template_features(runtime, pack.profile)
+    data = _runtime_data(ctx)
+    version_files = getattr(ctx.attr.template[OutputGroupInfo], "engine_version", depset()).to_list() if not runtime.version else []
+    version_file = version_files[0] if version_files else None
+    stage = ctx.actions.declare_directory(ctx.label.name + ".unstripped") if ctx.attr.split_debug_symbols else directory
+    request = dict(version_file = version_file.path if version_file else None, directory = stage.path, executable = exe, binary = binary.path, bindings = bindings, tags = tags, downloads = downloads, data = [dict(file = f.path, dest = d) for d, f in data.items()], pck = pack.pck.path, inventory = pack.inventory.path)
+    action(ctx, "stage", request, [stage], depset(files + [binary] + data.values() + version_files))
+    run = _launcher(ctx, """exec "$(locate '%s')/%s" "$@"\n""" % (_key(ctx, directory), exe))
+    archive = _linux_archive(ctx, directory, runtime.abi)
+    groups = {"distribution": depset([archive])}
+    if ctx.attr.split_debug_symbols:
+        groups["debug_symbols"] = depset([_split_debug_symbols(ctx, stage, directory, runtime.abi)])
+    return [
+        DefaultInfo(executable = run, files = depset([archive]), runfiles = ctx.runfiles(files = [directory])),
+        OutputGroupInfo(**groups),
+        GodotDesktopInfo(executable = run, pack = pack, runtime_files = depset([directory]), distribution = archive),
+        _EngineIdentityInfo(version = runtime.version, version_file = version_file),
+    ]
 
 godot_linux_distribution = rule(
     doc = """
@@ -155,28 +180,26 @@ godot_linux_distribution = rule(
     }),
 )
 
-def _test(ctx):
-    if ctx.attr.shard_count > 1:
-        fail("a startup test supports a single shard")
-    target = ctx.attr.app
-    explicit = ctx.attr.pack[GodotPackInfo] if ctx.attr.pack else None
+def _test_product(target, explicit):
     if GodotDesktopInfo in target:
         app = target[GodotDesktopInfo]
         pack = app.pack
         if explicit and explicit.pck != pack.pck:
             fail("pack must select the Linux distribution's PCK")
-        archive = app.distribution
-        kind = "linux"
-    else:
-        bundle = target[AppleBundleInfo]
-        if bundle.platform_type != "macos" or bundle.bundle_extension.lstrip(".") != "app":
-            fail("expected a macOS application archive, got %s %s" % (bundle.platform_type, bundle.bundle_extension))
-        if not explicit:
-            fail("a macOS application requires an explicit pack")
-        pack = explicit
-        archive = bundle.archive
-        kind = "macos"
+        return pack, app.distribution, "linux"
+    bundle = target[AppleBundleInfo]
+    if bundle.platform_type != "macos" or bundle.bundle_extension.lstrip(".") != "app":
+        fail("expected a macOS application archive, got %s %s" % (bundle.platform_type, bundle.bundle_extension))
+    if not explicit:
+        fail("a macOS application requires an explicit pack")
+    return explicit, bundle.archive, "macos"
 
+def _test(ctx):
+    if ctx.attr.shard_count > 1:
+        fail("a startup test supports a single shard")
+    target = ctx.attr.app
+    explicit = ctx.attr.pack[GodotPackInfo] if ctx.attr.pack else None
+    pack, archive, kind = _test_product(target, explicit)
     runner = ctx.executable._runner
     files = [runner, archive, pack.inventory, ctx.file.expect]
     spec = dict(

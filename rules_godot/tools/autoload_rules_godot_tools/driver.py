@@ -35,7 +35,8 @@ def dispatch(operation, request_file):
 
         (build if operation == "engine-build" else editor_api)(request)
     elif operation in ("import", "export-pack"):
-        from autoload_rules_godot_tools.editor import import_project, export_pack
+        from autoload_rules_godot_tools.editor_export import export_pack
+        from autoload_rules_godot_tools.editor_import import import_project
 
         run = import_project if operation == "import" else export_pack
         run(request, sandbox_roots=sandbox_roots_for_request(request_file))

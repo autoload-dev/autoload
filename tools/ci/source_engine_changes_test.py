@@ -41,7 +41,12 @@ class SourceEngineChangesTest(unittest.TestCase):
     def test_current_engine_sources_and_pins_reach_the_tests(self) -> None:
         changed = [
             f"{RULESET}/godot/private/engine.bzl",
+            f"{RULESET}/godot/private/engine_runtime.bzl",
+            f"{RULESET}/godot/private/engine_source.bzl",
             f"{RULESET}/tools/autoload_rules_godot_tools/engine.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/engine_artifacts.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/engine_linux.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/engine_source.py",
             f"{RULESET}/engine_support/scons.BUILD.bazel",
             "examples/engines/simulation/BUILD.bazel",
             "engines.MODULE.bazel",
@@ -68,6 +73,8 @@ class SourceEngineChangesTest(unittest.TestCase):
             f"{RULESET}/tools/BUILD.bazel",
             f"{RULESET}/tools/autoload_rules_godot_tools/driver.py",
             f"{RULESET}/tools/autoload_rules_godot_tools/driver_guard.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/elf.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/pack_inventory.py",
             f"{RULESET}/tools/autoload_rules_godot_tools/godot_version.py",
         ]
         self.assertEqual(

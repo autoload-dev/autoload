@@ -3,45 +3,6 @@ extends RefCounted
 const UID_CACHE := "res://.godot/uid_cache.bin"
 const CLASS_CACHE := "res://.godot/global_script_class_cache.cfg"
 
-# The product promises simultaneous use of these named DLCs. Validate all
-# of them against the installed files and each other before mounting any.
-static func mount(resources: String, order: Array[String]) -> Dictionary:
-	var paths := {}
-	var uids := {}
-	var classes := {}
-	var base_pack := resources.path_join("game.pck")
-	var base := _read_inventory(resources.path_join("base.inventory.json"))
-	var base_digest := FileAccess.get_sha256(base_pack)
-	if base_digest.is_empty() or base.get("pck_sha256") != base_digest:
-		return {"error": "base inventory mismatch"}
-	var error := _extend(base, paths, uids, classes)
-	if not error.is_empty():
-		return {"error": error}
-	var packs: Array[String] = []
-	for name in order:
-		var file := resources.path_join("packs/" + name + ".pck")
-		var inventory := _read_inventory(resources.path_join("packs/" + name + ".inventory.json"))
-		var digest := FileAccess.get_sha256(file)
-		if digest.is_empty() or inventory.get("against") != base_digest or inventory.get("pck_sha256") != digest:
-			return {"error": "DLC inventory mismatch: " + name}
-		error = _extend(inventory, paths, uids, classes)
-		if not error.is_empty():
-			return {"error": error}
-		packs.append(file)
-
-	# Individual DLC indices describe the base plus one DLC. Overlay a
-	# union after mounting the promised set so Godot reads one index.
-	var index := _write_index(uids, classes)
-	if index.is_empty():
-		return {"error": "unable to write joint index"}
-	for file in packs:
-		if not ProjectSettings.load_resource_pack(file, true):
-			return {"error": "unable to mount DLC"}
-	if not ProjectSettings.load_resource_pack(index, true):
-		return {"error": "unable to mount joint index"}
-	return {"error": ""}
-
-
 static func _read_inventory(path: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary and parsed.get("schema") == 1:
@@ -49,29 +10,66 @@ static func _read_inventory(path: String) -> Dictionary:
 	return {}
 
 
-static func _extend(inventory: Dictionary, paths: Dictionary, uids: Dictionary, classes: Dictionary) -> String:
-	var local := {}
+static func _runtime_paths(inventory: Dictionary) -> Dictionary:
+	var paths := {}
 	for entry in inventory.get("entries", []):
 		var path: String = entry["path"]
 		if path in [UID_CACHE, CLASS_CACHE]:
 			continue
-		local[path] = true
-		for ending in [".import", ".remap"]:
-			if path.ends_with(ending):
-				local[path.trim_suffix(ending)] = true
-	for path in local:
-		if path in paths:
-			return "runtime path collision: " + path
 		paths[path] = true
-	for uid in inventory.get("uids", {}):
-		if uid in uids:
-			return "UID collision: " + uid
-		uids[uid] = inventory["uids"][uid]
-	for name in inventory.get("global_classes", {}):
-		if name in classes:
-			return "global class collision: " + name
-		classes[name] = inventory["global_classes"][name]
+		if path.ends_with(".import"):
+			paths[path.trim_suffix(".import")] = true
+		elif path.ends_with(".remap"):
+			paths[path.trim_suffix(".remap")] = true
+	return paths
+
+
+static func _merge(current: Dictionary, additional: Dictionary, message: String) -> String:
+	for key in additional:
+		if key in current:
+			return message + key
+		current[key] = additional[key]
 	return ""
+
+
+static func _extend(inventory: Dictionary, indices: Dictionary) -> String:
+	var error := _merge(indices.paths, _runtime_paths(inventory), "runtime path collision: ")
+	if not error.is_empty():
+		return error
+	error = _merge(indices.uids, inventory.get("uids", {}), "UID collision: ")
+	if not error.is_empty():
+		return error
+	return _merge(indices.classes, inventory.get("global_classes", {}), "global class collision: ")
+
+
+static func _matches_pack(inventory: Dictionary, digest: String) -> bool:
+	return not digest.is_empty() and inventory.get("pck_sha256") == digest
+
+
+static func _validate_dlc(resources: String, name: String, base_digest: String, indices: Dictionary) -> Dictionary:
+	var file := resources.path_join("packs/" + name + ".pck")
+	var inventory := _read_inventory(resources.path_join("packs/" + name + ".inventory.json"))
+	var digest := FileAccess.get_sha256(file)
+	if not _matches_pack(inventory, digest) or inventory.get("against") != base_digest:
+		return {"error": "DLC inventory mismatch: " + name}
+	return {"file": file, "error": _extend(inventory, indices)}
+
+
+static func _validated_packs(resources: String, order: Array[String], indices: Dictionary) -> Dictionary:
+	var base := _read_inventory(resources.path_join("base.inventory.json"))
+	var base_digest := FileAccess.get_sha256(resources.path_join("game.pck"))
+	if not _matches_pack(base, base_digest):
+		return {"error": "base inventory mismatch"}
+	var error := _extend(base, indices)
+	if not error.is_empty():
+		return {"error": error}
+	var packs: Array[String] = []
+	for name in order:
+		var result := _validate_dlc(resources, name, base_digest, indices)
+		if not result.error.is_empty():
+			return {"error": result.error}
+		packs.append(result.file)
+	return {"packs": packs, "error": ""}
 
 
 static func _write_index(uids: Dictionary, classes: Dictionary) -> String:
@@ -106,3 +104,23 @@ static func _write_index(uids: Dictionary, classes: Dictionary) -> String:
 	if packer.add_file(UID_CACHE, uid_file) != OK or packer.add_file(CLASS_CACHE, class_file) != OK:
 		return ""
 	return index if packer.flush() == OK else ""
+
+
+# Validate the promised set against installed files and each other before mounting any DLC.
+static func mount(resources: String, order: Array[String]) -> Dictionary:
+	var indices := {"paths": {}, "uids": {}, "classes": {}}
+	var validated := _validated_packs(resources, order, indices)
+	if not validated.error.is_empty():
+		return {"error": validated.error}
+
+	# Individual DLC indices describe the base plus one DLC. Overlay a
+	# union after mounting the promised set so Godot reads one index.
+	var index := _write_index(indices.uids, indices.classes)
+	if index.is_empty():
+		return {"error": "unable to write joint index"}
+	for file in validated.packs:
+		if not ProjectSettings.load_resource_pack(file, true):
+			return {"error": "unable to mount DLC"}
+	if not ProjectSettings.load_resource_pack(index, true):
+		return {"error": "unable to mount joint index"}
+	return {"error": ""}

@@ -56,7 +56,7 @@ def _inert_embedded_source(match):
 
 
 def analyze(editor, root, scripts, scratch):
-    from autoload_rules_godot_tools.editor import _set_settings
+    from autoload_rules_godot_tools.editor_config import _set_settings
 
     # Only the validation plugin should execute. Disable authored @tool
     # annotations in the private project, including scripts nested in text

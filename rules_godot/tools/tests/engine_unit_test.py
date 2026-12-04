@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from autoload_rules_godot_tools import engine
-from autoload_rules_godot_tools.editor import _verify_version
+from autoload_rules_godot_tools.editor_process import _verify_version
 from autoload_rules_godot_tools.engine import _version, build, editor_api
 from autoload_rules_godot_tools.godot_version import version_matches
 

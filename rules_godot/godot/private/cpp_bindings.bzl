@@ -29,16 +29,23 @@ cpp_hot_reload_flag = rule(
     build_setting = config.bool(flag = True),
 )
 
-def _bindings_impl(ctx):
+def _validate_output_path(label, path):
+    normalized = not any([part in ["", ".", ".."] for part in path.split("/")])
+    if not all([normalized, path.startswith("gen/"), "\\" not in path]):
+        fail("%s: outs entry %r must be a normalized package-relative file path under gen/" % (label, path))
+
+def _check_outputs(ctx):
     if not ctx.attr.outs:
         fail("%s: outs must declare at least one generated file under gen/" % ctx.label)
     seen = {}
     for path in ctx.attr.outs:
-        if not path.startswith("gen/") or any([part in ["", ".", ".."] for part in path.split("/")]) or "\\" in path:
-            fail("%s: outs entry %r must be a normalized package-relative file path under gen/" % (ctx.label, path))
+        _validate_output_path(ctx.label, path)
         if path in seen:
             fail("%s: outs entry %r is declared more than once" % (ctx.label, path))
         seen[path] = True
+
+def _bindings_impl(ctx):
+    _check_outputs(ctx)
     if bool(ctx.file.profile) != bool(ctx.file.profile_generator):
         fail("%s: set profile and profile_generator together, or omit both" % ctx.label)
 

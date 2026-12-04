@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-
 TAG = 4
 
 
@@ -74,37 +73,53 @@ class ModuleMetadata:
     exports: dict[str, int]
 
 
+def _import_memory_flags(section, external, path):
+    if external == 0:  # Function.
+        section.number()
+    elif external == 1:  # Table.
+        section.byte()
+        section.limits()
+    elif external == 2:  # Memory.
+        return section.limits()
+    elif external == 3:  # Global.
+        section.byte()
+        section.byte()
+    elif external == TAG:
+        section.byte()
+        section.number()
+    else:
+        raise ValueError(f"{path}: unsupported WebAssembly import type {external}")
+    return 0
+
+
+def _read_imports(section, path, imports):
+    memory_flags = 0
+    for _ in range(section.number()):
+        module = section.name()
+        name = section.name()
+        external = section.byte()
+        memory_flags |= _import_memory_flags(section, external, path)
+        imports[module.decode(), name.decode()] = external
+    return memory_flags
+
+
+def _memory_flags(section):
+    flags = 0
+    for _ in range(section.number()):
+        flags |= section.limits()
+    return flags
+
+
 def metadata(path):
-    dylink, memories = False, []
+    dylink, memory_flags = False, 0
     imports, exported = {}, {}
     for kind, section in _sections(path):
         if kind == 0:
             dylink |= section.name() in (b"dylink", b"dylink.0")
         elif kind == 2:
-            for _ in range(section.number()):
-                module = section.name()
-                name = section.name()
-                external = section.byte()
-                if external == 0:  # Function.
-                    section.number()
-                elif external == 1:  # Table.
-                    section.byte()
-                    section.limits()
-                elif external == 2:  # Memory.
-                    memories.append(section.limits())
-                elif external == 3:  # Global.
-                    section.byte()
-                    section.byte()
-                elif external == TAG:
-                    section.byte()
-                    section.number()
-                else:
-                    raise ValueError(
-                        f"{path}: unsupported WebAssembly import type {external}"
-                    )
-                imports[module.decode(), name.decode()] = external
+            memory_flags |= _read_imports(section, path, imports)
         elif kind == 5:
-            memories.extend(section.limits() for _ in range(section.number()))
+            memory_flags |= _memory_flags(section)
         elif kind == 7:
             exported.update(_exports(section))
-    return ModuleMetadata(dylink, any(flags & 2 for flags in memories), imports, exported)
+    return ModuleMetadata(dylink, bool(memory_flags & 2), imports, exported)

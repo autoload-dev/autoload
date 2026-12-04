@@ -25,8 +25,19 @@ def _inherit(_settings, attr):
 inherit = transition(implementation = _inherit, inputs = [], outputs = [SETTING])
 
 def path(value):
-    if not value or "\\" in value or ":" in value or any([p in ["", ".", ".."] for p in value.split("/")]):
-        fail("invalid relative path: %r" % value)
+    """Validate a normalized package-relative resource path.
+
+    Args:
+        value: Path to validate.
+
+    Returns:
+        The validated path.
+    """
+    problem = "invalid relative path: %r" % value
+    if "\\" in value or ":" in value:
+        fail(problem)
+    if any([p in ["", ".", ".."] for p in value.split("/")]):
+        fail(problem)
     return value
 
 def uri(value):
@@ -78,7 +89,9 @@ def local(ctx, f):
     Returns:
         The package-relative file path.
     """
-    if f.owner.package != ctx.label.package or f.owner.workspace_name != ctx.label.workspace_name or f.is_directory:
+    foreign_package = f.owner.package != ctx.label.package
+    foreign_workspace = f.owner.workspace_name != ctx.label.workspace_name
+    if any([foreign_package, foreign_workspace, f.is_directory]):
         fail("%s: use remap for foreign files, or godot_asset_set for trees: %s" % (ctx.label, f))
     prefix = f.owner.workspace_root + "/" if f.owner.workspace_root else ""
     pkg = ctx.label.package + "/" if ctx.label.package else ""
@@ -110,20 +123,45 @@ def entries(ctx, files, prefix = "", strip = "", remap = {}):
         result.append(entry(ctx, f, "res://" + prefix + name[len(strip):]))
     return result + [entry(ctx, single(t), dest) for t, dest in remap.items()]
 
+def _dependency_nodes(parts, node):
+    children = [getattr(p, "dependency_nodes", depset()) for p in parts]
+    return depset([node] if node else [], transitive = children)
+
+def _merge_content(parts, field, direct):
+    return depset(direct, transitive = [getattr(p, field) for p in parts])
+
 def content(parts = [], direct = [], manifests = [], authoring = None, requirements = [], profiles = [], node = None):
+    payload_files = [e.file for e in direct] + [m.tree for m in manifests]
     return GodotContentInfo(
-        entries = depset(direct, transitive = [p.entries for p in parts]),
-        payloads = depset([e.file for e in direct] + [m.tree for m in manifests], transitive = [p.payloads for p in parts]),
-        manifests = depset(manifests, transitive = [p.manifests for p in parts]),
-        authoring = depset(direct if authoring == None else authoring, transitive = [p.authoring for p in parts]),
-        requirements = depset(requirements, transitive = [p.requirements for p in parts]),
-        profiles = depset(profiles, transitive = [p.profiles for p in parts]),
+        entries = _merge_content(parts, "entries", direct),
+        payloads = _merge_content(parts, "payloads", payload_files),
+        manifests = _merge_content(parts, "manifests", manifests),
+        authoring = _merge_content(parts, "authoring", direct if authoring == None else authoring),
+        requirements = _merge_content(parts, "requirements", requirements),
+        profiles = _merge_content(parts, "profiles", profiles),
         dependency_node = node,
-        dependency_nodes = depset([node] if node else [], transitive = [getattr(p, "dependency_nodes", depset()) for p in parts]),
+        dependency_nodes = _dependency_nodes(parts, node),
     )
 
 def parts(ctx):
     return [t[GodotContentInfo] for t in ctx.attr.deps + ctx.attr.runtime_deps]
+
+def _dependency_owners(targets, opaque):
+    owners = []
+    for target in targets:
+        dep = target[GodotContentInfo]
+        node = getattr(dep, "dependency_node", None)
+        if node:
+            owners.append(node.owner)
+        else:
+            # Custom providers can supply content without declaring their
+            # internal edges. Keep that boundary usable and opaque.
+            opaque.extend([e.owner for e in dep.entries.to_list() + dep.authoring.to_list()])
+            opaque.extend([m.owner for m in dep.manifests.to_list()])
+    return owners
+
+def _owner_tuple(owners):
+    return tuple(sorted({label: True for label in owners}))
 
 def dependency_node(ctx):
     """Describe the target's direct, runtime-only and opaque dependency edges.
@@ -134,23 +172,14 @@ def dependency_node(ctx):
     Returns:
         A dependency graph node with the owner and known edges.
     """
-    direct, runtime, opaque = [], [], []
-    for targets, edges in [(ctx.attr.deps, direct), (ctx.attr.runtime_deps, runtime)]:
-        for target in targets:
-            dep = target[GodotContentInfo]
-            node = getattr(dep, "dependency_node", None)
-            if node:
-                edges.append(node.owner)
-            else:
-                # Custom providers can supply content without declaring their
-                # internal edges. Keep that boundary usable and opaque.
-                opaque.extend([e.owner for e in dep.entries.to_list() + dep.authoring.to_list()])
-                opaque.extend([m.owner for m in dep.manifests.to_list()])
+    opaque = []
+    direct = _dependency_owners(ctx.attr.deps, opaque)
+    runtime = _dependency_owners(ctx.attr.runtime_deps, opaque)
     return struct(
         owner = str(ctx.label),
-        direct = tuple(sorted({label: True for label in direct})),
-        runtime = tuple(sorted({label: True for label in runtime})),
-        opaque = tuple(sorted({label: True for label in opaque})),
+        direct = _owner_tuple(direct),
+        runtime = _owner_tuple(runtime),
+        opaque = _owner_tuple(opaque),
     )
 
 def leaf_node(ctx):
@@ -221,7 +250,7 @@ mapping = {
 }
 
 def _content(ctx):
-    if not (ctx.files.srcs or ctx.attr.deps or ctx.attr.runtime_deps or ctx.attr.remap):
+    if not any([ctx.files.srcs, ctx.attr.deps, ctx.attr.runtime_deps, ctx.attr.remap]):
         fail("godot_content requires a contribution through srcs, remap, deps or runtime_deps")
     return [content(parts(ctx), entries(ctx, ctx.files.srcs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap), node = dependency_node(ctx))]
 

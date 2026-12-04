@@ -1,13 +1,13 @@
 """Assemble the upload directory from declared Web distribution inputs."""
 
-from hashlib import file_digest
-from html import escape
 import json
-from pathlib import Path
 import re
 import shutil
 import sys
 import tempfile
+from hashlib import file_digest
+from html import escape
+from pathlib import Path
 
 from autoload_rules_godot_tools.bindings import destination, install_bindings
 from autoload_rules_godot_tools.wasm import TAG, metadata
@@ -21,30 +21,51 @@ def add_file(root, source, destination):
     shutil.copyfile(source, target)
 
 
-def verify_packs(packs, extensions):
-    packaged_descriptors = {}
+def digest_file(path):
+    with Path(path).open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def read_pack_inventory(pack):
+    inventory = json.loads(Path(pack["inventory"]).read_text())
+    if inventory["schema"] != 1:
+        raise ValueError(f"{pack['inventory']}: unsupported Godot inventory schema")
+    digest = digest_file(pack["pck"])
+    if digest != inventory["pck_sha256"]:
+        raise ValueError(f"{pack['pck']}: PCK bytes do not match the inventory")
+    return inventory
+
+
+def check_pack_baseline(pack, inventory, base):
+    if base is None:
+        if "against" in inventory:
+            raise ValueError(f"{pack['pck']}: Web base PCK is a DLC")
+    elif inventory.get("against", base) != base:
+        raise ValueError(f"{pack['pck']}: DLC was qualified against another base PCK")
+
+
+def record_descriptors(descriptors, inventory):
+    for entry in inventory["entries"]:
+        if entry["path"].endswith(".gdextension"):
+            descriptors.setdefault(entry["path"], set()).add(entry["sha256"])
+
+
+def pack_descriptors(packs):
+    descriptors = {}
     base = None
     for pack in packs:
-        metadata = json.loads(Path(pack["inventory"]).read_text())
-        if metadata["schema"] != 1:
-            raise ValueError(f"{pack['inventory']}: unsupported Godot inventory schema")
-        with Path(pack["pck"]).open("rb") as stream:
-            digest = file_digest(stream, "sha256").hexdigest()
-        if digest != metadata["pck_sha256"]:
-            raise ValueError(f"{pack['pck']}: PCK bytes do not match the inventory")
+        inventory = read_pack_inventory(pack)
+        check_pack_baseline(pack, inventory, base)
         if base is None:
-            if "against" in metadata:
-                raise ValueError(f"{pack['pck']}: Web base PCK is a DLC")
-            base = digest
-        elif metadata.get("against", base) != base:
-            raise ValueError(f"{pack['pck']}: DLC was qualified against another base PCK")
-        for entry in metadata["entries"]:
-            if entry["path"].endswith(".gdextension"):
-                packaged_descriptors.setdefault(entry["path"], set()).add(entry["sha256"])
+            base = inventory["pck_sha256"]
+        record_descriptors(descriptors, inventory)
+    return descriptors
 
+
+def verify_packs(packs, extensions):
+    packaged_descriptors = pack_descriptors(packs)
     for binding in extensions:
-        with Path(binding["descriptor"]).open("rb") as stream:
-            digest = file_digest(stream, "sha256").hexdigest()
+        digest = digest_file(binding["descriptor"])
         if packaged_descriptors.pop(binding["path"], set()) != {digest}:
             raise ValueError(
                 f"{binding['path']}: packed descriptor does not match the Web binding"
@@ -91,22 +112,7 @@ def load_side_module(path, request, available):
     publish_exports(module, available)
 
 
-def main(request_path):
-    request = json.loads(Path(request_path).read_text())
-    version = request["version"]
-    if request["version_file"]:
-        version = json.loads(Path(request["version_file"]).read_text())["version"]
-    for binding in request["extensions"]:
-        binding["version"] = version
-    verify_packs(request["packs"], request["extensions"])
-    root = Path(request["output"])
-    root.mkdir(parents=True, exist_ok=True)
-    for name, source in request["files"].items():
-        add_file(root, source, name)
-
-    executable = request["executable"]
-    main_module = module_metadata(root / (executable + ".wasm"), request)
-    available = {import_key(*key): kind for key, kind in main_module.imports.items()}
+def publish_loader_tags(request, available):
     for declaration in request["loader_tags"]:
         namespace, _, name = declaration.partition(":")
         if not namespace or not name:
@@ -117,10 +123,20 @@ def main(request_path):
             raise ValueError(
                 f"{request['template']}: loader tag {declaration} conflicts with a main WASM import"
             )
+
+
+def available_engine_symbols(root, request):
+    executable = request["executable"]
+    main_module = module_metadata(root / (executable + ".wasm"), request)
+    available = {import_key(*key): kind for key, kind in main_module.imports.items()}
+    publish_loader_tags(request, available)
     publish_exports(main_module, available)
     if request["dlink"]:
         load_side_module(root / (executable + ".side.wasm"), request, available)
+    return available
 
+
+def stage_side_modules(root, request, available):
     extensions = []
     tags = request["tags"]
     with tempfile.TemporaryDirectory() as work:
@@ -131,7 +147,11 @@ def main(request_path):
             load_side_module(installed, request, available)
             add_file(root, installed, installed.name)
             extensions.append(installed.name)
+    return extensions
 
+
+def write_loader_files(root, request, extensions):
+    executable = request["executable"]
     config = {
         "executable": executable,
         "mainPack": executable + ".pck",
@@ -166,6 +186,23 @@ def main(request_path):
         insertion = start.end() if start else 0
         html = html[:insertion] + "\n" + script + html[insertion:]
     (root / "index.html").write_text(html)
+
+
+def main(request_path):
+    request = json.loads(Path(request_path).read_text())
+    version = request["version"]
+    if request["version_file"]:
+        version = json.loads(Path(request["version_file"]).read_text())["version"]
+    for binding in request["extensions"]:
+        binding["version"] = version
+    verify_packs(request["packs"], request["extensions"])
+    root = Path(request["output"])
+    root.mkdir(parents=True, exist_ok=True)
+    for name, source in request["files"].items():
+        add_file(root, source, name)
+    available = available_engine_symbols(root, request)
+    extensions = stage_side_modules(root, request, available)
+    write_loader_files(root, request, extensions)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from autoload_rules_godot_tools import editor
+from autoload_rules_godot_tools.editor_edits import _WorktreeEdits
 
 
 def _save(path, data):
@@ -144,7 +145,7 @@ class LiveEditorTest(unittest.TestCase):
     def test_new_resources_in_a_project_from_another_repository_stay_recoverable(self):
         root = self.base / "project"
         root.mkdir()
-        edits = editor._WorktreeEdits(root, self.base, None)
+        edits = _WorktreeEdits(root, self.base, None)
         scene = root / "new.tscn"
         scene.write_bytes(b"new scene")
         edits.publish_new()

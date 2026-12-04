@@ -12,8 +12,12 @@ py_library(
 py_library(
     name = "bindings",
     srcs = [
+        "autoload_rules_godot_tools/binary_data.py",
         "autoload_rules_godot_tools/bindings.py",
+        "autoload_rules_godot_tools/elf.py",
+        "autoload_rules_godot_tools/macho.py",
         "autoload_rules_godot_tools/native_symbols.py",
+        "autoload_rules_godot_tools/pe.py",
         "autoload_rules_godot_tools/wasm.py",
     ],
     visibility = [
@@ -27,7 +31,16 @@ py_library(
 
 py_library(
     name = "pack_format",
-    srcs = ["autoload_rules_godot_tools/pack.py"],
+    srcs = [
+        "autoload_rules_godot_tools/pack.py",
+        "autoload_rules_godot_tools/pack_inputs.py",
+        "autoload_rules_godot_tools/pack_inventory.py",
+        "autoload_rules_godot_tools/pack_metadata.py",
+        "autoload_rules_godot_tools/pack_schema.py",
+        "autoload_rules_godot_tools/pack_script.py",
+        "autoload_rules_godot_tools/pack_symbols.py",
+        "autoload_rules_godot_tools/pck.py",
+    ],
     visibility = ["//tests/pack:__pkg__"],
     deps = [":python_package"],
 )
@@ -63,13 +76,25 @@ py_library(
 py_library(
     name = "driver_lib",
     srcs = [
+        "autoload_rules_godot_tools/content_dependencies.py",
+        "autoload_rules_godot_tools/content_references.py",
         "autoload_rules_godot_tools/content_validation.py",
         "autoload_rules_godot_tools/desktop.py",
         "autoload_rules_godot_tools/driver.py",
         "autoload_rules_godot_tools/editor.py",
+        "autoload_rules_godot_tools/editor_adapter.py",
+        "autoload_rules_godot_tools/editor_config.py",
+        "autoload_rules_godot_tools/editor_edits.py",
         "autoload_rules_godot_tools/editor_env.py",
+        "autoload_rules_godot_tools/editor_export.py",
+        "autoload_rules_godot_tools/editor_import.py",
+        "autoload_rules_godot_tools/editor_process.py",
         "autoload_rules_godot_tools/editor_state.py",
+        "autoload_rules_godot_tools/editor_view.py",
         "autoload_rules_godot_tools/engine.py",
+        "autoload_rules_godot_tools/engine_artifacts.py",
+        "autoload_rules_godot_tools/engine_linux.py",
+        "autoload_rules_godot_tools/engine_source.py",
         "autoload_rules_godot_tools/gdscript_validation.py",
     ],
     data = ["autoload_rules_godot_tools/validate_gdscript.gd"],
@@ -91,8 +116,13 @@ py_binary(
     name = "editor_launcher",
     srcs = [
         "autoload_rules_godot_tools/editor.py",
+        "autoload_rules_godot_tools/editor_adapter.py",
+        "autoload_rules_godot_tools/editor_config.py",
+        "autoload_rules_godot_tools/editor_edits.py",
         "autoload_rules_godot_tools/editor_env.py",
+        "autoload_rules_godot_tools/editor_process.py",
         "autoload_rules_godot_tools/editor_state.py",
+        "autoload_rules_godot_tools/editor_view.py",
     ],
     main = "autoload_rules_godot_tools/editor.py",
     deps = [

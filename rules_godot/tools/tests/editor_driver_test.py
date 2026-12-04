@@ -10,19 +10,13 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from autoload_rules_godot_tools import bindings, editor
-from autoload_rules_godot_tools.editor import (
-    _check_report,
-    _digest,
-    _generated_sidecars,
-    _import_members,
-    _read_export_metadata,
-    _sections,
-    _set_settings,
-    _stage,
-    _view,
-    editor_test,
-)
+from autoload_rules_godot_tools import bindings, editor_adapter, editor_view
+from autoload_rules_godot_tools.editor_adapter import _check_report, editor_test
+from autoload_rules_godot_tools.editor_config import _sections, _set_settings
+from autoload_rules_godot_tools.editor_edits import _generated_sidecars
+from autoload_rules_godot_tools.editor_export import _read_export_metadata
+from autoload_rules_godot_tools.editor_import import _import_members
+from autoload_rules_godot_tools.editor_view import _digest, _stage, _view
 from autoload_rules_godot_tools.pack import collect
 
 
@@ -195,10 +189,10 @@ class EditorDriverTest(unittest.TestCase):
                 }
                 with (
                     patch.dict(os.environ, {"TEST_TOTAL_SHARDS": shards}, clear=True),
-                    patch.object(editor, "_view"),
-                    patch.object(editor, "_verify_version"),
-                    patch.object(editor, "_runfile", side_effect=Path),
-                    patch.object(editor.subprocess, "run", side_effect=adapter),
+                    patch.object(editor_adapter, "_view"),
+                    patch.object(editor_adapter, "_verify_version"),
+                    patch.object(editor_adapter, "_runfile", side_effect=Path),
+                    patch.object(editor_adapter.subprocess, "run", side_effect=adapter),
                 ):
                     if isinstance(expected, str):
                         with self.assertRaisesRegex(
@@ -243,8 +237,8 @@ class EditorDriverTest(unittest.TestCase):
             ],
         }
         with (
-            patch.object(editor, "_host_identity", return_value=("linux", "x86_64")),
-            patch.object(editor, "_editor_precision", return_value="single"),
+            patch.object(editor_view, "_host_identity", return_value=("linux", "x86_64")),
+            patch.object(editor_view, "_editor_precision", return_value="single"),
             patch.object(bindings, "verify_library"),
         ):
             _view(root, request, Path, "import")

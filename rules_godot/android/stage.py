@@ -1,9 +1,10 @@
 """Materialize the engine AAR and the assets consumed by Android packaging."""
 
 import json
-from pathlib import Path
 import shutil
 import sys
+from dataclasses import dataclass
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from autoload_rules_godot_tools.bindings import destination, native_features
@@ -35,26 +36,36 @@ def write_jni_library(archive, names, name, source):
     write_file(archive, name, source)
 
 
+def engine_members(original, prefix):
+    for item in sorted(original.infolist(), key=lambda entry: entry.filename):
+        if item.is_dir():
+            continue
+        if item.filename.startswith("jni/") and not item.filename.startswith(prefix):
+            continue
+        yield item
+
+
+def check_engine_path(name):
+    if set(name).intersection("\\:"):
+        raise ValueError(f"unsafe engine AAR member: {name}")
+    if set(name.split("/")).intersection(("", ".", "..")):
+        raise ValueError(f"unsafe engine AAR member: {name}")
+
+
+def check_engine_member(name, request, names):
+    check_engine_path(name)
+    if request.get("inventory") and name == "assets/assets.sparsepck":
+        raise ValueError(f"{request['pack_context']}: engine AAR already contains {name}")
+    if name in names:
+        raise ValueError(f"duplicate engine AAR member: {name}")
+
+
 def write_engine_members(request, original, output, prefix):
     architecture = request["architecture"]
-    inventory = request.get("inventory")
     names = {}
-    for item in sorted(original.infolist(), key=lambda entry: entry.filename):
+    for item in engine_members(original, prefix):
         name = item.filename
-        if item.is_dir() or name.startswith("jni/") and not name.startswith(prefix):
-            continue
-        if (
-            "\\" in name
-            or ":" in name
-            or any(part in ("", ".", "..") for part in name.split("/"))
-        ):
-            raise ValueError(f"unsafe engine AAR member: {name}")
-        if inventory and name == "assets/assets.sparsepck":
-            raise ValueError(
-                f"{request['pack_context']}: engine AAR already contains {name}"
-            )
-        if name in names:
-            raise ValueError(f"duplicate engine AAR member: {name}")
+        check_engine_member(name, request, names)
         names[name] = f"{request['source']}:{name}"
         with original.open(item) as source:
             if name.startswith(prefix) and name.endswith(".so"):
@@ -71,29 +82,42 @@ def write_engine_members(request, original, output, prefix):
     return names
 
 
-def write_binding(output, names, prefix, binding, tags, architecture):
-    source = Path(binding["native"])
-    library = Path(destination(binding, tags)).name
-    name = prefix + library
-    if not library.startswith("lib") or not library.endswith(".so"):
-        raise ValueError(f"Android JNI libraries must be named lib*.so: {library}")
-    verify_library(source, "android", architecture, binding["entry_symbol"])
-    with source.open("rb") as stream:
-        write_jni_library(output, names, name, stream)
+def is_jni_library(name):
+    return name.startswith("lib") and name.endswith(".so")
+
+
+def checked_companions(binding):
     for file, companion in binding.get("companions", {}).items():
-        if (
-            not companion.startswith("lib")
-            or not companion.endswith(".so")
-            or any(char in companion for char in ("/", "\\", ":", "\0"))
+        if not is_jni_library(companion) or any(
+            char in companion for char in ("/", "\\", ":", "\0")
         ):
             raise ValueError(
                 f"{binding['path']}: companion {file} has destination {companion!r}; "
                 "use a plain lib*.so filename for a JNI companion, or package "
                 "non-JNI files with the Android application."
             )
+        yield file, companion
+
+
+@dataclass(frozen=True)
+class JniLayout:
+    prefix: str
+    architecture: str
+    tags: list[str]
+
+
+def write_binding(output, names, binding, layout):
+    source = Path(binding["native"])
+    library = Path(destination(binding, layout.tags)).name
+    if not is_jni_library(library):
+        raise ValueError(f"Android JNI libraries must be named lib*.so: {library}")
+    verify_library(source, "android", layout.architecture, binding["entry_symbol"])
+    with source.open("rb") as stream:
+        write_jni_library(output, names, layout.prefix + library, stream)
+    for file, companion in checked_companions(binding):
         with Path(file).open("rb") as stream:
-            check_jni_abi(stream, architecture)
-            write_jni_library(output, names, prefix + companion, stream)
+            check_jni_abi(stream, layout.architecture)
+            write_jni_library(output, names, layout.prefix + companion, stream)
 
 
 def runtime(request_path):
@@ -120,13 +144,14 @@ def runtime(request_path):
     tags = native_features(
         "android", architecture, request["variant"], request.get("capabilities", [])
     )
+    layout = JniLayout(prefix, architecture, tags)
     with (
         ZipFile(request["source"]) as original,
         ZipFile(request["output"], "w") as output,
     ):
         names = write_engine_members(request, original, output, prefix)
         for binding in request["extensions"]:
-            write_binding(output, names, prefix, binding, tags, architecture)
+            write_binding(output, names, binding, layout)
 
 
 if __name__ == "__main__":

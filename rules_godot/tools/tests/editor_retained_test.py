@@ -8,13 +8,9 @@ from subprocess import CompletedProcess
 from unittest.mock import patch
 
 from autoload_rules_godot_tools import editor
-from autoload_rules_godot_tools.editor import (
-    _apply_edits,
-    _digest,
-    _sections,
-    _set_settings,
-    _snapshot_edits,
-)
+from autoload_rules_godot_tools.editor_config import _sections, _set_settings
+from autoload_rules_godot_tools.editor_edits import _apply_edits, _snapshot_edits
+from autoload_rules_godot_tools.editor_view import _digest
 
 
 _PLUGIN = "res://addons/test/plugin.cfg"

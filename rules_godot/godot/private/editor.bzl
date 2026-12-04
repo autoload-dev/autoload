@@ -54,17 +54,21 @@ def _identity(editor, file_path):
 def _identity_files(editor):
     return [f for f in [editor.version_file, editor.api] if f]
 
-def _editor_action(ctx, op, spec, outputs, files, editor):
-    req = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
-    ctx.actions.write(req, json.encode(dict(spec, schema = 1)))
+def _needs_guard(spec):
+    if any([spec["manifests"], spec.get("imported_manifests"), spec.get("validation")]):
+        return True
     sidecars = {root + ".import": True for root in spec.get("roots", [])}
-    guard = bool(spec["manifests"] or spec.get("imported_manifests") or spec.get("validation")) or any([entry["path"] in sidecars for entry in spec["entries"]])
-    command = driver_command(ctx.exec_groups[EDITOR_BUILD].toolchains[DRIVER], op, req, guard = guard)
+    return any([entry["path"] in sidecars for entry in spec["entries"]])
+
+def _editor_action(ctx, op, request, outputs):
+    req = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
+    ctx.actions.write(req, json.encode(dict(request.spec, schema = 1)))
+    command = driver_command(ctx.exec_groups[EDITOR_BUILD].toolchains[DRIVER], op, req, guard = _needs_guard(request.spec))
     ctx.actions.run(
         executable = command.executable,
         arguments = command.arguments,
-        inputs = depset([req] + files + _identity_files(editor)),
-        tools = [editor.tool] + command.tools,
+        inputs = depset([req] + request.files + _identity_files(request.editor)),
+        tools = [request.editor.tool] + command.tools,
         outputs = outputs,
         mnemonic = "Godot" + "".join([v.capitalize() for v in op.split("-")]),
         exec_group = EDITOR_BUILD,
@@ -81,7 +85,12 @@ def _extras(ctx, c):
 def _exec_path(f):
     return f.path
 
-def _view_spec(c, file_path, workspace = None):
+def _edit_path(f):
+    if f.is_source and not f.short_path.startswith("../"):
+        return f.short_path
+    return None
+
+def _view_spec(c, file_path, editable = False):
     spec = description(c, authoring = True)
     source = {(e.path, e.file.path): e.file for e in c.authoring.to_list()}
     trees = {m.tree.path: m.tree for m in c.manifests.to_list()}
@@ -91,7 +100,7 @@ def _view_spec(c, file_path, workspace = None):
     for e in spec["entries"]:
         f = source[(e["path"], e["file"])]
         files.append(f)
-        edit = f.short_path if workspace and f.is_source and not f.short_path.startswith("../") else None
+        edit = _edit_path(f) if editable else None
         entries_spec.append(dict(e, file = file_path(f), edit = edit))
     manifests_spec = []
     for m in spec["manifests"]:
@@ -138,7 +147,8 @@ def _import(ctx):
         manifest = manifest.path,
         **_identity(editor, _exec_path)
     )
-    _editor_action(ctx, "import", spec, [tree, manifest], files + native_files + ([config] if config else []), editor)
+    request = struct(spec = spec, editor = editor, files = files + native_files + ([config] if config else []))
+    _editor_action(ctx, "import", request, [tree, manifest])
     payload = struct(tree = tree, manifest = manifest, owner = str(ctx.label), authored = False)
     selected_profile = struct(
         owner = str(ctx.label),
@@ -225,7 +235,8 @@ def _export(ctx):
         ]
         for manifest in imported:
             files.extend([manifest.tree, manifest.manifest])
-    _editor_action(ctx, "export-pack", spec, [pck, inventory], files + native_files + ctx.files.inputs + [ctx.file.presets], editor)
+    request = struct(spec = spec, editor = editor, files = files + native_files + ctx.files.inputs + [ctx.file.presets])
+    _editor_action(ctx, "export-pack", request, [pck, inventory])
     return pack_result(pck, inventory, profile, requires)
 
 godot_export_pack = rule(
@@ -248,17 +259,18 @@ godot_export_pack = rule(
     ),
 )
 
-def _launch(ctx, op, c, adapter = None):
+def _launch(ctx, op, c):
     view, plugins, bindings = _extras(ctx, c)
     editor = _resolve_editor(ctx, view)
 
     # A runfiles name starts with the canonical repository (or _main).
     launcher = ctx.executable._launcher
 
-    # ctx.workspace_name is the main runfiles root, including under bzlmod.
-    runpaths = _runpaths(ctx, view, editor, bindings, adapter)
+    runpaths = _runpaths(ctx, view, editor, bindings)
     spec = ctx.actions.declare_file(ctx.label.name + ".launch.json")
-    request = dict(runpaths.spec, schema = 1, plugins = plugins)
+    adapter = getattr(ctx.attr, "adapter", None)
+    executable = adapter[DefaultInfo].files_to_run.executable if adapter else None
+    request = dict(runpaths.spec, schema = 1, plugins = plugins, adapter = _runfile_name(ctx, executable) if executable else None)
     if op == "run" and not ctx.attr.project.label.workspace_root:
         request["new_source_root"] = ctx.attr.project.label.package
     if adapter:
@@ -277,24 +289,23 @@ rlocation() {
 }
 exec "$(rlocation '%s')" '%s' "$(rlocation '%s')" "$@"
 """ % (_runfile_name(ctx, launcher), op, _runfile_name(ctx, spec)), is_executable = True)
-    runfiles = ctx.runfiles(files = runpaths.files + [launcher, spec, editor.tool.executable])
+    runfiles = ctx.runfiles(files = runpaths.files + [launcher, spec] + ([executable] if executable else []))
     targets = [ctx.attr.editor, ctx.attr._launcher] + ([adapter] if adapter else [])
     return [DefaultInfo(executable = out, runfiles = runfiles.merge_all([t[DefaultInfo].default_runfiles for t in targets]))]
 
 def _runfile_name(ctx, f):
     if f.short_path.startswith("../"):
         return f.short_path[3:]
+
+    # ctx.workspace_name is the main runfiles root, including under bzlmod.
     return ctx.workspace_name + "/" + f.short_path
 
-def _runpaths(ctx, c, editor, bindings, adapter):
+def _runpaths(ctx, c, editor, bindings):
     # Reuse the common action manifest before translating physical path fields
     # to the Bazel runfiles namespace. res:// paths are never translated.
-    spec, files = _view_spec(c, _exec_path, workspace = ctx.workspace_name)
+    spec, files = _view_spec(c, _exec_path, editable = bool(ctx.workspace_name))
     native, native_files = editor_binding_spec(bindings, _exec_path)
     files.extend(native_files + [editor.tool.executable] + _identity_files(editor))
-    a = adapter[DefaultInfo].files_to_run.executable if adapter else None
-    if a:
-        files.append(a)
     physical = {f.path: _runfile_name(ctx, f) for f in files}
     identity = _identity(editor, _exec_path)
     return struct(files = files, spec = dict(
@@ -308,7 +319,6 @@ def _runpaths(ctx, c, editor, bindings, adapter):
             native = physical[b["native"]],
         ) for b in native],
         editor = physical[editor.tool.executable.path],
-        adapter = physical[a.path] if a else None,
         version = identity["version"],
         version_file = physical[identity["version_file"]] if identity["version_file"] else None,
         api = physical[identity["api"]] if identity["api"] else None,
@@ -322,7 +332,7 @@ def _test(ctx):
         fail("%s: shard_count > 1 requires an adapter that implements sharding with adapter_manages_selection = True. For this adapter, use a single shard or separate godot_test targets." % ctx.label, attr = "shard_count")
     project = ctx.attr.project[GodotProjectInfo]
     c = content([project.content] + [t[GodotContentInfo] for t in ctx.attr.suites])
-    return _launch(ctx, "test", c, ctx.attr.adapter)
+    return _launch(ctx, "test", c)
 
 _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = "target")
 _project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged for the session.")
