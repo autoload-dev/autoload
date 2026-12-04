@@ -15,17 +15,10 @@ Run these commands from the repository root on macOS or Linux:
 1. `bazel run //examples/lichtpost:edit -- --game` previews the game. Choose **Let's go** to play.
    The preview uses a temporary save directory, so options and best scores reset
    on the next launch. Run the packaged game in step 6 to keep them between runs.
-2. Open a retained project view to edit in Godot. After closing Godot, apply the edits.
-
-   ```sh
-   bazel run //examples/lichtpost:edit -- --view /tmp/lichtpost-edit
-   bazel run //examples/lichtpost:edit -- --apply-edits /tmp/lichtpost-edit
-   ```
-
-   Choose a new directory for the view. Bare `:edit` opens a temporary view
-   and discards edits on exit. Writeback copies changes to declared workspace
-   sources and new `.uid` files next to tracked scripts or shaders. Copy new
-   scenes and scripts from the retained view and declare their inputs in Bazel.
+2. `bazel run //examples/lichtpost:edit` opens Godot for live editing. Saving
+   in Godot updates the worktree. When you save a declared file in VS Code,
+   switch back to Godot to see the change. New scenes and scripts land under
+   `examples/lichtpost/`. Declare them in Bazel before the next build.
    Use `bazel run //examples/lichtpost:test_edit` to inspect GdUnit and the
    suites. Keep test-only plugin settings out of the shared `project.godot`.
 3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing

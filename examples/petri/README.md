@@ -40,17 +40,11 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
 3. `bazel build //examples/petri:desktop_app` packages the source-built runtime. Find
    the macOS or Linux archive under `bazel-bin/examples/petri/`.
    `bazel run //examples/petri:desktop_app` opens the packaged game.
-4. `bazel run //examples/petri:edit` previews the project in the source-built editor.
-   To keep edits, use a new retained view and apply edits after closing Godot.
-
-   ```sh
-   bazel run //examples/petri:edit -- --view /tmp/petri-edit
-   bazel run //examples/petri:edit -- --apply-edits /tmp/petri-edit
-   ```
-
-   Copy newly created scenes and scripts from the view into the checkout and declare
-   them in Bazel before building changes that refer to them. See the
-   [writeback contract](../../rules_godot/docs/editor.md#editor-workflow-and-source-ownership).
+4. `bazel run //examples/petri:edit` opens the source-built editor for live
+   editing. Godot saves to the worktree. When you save a declared file in VS Code,
+   switch back to Godot to see the change. New scenes and scripts land under
+   `examples/petri/`. Declare them in Bazel before the next build. See the
+   [editor workflow](../../rules_godot/docs/editor.md#editor-workflow-and-source-ownership).
 5. `bazel test //examples/petri/tests:tests` runs the field, dish, layout and scene suites
    through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
    Keep test-only plugin settings out of the shared `project.godot`.

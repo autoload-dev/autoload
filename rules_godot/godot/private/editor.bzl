@@ -259,6 +259,8 @@ def _launch(ctx, op, c, adapter = None):
     runpaths = _runpaths(ctx, view, editor, bindings, adapter)
     spec = ctx.actions.declare_file(ctx.label.name + ".launch.json")
     request = dict(runpaths.spec, schema = 1, plugins = plugins)
+    if op == "run" and not ctx.attr.project.label.workspace_root:
+        request["new_source_root"] = ctx.attr.project.label.package
     if adapter:
         request["adapter_manages_selection"] = ctx.attr.adapter_manages_selection
     ctx.actions.write(spec, json.encode(request))
@@ -323,22 +325,27 @@ def _test(ctx):
     return _launch(ctx, "test", c, ctx.attr.adapter)
 
 _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = "target")
-_project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged in the isolated view.")
+_project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged for the session.")
 _test_exec = config.exec(exec_group = "test")
 
 godot_editor = rule(
     doc = """
-    Run a Godot editor or game from an isolated project view with `bazel run`.
+    Edit declared worktree sources live in Godot with `bazel run`. New scenes
+    and scripts saved by the editor land under the project's Bazel package.
+    Use `--game` for an isolated source preview or `--view DIR` to retain an
+    isolated editor view and apply edits later. Set `--state-scope` to
+    `worktree` (default), `global`, or `session` to choose where Godot keeps
+    `user://` files and Editor Settings for the launch.
     Produces a POSIX launcher and its runfiles. The editor and shared bindings
-    are selected in the target configuration. For retained views and sidecar
-    writeback, a workspace source must have one editable resource path.
+    are selected in the target configuration. Editing and sidecar writeback
+    require one editable resource path per worktree source.
     """,
     implementation = _project_editor,
     executable = True,
     attrs = dict(
         project = _project,
         editor = attr.label(mandatory = True, providers = [GodotEditorInfo], doc = "Runnable editor in the target configuration, with its runtime files in the carrier target's default runfiles."),
-        plugins = attr.label_list(providers = [GodotEditorPluginInfo], doc = "Available editor plugins, empty by default. Include all plugins enabled in the project settings."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], doc = "Editor plugins to activate in the staged project, empty by default. Include all plugins already enabled in the project settings."),
         extensions = attr.label_list(providers = [GodotBindingInfo], doc = "Shared GDExtension bindings for the editor. Defaults to an empty list."),
         _launcher = _launcher,
     ),

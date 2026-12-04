@@ -116,36 +116,90 @@ bazel run //examples/editor:edit -- --view /tmp/rules-godot-view
 bazel run //examples/editor:edit -- --apply-edits /tmp/rules-godot-view
 ```
 
-By default the launcher removes its isolated temporary view when the run exits
-normally. Forced termination can leave that view on disk. Each run has its own
-process group for Godot and its preparation commands. Stopping the launcher
-also stops descendants that stay in that group. Programs launched in a new
-session or process group have a separate lifetime.
+The default editor session opens declared worktree sources for live editing.
+Godot saves changes to those files directly. After saving a declared file in
+VS Code, switch back to Godot to see the change in the same session. For an
+open scene, Godot may ask you to reload the file from disk.
 
-`--game` runs the same project view with the editor binary without
+A remapped source keeps its declared `res://` path in Godot and its original
+path in the worktree. New scenes, resources, GDScripts, and shaders saved by
+Godot land under the `godot_project` target's Bazel package at their `res://`
+path. For example, `res://levels/first.tscn` in `//game:project` becomes
+`game/levels/first.tscn`. Declare new files in Bazel so they are available in
+the next run. Move or delete sources in the worktree and update their Bazel
+declarations. If a new resource would overwrite an undeclared file, the
+launcher reports the path to the saved copy in the retained view.
+For a project from another Bazel repository, new resources stay in the view
+and the launcher reports where to recover them.
+
+Generated or external inputs, import output, and Godot's cache stay in the
+temporary project view. When the editor target declares plugins, its project
+settings stay in the view too. Edit the worktree's settings file to keep a
+project settings change in that case.
+
+The launcher removes the temporary project view when the run exits normally.
+Forced termination can leave the view on disk. Each run has its own process
+group for Godot and its preparation commands. Stopping the launcher also
+stops descendants that stay in that group. Programs launched in a new session
+or process group have a separate lifetime.
+
+`--game` runs an isolated project view with the editor binary without
 `--editor`; Godot's `--` separator and subsequent user arguments are preserved.
 The launcher forwards other Godot arguments but reserves project/mode flags.
-The GUI and its headless preparation obey the activated plugins in
-`project.godot`: declare every enabled plugin in the rule's explicit
-`plugins` list.
+The launcher activates the target's declared `plugins` in the staged project
+before headless preparation. Include any plugins already enabled in
+`project.godot` in that list. A test editor target can activate its own plugins
+through its declaration.
 
 A file contributed at several `res://` paths through `remap` can appear at
-each path in a temporary editor or test view and in a pack. Use a single
-editable path per source for `--view` or `--sidecars write`. These modes
-report both paths before starting Godot when writeback would be ambiguous.
+each path in a game or test view and in a pack. Use a single editable path per
+source in an editor session or with `--sidecars write`. The launcher reports
+both paths before starting Godot when writeback would be ambiguous.
 
 `--view DIR` creates a **new** retained view at `DIR/project`, suitable for
-reopening with the same Godot version. There is intentionally no automatic
-write-back. `--apply-edits DIR` compares workspace contents with the staged
-hashes, aborting before making changes if a tracked source was independently
-edited or deleted. Existing workspace-owned declared sources and new
-`.uid` files next to tracked scripts or shaders can be copied back.
-Generated files, external-repository files, directory trees, Godot caches,
-and untracked new scenes/scripts are not workspace-owned; update their
-producer or add them to the workspace explicitly. Deletions require an
-explicit workspace operation. Apply only after closing the editor and while
-other processes are not modifying those source files. A successful apply
-updates the view's snapshot for subsequent edits.
+reopening with the same Godot version. Changes stay there until you run
+`--apply-edits DIR`. Apply copies edits to declared worktree sources and
+new `.uid` files next to tracked scripts or shaders. In `project.godot`,
+it preserves the worktree's plugin activation while applying other settings.
+Generated and external inputs, import output, and Godot caches stay in the view.
+
+Apply stops before writing if it finds an edited source that also changed in
+the worktree, a tracked source deleted in the view, or new project files that
+need Bazel declarations. If it lists new files, copy them and the associated
+edits to the worktree, declare the new files, and start a fresh view. To recover
+a view created before file tracking was added, copy its edits manually. Delete
+sources in the worktree and update their Bazel declarations. Close the editor
+before applying and keep other processes from editing the same files during
+apply. A successful apply updates the snapshot for subsequent edits.
+
+### Choose where Godot stores saves and Editor Settings
+
+The `--state-scope` option applies to the final editor or game process,
+including a headless game or an editor launched with `--view`.
+
+| Scope | Godot user data and Editor Settings |
+| --- | --- |
+| `worktree` (default with `bazel run`) | Reuses the same user state whenever you launch from the same checkout path. Each worktree has its own state. |
+| `global` | Uses the user's normal Godot directories. Worktrees share Editor Settings and see the same game save when their Godot projects use the same `user://` location. |
+| `session` | Starts with fresh user state and removes it when the run exits normally. |
+
+```sh
+bazel run //examples/editor:edit -- --state-scope=global
+bazel run //examples/editor:edit -- --game --headless --state-scope=session -- --once
+```
+
+Place `--state-scope` before Godot's `--` separator. A direct invocation of
+an already built launcher without Bazel's workspace context defaults to
+`session`. The `worktree` state is stored below `autoload_rules_godot/worktrees/`
+in `~/Library/Application Support/` on macOS, or `${XDG_STATE_HOME:-$HOME/.local/state}/`
+on Linux, keyed by the resolved checkout path. Moving the checkout creates a
+new scope at the new path.
+
+This controls files such as game saves written to `user://` and Godot's
+user-level Editor Settings. Godot keeps the `.godot` cache and local editor
+metadata with the project view. `project.godot` follows the source ownership
+rules described above. Preparation, build actions, and `godot_test` continue
+to use isolated state.
 
 ### Keep import settings and UIDs in version control
 

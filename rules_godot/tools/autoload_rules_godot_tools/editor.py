@@ -16,7 +16,7 @@ import sys
 import tempfile
 import threading
 import xml.etree.ElementTree as ET
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from autoload_rules_godot_tools.godot_version import version_matches
@@ -99,38 +99,96 @@ def _cfg_string(value):
     return json.loads(value)
 
 
-def _set_settings(path, changes):
-    """Change exact section+key pairs without reserializing Godot Variant values."""
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    for name, updates in changes.items():
-        updates = dict(updates)
-        header = f"[{name}]"
-        if header not in lines:
-            lines += ["", header]
-        start = lines.index(header) + 1
-        end = next(
-            (
-                i
-                for i in range(start, len(lines))
-                if re.fullmatch(r"\[[\w/.-]+\]", lines[i])
-            ),
-            len(lines),
-        )
-        fixed = []
-        skipping = 0
-        for line in lines[start:end]:
-            if skipping:
-                _, skipping = _cfg_line(line, skipping)
-                continue
-            if re.match(r"^\s*[^;#\s][^=]*=", line):
-                key, value = (part.strip() for part in line.split("=", 1))
-                if key in updates:
-                    fixed.append(f"{key}={updates.pop(key)}")
-                    _, skipping = _cfg_line(value)
-                    continue
+def _settings_section(lines, name):
+    header = f"[{name}]"
+    start = next(
+        (i + 1 for i, line in enumerate(lines) if _cfg_line(line.strip())[0] == header),
+        None,
+    )
+    if start is None:
+        lines.extend(("", header))
+        return len(lines), len(lines)
+    end = next(
+        (
+            i
+            for i in range(start, len(lines))
+            if re.fullmatch(r"\[[\w/.-]+\]", _cfg_line(lines[i].strip())[0])
+        ),
+        len(lines),
+    )
+    return start, end
+
+
+def _rewrite_settings_section(lines, updates):
+    pending = dict(updates)
+    fixed = []
+    skipping = 0
+    for line in lines:
+        if skipping:
+            _, skipping = _cfg_line(line, skipping)
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key not in pending or not re.match(r"^\s*[^;#\s][^=]*=", line):
             fixed.append(line)
-        lines[start:end] = [f"{k}={v}" for k, v in updates.items()] + fixed
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            continue
+        replacement = pending.pop(key)
+        if replacement is not None:
+            fixed.append(f"{key}={replacement}")
+        _, skipping = _cfg_line(value)
+    return [
+        f"{key}={value}" for key, value in pending.items() if value is not None
+    ] + fixed
+
+
+def _settings_text(text, changes):
+    """Change exact section+key pairs without reserializing Godot Variant values."""
+    lines = text.splitlines()
+    for name, updates in changes.items():
+        start, end = _settings_section(lines, name)
+        lines[start:end] = _rewrite_settings_section(lines[start:end], updates)
+    return "\n".join(lines) + "\n"
+
+
+def _set_settings(path, changes):
+    path.write_text(
+        _settings_text(path.read_text(encoding="utf-8-sig"), changes), encoding="utf-8"
+    )
+
+
+def _enabled_setting(text):
+    return _parse_sections(text).get("editor_plugins", {}).get("enabled")
+
+
+def _checked_active_plugins(config, declared):
+    enabled = _enabled_setting(config.read_text(encoding="utf-8-sig")) or ""
+    active = {_cfg_string(value) for value in re.findall(r'"(?:\\.|[^"\\])*"', enabled)}
+    undeclared = active - declared
+    if undeclared:
+        raise ValueError(
+            f"project.godot enables undeclared plugins: {sorted(undeclared)}"
+        )
+    return active
+
+
+def _activate_plugins(config, plugins, mode):
+    declared = set(plugins)
+    if len(declared) != len(plugins):
+        raise ValueError("duplicate plugin roots in the declared plugin list")
+    if mode not in {"run", "import", "export"}:
+        return
+    if mode == "run" and _checked_active_plugins(config, declared) == declared:
+        return
+    _set_settings(
+        config,
+        {
+            "editor_plugins": {
+                "enabled": "PackedStringArray("
+                + ", ".join(map(json.dumps, plugins))
+                + ")"
+            }
+        },
+    )
 
 
 def _runfile(value):
@@ -189,7 +247,7 @@ def _stage(root, request, resolve, *, writeback=False, sandbox_roots=None):
             if source in destinations:
                 raise ValueError(
                     f"source {source} has two editable paths: res://{destinations[source]} and res://{rel}. "
-                    "Map the source to one path for writeback, or run without --view or --sidecars write."
+                    "Map the source to one path for editing, or use --game for an isolated preview."
                 )
             destinations[source] = rel
     for m in request["manifests"]:
@@ -225,22 +283,52 @@ def _host_identity():
     return os_tag, arch
 
 
-def _env(home, isolated=True):
-    env = dict(os.environ)
-    env["GODOT_SILENCE_ROOT_WARNING"] = "1"
-    if isolated:
+def _env(home, *, scratch=None):
+    if scratch is None:
         scratch = home / "tmp"
-        scratch.mkdir(parents=True, exist_ok=True)
+    scratch.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update(
+        GODOT_SILENCE_ROOT_WARNING="1",
+        TMPDIR=str(scratch),
+        TMP=str(scratch),
+        TEMP=str(scratch),
+    )
+    if home is not None:
         env.update(
-            TMPDIR=str(scratch),
-            TMP=str(scratch),
-            TEMP=str(scratch),
             HOME=str(home),
             XDG_CONFIG_HOME=str(home / "config"),
             XDG_CACHE_HOME=str(home / "cache"),
             XDG_DATA_HOME=str(home / "data"),
+            XDG_STATE_HOME=str(home / "state"),
         )
     return env
+
+
+def _worktree_home(workspace):
+    if sys.platform == "darwin":
+        state = Path.home() / "Library" / "Application Support"
+    else:
+        state = Path(os.environ.get("XDG_STATE_HOME", ""))
+        if not state.is_absolute():
+            state = Path.home() / ".local" / "state"
+    # Use the canonical checkout path so separate worktrees never share state.
+    checkout = hashlib.sha256(os.fsencode(workspace)).hexdigest()
+    home = state / "autoload_rules_godot" / "worktrees" / checkout
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return home
+
+
+@contextmanager
+def _run_env(scope, workspace):
+    with tempfile.TemporaryDirectory(prefix="godot-state-") as directory:
+        scratch = Path(directory)
+        home = None
+        if scope == "worktree":
+            home = _worktree_home(workspace)
+        elif scope == "session":
+            home = scratch
+        yield _env(home, scratch=scratch / "tmp")
 
 
 def _editor_precision(request, resolve, staging):
@@ -363,30 +451,7 @@ def _view(root, request, resolve, mode, *, writeback=False, sandbox_roots=None):
             'config_version=5\n\n[application]\nconfig/name="rules_godot import"\n',
             encoding="utf-8",
         )
-    plugins = request["plugins"]
-    if len(set(plugins)) != len(plugins):
-        raise ValueError("duplicate plugin roots in the declared plugin list")
-    if mode == "run":
-        settings = _sections(config).get("editor_plugins", {})
-        enabled = settings.get("enabled", "")
-        if enabled:
-            active = re.findall(r'"([^"]+)"', enabled)
-            undeclared = set(active) - set(plugins)
-            if undeclared:
-                raise ValueError(
-                    f"project.godot enables undeclared plugins: {sorted(undeclared)}"
-                )
-    elif mode in {"import", "export"}:
-        _set_settings(
-            config,
-            {
-                "editor_plugins": {
-                    "enabled": "PackedStringArray("
-                    + ", ".join(map(json.dumps, plugins))
-                    + ")"
-                }
-            },
-        )
+    _activate_plugins(config, request["plugins"], mode)
     if "profile" in request:
         formats = set(request["profile"]["texture_formats"])
         desktop, mobile = _texture_families(formats)
@@ -988,26 +1053,125 @@ def _generated_sidecars(root, installed, editable, workspace):
         )
 
 
-def _snapshot_edits(workspace, root, editable):
-    tracked = dict(editable)
+def _retained_files(root):
+    paths = set()
+    for directory, subdirs, files in os.walk(root):
+        subdirs[:] = [name for name in subdirs if not name.startswith(".")]
+        folder = Path(directory)
+        paths.update(
+            (folder / name).relative_to(root).as_posix()
+            for name in files
+            if not name.startswith(".") and not name.endswith((".import", ".uid"))
+        )
+        paths.update(
+            (folder / name).relative_to(root).as_posix()
+            for name in subdirs
+            if (folder / name).is_symlink()
+        )
+    return paths
+
+
+def _snapshot_edits(workspace, root, editable, installed):
+    tracked = {rel: dict(spec) for rel, spec in editable.items()}
     for logical, spec in editable.items():
         # Godot may generate a UID only for a neighboring authoring source.
         uid = logical + ".uid"
         if (
             Path(logical).suffix in {".gd", ".gdshader", ".gdshaderinc"}
-            and uid not in editable
+            and "res://" + uid not in installed
         ):
             source_uid = _workspace_path(workspace, spec["file"] + ".uid")
-            if not (root / uid).exists() and not source_uid.exists():
+            if not source_uid.exists():
                 tracked[uid] = {"file": spec["file"] + ".uid", "sha256": None}
-    # If Bazel did not run against the bytes we intend to edit, fail early.
-    for rel, spec in tracked.items():
+    for spec in tracked.values():
         ws = _workspace_path(workspace, spec["file"])
         if _file_state(ws) != spec["sha256"]:
             raise ValueError(f"workspace changed since this view's Bazel build: {ws}")
+    if "project.godot" in tracked:
+        # Plugin activation during staging is not a user edit.
+        tracked["project.godot"]["view_sha256"] = _file_state(root / "project.godot")
     _write_json(
-        root.parent / "ownership.json", {"workspace": str(workspace), "entries": tracked}
+        root.parent / "ownership.json",
+        {
+            "workspace": str(workspace),
+            "entries": tracked,
+            "project_files": sorted(_retained_files(root)),
+        },
     )
+
+
+def _check_retained_additions(root, snapshot):
+    baseline = snapshot.get("project_files")
+    if baseline is None:
+        raise ValueError(
+            f"no edits applied: {root.parent} predates retained file tracking. "
+            "Copy edits to the worktree manually, including new files, then create a fresh --view."
+        )
+    new_files = _retained_files(root) - set(baseline)
+    if new_files:
+        paths = "\n".join(f"  res://{path}" for path in sorted(new_files))
+        raise ValueError(
+            f"no edits applied: new files in {root}:\n{paths}\n"
+            "Copy new files and their related edits to the worktree manually, "
+            "declare the new files in Bazel, then create a fresh --view."
+        )
+
+
+def _keep_plugin_activation(data, original):
+    edited = data.decode("utf-8-sig")
+    enabled = _enabled_setting(original.decode("utf-8-sig"))
+    if _enabled_setting(edited) == enabled:
+        return data
+    restored = _settings_text(edited, {"editor_plugins": {"enabled": enabled}})
+    if _enabled_setting(restored) != enabled:
+        raise ValueError(
+            "no edits applied: could not preserve project.godot plugin activation"
+        )
+    return restored.encode("utf-8")
+
+
+def _edit_conflict(dst, base, edited):
+    if edited is None:
+        return f"{dst} deleted in view (delete the workspace file explicitly)"
+    if _file_state(dst) != base:
+        return f"{dst} changed in workspace after staging"
+    return None
+
+
+def _pending_edits(workspace, root, entries):
+    pending = []
+    errors = []
+    for rel, spec in entries.items():
+        src = _workspace_path(root, rel)
+        dst = _workspace_path(workspace, spec["file"])
+        base = spec["sha256"]
+        edited = _file_state(src)
+        if edited == spec.get("view_sha256", base):
+            continue
+        conflict = _edit_conflict(dst, base, edited)
+        if conflict:
+            errors.append(conflict)
+            continue
+        settings = (
+            _keep_plugin_activation(src.read_bytes(), dst.read_bytes())
+            if "view_sha256" in spec
+            else None
+        )
+        pending.append((src, dst, spec, edited, settings))
+    if errors:
+        raise ValueError("no edits applied:\n" + "\n".join(errors))
+    return pending
+
+
+def _replace_edit(dst, data):
+    with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as temp:
+        temporary = Path(temp.name)
+        temp.write(data)
+    try:
+        temporary.chmod(dst.stat().st_mode & 0o777 if dst.exists() else 0o644)
+        temporary.replace(dst)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _apply_edits(workspace, view):
@@ -1015,64 +1179,210 @@ def _apply_edits(workspace, view):
     snapshot = json.loads((view / "ownership.json").read_text(encoding="utf-8"))
     if Path(snapshot["workspace"]) != workspace:
         raise ValueError("the editor view belongs to a different workspace")
-    pending = []
-    errors = []
-    for rel, spec in snapshot["entries"].items():
-        src = _workspace_path(view / "project", rel)
-        dst = _workspace_path(workspace, spec["file"])
-        base = spec["sha256"]
-        edited = _file_state(src)
-        if edited == base:
-            continue
-        if edited is None:
-            errors.append(f"{dst} deleted in view (delete the workspace file explicitly)")
-        elif _file_state(dst) != base:
-            errors.append(f"{dst} changed in workspace after staging")
-        else:
-            pending.append((src, dst, spec, edited))
-    if errors:
-        raise ValueError("no edits applied:\n" + "\n".join(errors))
-    for src, dst, spec, edited in pending:
-        with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as temp:
-            temporary = Path(temp.name)
-            temp.write(src.read_bytes())
-        try:
-            if dst.exists():
-                temporary.chmod(dst.stat().st_mode & 0o777)
-            else:
-                temporary.chmod(0o644)
-            temporary.replace(dst)
-        finally:
-            temporary.unlink(missing_ok=True)
-        spec["sha256"] = edited
-        print(f"applied {dst}")
+    root = view / "project"
+    _check_retained_additions(root, snapshot)
+    for src, dst, spec, edited, settings in _pending_edits(
+        workspace, root, snapshot["entries"]
+    ):
+        digest = edited if settings is None else _digest(settings)
+        if digest != spec["sha256"]:
+            _replace_edit(dst, src.read_bytes() if settings is None else settings)
+            spec["sha256"] = digest
+            print(f"applied {dst}")
+        if "view_sha256" in spec:
+            spec["view_sha256"] = edited
     _write_json(view / "ownership.json", snapshot)
 
 
-def editor_run(request, argv):
+def _new_live_view(workspace):
+    view = Path(tempfile.mkdtemp(prefix="godot-view-")).resolve()
+    if view.stat().st_dev == workspace.stat().st_dev:
+        return view
+    # Godot prepares an atomic save next to the resource in its view and
+    # renames it to the symlink's target. Rename needs a shared filesystem.
+    view.rmdir()
+    return Path(tempfile.mkdtemp(prefix=".godot-view-", dir=workspace))
+
+
+_NEW_RESOURCE_EXTENSIONS = (
+    ".tscn",
+    ".scn",
+    ".tres",
+    ".res",
+    ".gd",
+    ".gdshader",
+    ".gdshaderinc",
+    ".uid",
+)
+
+
+class _WorktreeEdits:
+    def __init__(self, root, workspace, new_source_root):
+        self.root = root
+        self.workspace = workspace
+        self.new_source_root = new_source_root
+        self.directories = {}
+        # Files created by preparation (including plugin import output) stay
+        # in the view alongside the generated and external Bazel inputs.
+        self.staged = set(self._changed_resources())
+        self.created = set()
+        self.failed = set()
+
+    def _scan_directory(self, directory):
+        # New files and atomic replacements change the containing directory's
+        # mtime. Skip reading directory entries until that happens.
+        modified = directory.stat().st_mtime_ns
+        cached = self.directories.get(directory)
+        if cached and cached[0] == modified:
+            return cached[1], []
+        subdirs = []
+        resources = []
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    subdirs.append(Path(entry.path))
+                elif entry.name.endswith(_NEW_RESOURCE_EXTENSIONS):
+                    resources.append(Path(entry.path).relative_to(self.root))
+        self.directories[directory] = (modified, subdirs)
+        return subdirs, resources
+
+    def _changed_resources(self):
+        pending = [self.root]
+        while pending:
+            directory = pending.pop()
+            with suppress(FileNotFoundError, NotADirectoryError):
+                subdirs, resources = self._scan_directory(directory)
+                pending.extend(subdirs)
+                yield from resources
+
+    def link_owned(self, editable, *, isolated_settings):
+        device = self.root.stat().st_dev
+        for logical, spec in editable.items():
+            if isolated_settings and logical in {"project.godot", "override.cfg"}:
+                continue
+            source = _workspace_path(self.workspace, spec["file"])
+            if not source.is_file() or source.stat().st_dev != device:
+                raise ValueError(
+                    f"live editor requires a worktree file on the same filesystem: {source}"
+                )
+            dest = self.root / logical
+            dest.unlink()
+            dest.symlink_to(source)
+
+    def _publish(self, src, dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        # Commit only to a vacant path. In particular, never overwrite a
+        # checkout file that wasn't declared in this project's content.
+        os.link(src, dest, follow_symlinks=False)
+        with tempfile.TemporaryDirectory(prefix=".godot-link-", dir=src.parent) as temp:
+            link = Path(temp) / "source"
+            link.symlink_to(dest)
+            if not src.samefile(dest):
+                raise ValueError("resource changed while saving it to the worktree")
+            link.replace(src)
+
+    def _publish_candidate(self, rel):
+        source = self.root / rel
+        if source.is_symlink() or not source.is_file():
+            return
+        try:
+            if self.new_source_root is None:
+                raise ValueError("the project has no Bazel package in this worktree")
+            dest = _workspace_path(
+                self.workspace, (self.new_source_root / rel).as_posix()
+            )
+            self._publish(source, dest)
+        except (OSError, ValueError) as error:
+            print(
+                f"rules_godot: could not save res://{rel} to the worktree: {error}. "
+                f"Recover it from {source}",
+                file=sys.stderr,
+                flush=True,
+            )
+            self.failed.add(rel)
+        else:
+            self.created.add(rel)
+
+    def publish_new(self):
+        # Publish each resource before its optional UID, including on exit.
+        candidates = (
+            set(self._changed_resources()) - self.staged - self.created - self.failed
+        )
+        for rel in sorted(candidates):
+            if rel.suffix != ".uid" or rel.with_suffix("") in self.created:
+                self._publish_candidate(rel)
+
+
+def _run_live_editor(command, env, edits):
+    try:
+        with subprocess.Popen(command, env=env) as process:
+            while True:
+                try:
+                    return process.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    edits.publish_new()
+    finally:
+        edits.publish_new()
+
+
+def _launch_worktree(request, workspace, forwarded, state_scope):
+    editor = _runfile(request["editor"])
+    view = _new_live_view(workspace)
+    edits = None
+    try:
+        root, home = view / "project", view / "home"
+        _, editable = _view(root, request, _runfile, "run", writeback=True)
+        _prepare(editor, root, home, request, _runfile)
+        package = request.get("new_source_root")
+        new_source_root = (
+            Path(_rel(package) if package else "") if package is not None else None
+        )
+        edits = _WorktreeEdits(root, workspace, new_source_root)
+        edits.link_owned(editable, isolated_settings=bool(request["plugins"]))
+        with _run_env(state_scope, workspace) as env:
+            status = _run_live_editor(
+                [str(editor), "--path", str(root), "--editor", *forwarded], env, edits
+            )
+        return status or int(bool(edits.failed))
+    finally:
+        if edits is None or not edits.failed:
+            shutil.rmtree(view)
+
+
+def _editor_arguments(argv):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--game", action="store_true")
+    parser.add_argument("--state-scope", choices=("global", "worktree", "session"))
     parser.add_argument("--view", type=Path)
     parser.add_argument("--apply-edits", type=Path)
     parser.add_argument("--sidecars", choices=["check", "write"])
     # Godot reserved -- separates the game's user arguments. Never parse those.
-    if "--" in argv:
-        split = argv.index("--")
-        options, app_args = argv[:split], argv[split:]
-    else:
-        options, app_args = argv, []
+    split = argv.index("--") if "--" in argv else len(argv)
+    options = argv[:split]
     opts, forwarded = parser.parse_known_args(options)
-    forwarded += app_args
-    if opts.sidecars and (opts.view or opts.apply_edits or opts.game or forwarded):
+    forwarded.extend(argv[split:])
+    return opts, forwarded, options
+
+
+def editor_run(request, argv):
+    opts, forwarded, options = _editor_arguments(argv)
+    if opts.sidecars and (
+        opts.view or opts.apply_edits or opts.game or opts.state_scope or forwarded
+    ):
         raise ValueError("--sidecars takes only check or write")
-    workspace = None
-    if opts.view or opts.apply_edits or opts.sidecars == "write":
-        if not os.environ.get("BUILD_WORKSPACE_DIRECTORY"):
+    workspace_path = os.environ.get("BUILD_WORKSPACE_DIRECTORY")
+    workspace = Path(workspace_path).resolve() if workspace_path else None
+    live = workspace is not None and not (
+        opts.view or opts.apply_edits or opts.sidecars or opts.game
+    )
+    if live or opts.view or opts.apply_edits or opts.sidecars == "write":
+        if workspace is None:
             raise ValueError("source editing requires bazel run in the owning workspace")
-        workspace = Path(os.environ["BUILD_WORKSPACE_DIRECTORY"]).resolve()
         workspace_cwd = Path(os.environ.get("BUILD_WORKING_DIRECTORY", workspace))
     if opts.apply_edits:
-        if opts.view or opts.game or forwarded:
+        if opts.view or opts.game or opts.state_scope or forwarded:
             raise ValueError(
                 "--apply-edits cannot be combined with editor or game arguments"
             )
@@ -1082,6 +1392,11 @@ def editor_run(request, argv):
         raise ValueError(
             "--path, --editor, --import and --main-pack are controlled by the launcher"
         )
+    state_scope = opts.state_scope or ("worktree" if workspace else "session")
+    if state_scope == "worktree" and workspace is None:
+        raise ValueError("--state-scope=worktree requires bazel run in a workspace")
+    if live:
+        return _launch_worktree(request, workspace, forwarded, state_scope)
     editor = _runfile(request["editor"])
 
     def launch(view, persistent):
@@ -1093,18 +1408,18 @@ def editor_run(request, argv):
             "run",
             writeback=persistent or opts.sidecars == "write",
         )
-        if persistent:
-            _snapshot_edits(workspace, root, editable)
-            print(f"Retaining editor project view at {view}", flush=True)
         _prepare(editor, root, view / "home", request, _runfile)
+        if persistent:
+            _snapshot_edits(workspace, root, editable, installed)
+            print(f"Retaining editor project view at {view}", flush=True)
         if opts.sidecars:
             _generated_sidecars(root, installed, editable, workspace)
             return 0
         args = [] if opts.game else ["--editor"]
-        return subprocess.run(
-            [str(editor), "--path", str(root), *args, *forwarded],
-            env=_env(view / "home", isolated=not persistent),
-        ).returncode
+        with _run_env(state_scope, workspace) as env:
+            return subprocess.run(
+                [str(editor), "--path", str(root), *args, *forwarded], env=env
+            ).returncode
 
     if opts.view:
         target = (workspace_cwd / opts.view).absolute()

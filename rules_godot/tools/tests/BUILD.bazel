@@ -1,9 +1,40 @@
 load("@rules_python//python:defs.bzl", "py_test")
 
-py_test(
+test_suite(
     name = "editor_unit_test",
+    tests = [
+        ":editor_driver_test",
+        ":editor_live_test",
+        ":editor_retained_test",
+        ":editor_state_test",
+    ],
+)
+
+py_test(
+    name = "editor_driver_test",
     size = "small",
-    srcs = ["editor_unit_test.py"],
+    srcs = ["editor_driver_test.py"],
+    deps = ["//tools:driver_lib"],
+)
+
+py_test(
+    name = "editor_live_test",
+    size = "small",
+    srcs = ["editor_live_test.py"],
+    deps = ["//tools:driver_lib"],
+)
+
+py_test(
+    name = "editor_retained_test",
+    size = "small",
+    srcs = ["editor_retained_test.py"],
+    deps = ["//tools:driver_lib"],
+)
+
+py_test(
+    name = "editor_state_test",
+    size = "small",
+    srcs = ["editor_state_test.py"],
     deps = ["//tools:driver_lib"],
 )
 

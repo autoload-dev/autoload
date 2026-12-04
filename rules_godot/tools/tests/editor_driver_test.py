@@ -12,7 +12,6 @@ import xml.etree.ElementTree as ET
 
 from autoload_rules_godot_tools import bindings, editor
 from autoload_rules_godot_tools.editor import (
-    _apply_edits,
     _check_report,
     _digest,
     _generated_sidecars,
@@ -20,7 +19,6 @@ from autoload_rules_godot_tools.editor import (
     _read_export_metadata,
     _sections,
     _set_settings,
-    _snapshot_edits,
     _stage,
     _view,
     editor_test,
@@ -33,34 +31,6 @@ class EditorDriverTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name).resolve()
-
-    def test_apply_edits_preflight_and_uid_ownership(self):
-        workspace = self.base / "workspace"
-        root = self.base / "view" / "project"
-        workspace.mkdir()
-        root.mkdir(parents=True)
-        for directory in (workspace, root):
-            (directory / "source.gd").write_bytes(b"before")
-            (directory / "other.gd").write_bytes(b"before")
-        tracked = {
-            name: {"file": name, "sha256": _digest(b"before")}
-            for name in ("source.gd", "other.gd")
-        }
-        _snapshot_edits(workspace, root, tracked)
-        (root / "source.gd").write_bytes(b"after")
-        (root / "source.gd.uid").write_bytes(b"uid://abcd\n")
-        (root / "new.gd").write_bytes(b"not owned")
-        (root / "other.gd").write_bytes(b"also after")
-        (workspace / "other.gd").write_bytes(b"concurrent")
-        with self.assertRaisesRegex(ValueError, "changed in workspace"):
-            _apply_edits(workspace, root.parent)
-        self.assertEqual((workspace / "source.gd").read_bytes(), b"before")
-        self.assertFalse((workspace / "source.gd.uid").exists())
-        (workspace / "other.gd").write_bytes(b"before")
-        _apply_edits(workspace, root.parent)
-        self.assertEqual((workspace / "source.gd").read_bytes(), b"after")
-        self.assertEqual((workspace / "source.gd.uid").read_bytes(), b"uid://abcd\n")
-        self.assertFalse((workspace / "new.gd").exists())
 
     def test_generated_sidecars_follow_the_source_mapping_and_preserve_existing_settings(
         self,
