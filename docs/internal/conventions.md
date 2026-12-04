@@ -46,7 +46,7 @@ the check does not load (see the [rule framework](#rule-framework)).
 | [shared-module-files-as-generated](#shared-module-files-as-generated) | Add-on modules keep the shared files as the add-on generator writes them | Required | The shared files of every add-on module and its registry templates | Error |
 | [region-headers-named-in-head](#region-headers-named-in-head) | Regions start with a region header the file's head names | Required | Every Python, Starlark, GDScript and C++ file | Error |
 | [definitions-before-callers](#definitions-before-callers) | Python definitions stand before their first caller | Required | Every top-level function and class of every Python module | Error |
-| [godot-process-tests-tagged](#godot-process-tests-tagged) | Tests that start a Godot process carry the `godot_process` tag | Required | Every test of every module but the registry test modules and the tests `godot_test` declares, which tag themselves, by its loading graph | Error |
+| [godot-process-tests-tagged](#godot-process-tests-tagged) | Tests that start a Godot process carry the `godot_process` tag | Required | The loading graph of each module's tests, with the documented exceptions | Error |
 | [exported-files-declare-visibility](#exported-files-declare-visibility) | Every `exports_files` call states who may see the files | Required | The `exports_files` calls of every module's BUILD files | Error |
 
 The rule of the public API's boundary is retired: Bazel's load and target visibility enforce it
@@ -129,8 +129,7 @@ repository's independent entrypoints do not acquire a fictitious common main tar
 the separator where a main target actually has companion targets. Repository names and
 output-group keys are separate interfaces.
 
-Upstream-generated identities retain upstream spelling. This includes the snapshot's private
-helpers, such as `__native` and `__tool`. rules_android and rules_apple derive
+Upstream-generated identities retain upstream spelling. rules_android and rules_apple derive
 delivered basenames from a slash suffix, so a role may continue after a slash with the main
 name again, as in `app.android_apk/app.native_apk`; the owning definition explains why.
 
@@ -179,8 +178,8 @@ Markdown under `docs/` and in every README, except `AGENTS.md` files. Arguments 
 
 Each label resolves in exactly one module that contains its package:
 
-- Explicit labels into an upstream snapshot are outside this check, as are other external
-  dependency labels.
+- Explicit `@autoload_rules_godot` labels resolve in the ruleset workspace. Labels into
+  other external dependencies are outside the check.
 - A document inside a module resolves labels in its own module first; a document in the
   root module's consumers, such as one in `examples/`, resolves them in the root module.
 - `//:target` labels in documents of the root module and the ruleset module are consumer
@@ -592,17 +591,23 @@ Starlark files are outside it.
 **Tests that start a Godot process carry the `godot_process` tag.** A Godot process, in the
 test's build or in the test itself, is what makes a test expensive to rerun; the fast tests
 selected by `--config=fast` omit that tag when `aspect check` tests the root and add-on
-modules. The ruleset snapshot uses the explicit `ruleset:fast` selection.
+modules. The ruleset uses the explicit `ruleset:fast` selection.
 A smoke test starts one and still runs with the fast tests, so it carries no tag; analysis
 tests start none, and `manual` tests run only when named.
 
 The check reads the loading graph of each module for `godot_test`, `godot_pack_test`,
-`godot_import` and `godot_export_pack`. Tests that reach these rules need the tag unless
-they carry `smoke`. Tests that launch Godot in a script declare the tag themselves, since the
-loading graph cannot see the script's behavior. `smoke` and `godot_process` are mutually
-exclusive. During the cutover, the check also recognizes dependencies on the embedded
-ruleset's Godot toolchain types and trusts the tag its test macro adds. Registry test modules
-are outside the check.
+`godot_import` and `godot_export_pack`. It also finds `godot_pack` targets where
+`gdscript_errors` can be `warn` or `error` and the project or DLC content includes
+scripts, scenes, resources or a `godot_asset_set` manifest. The pack profile does
+not decide whether validation starts the editor. A data-only pack or a pack with
+GDScript diagnostics off can still reach a separate editor action through its dependencies.
+
+The loading query sees possible `select()` branches and declared file names. It
+cannot inspect generated data, determine which branches coincide or see a test
+script invoking Godot. Tag tests explicitly where only configured actions or
+test code reveal the process. Use `smoke` for the intentional fast exception.
+`smoke` and `godot_process` are mutually exclusive. Registry test modules and
+tests tagged `source_engine` are outside the check.
 
 ## exported-files-declare-visibility
 
@@ -711,11 +716,10 @@ the generator's module template and the files of a module. A rule imports eviden
 only, never another rule's module.
 
 Tools load evidence lazily, cache it per tool/context instance and return immutable records
-and read-only attribute maps. A top-level directory marked by `UPSTREAM_REVISION` follows its
-upstream's conventions. The monorepo checker leaves its sources and standalone fixtures
-outside the audit, while the query cache still tracks them as loading inputs.
+and read-only attribute maps.
 
-Bazel evidence covers the root and add-on modules. Registry test modules build from release
+Bazel evidence covers the root module, the ruleset and its standalone example workspace,
+and the add-on modules. Registry test modules build from release
 archives ([registry-test-module-in-bcr](#registry-test-module-in-bcr)). The add-ons load through
 their repositories, `@autoload_<module>//`, in the root workspace. The tool names their labels
 as each module itself does. The first `context.declarations` call loads the calls and rules for

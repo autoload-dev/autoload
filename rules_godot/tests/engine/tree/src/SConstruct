@@ -8,4 +8,6 @@ with Path("platform/macos/SCsub").open("a") as source:
     source.write("# staged source was writable\n")
 Path("generated").mkdir()
 env = Environment(ENV=os.environ)
-env.Command("bin/godot.macos.editor.arm64", "main.sh", "cp $SOURCE $TARGET && chmod +x $TARGET")
+env.Command(
+    "bin/godot.macos.editor.arm64", "main.sh", "cp $SOURCE $TARGET && chmod +x $TARGET"
+)

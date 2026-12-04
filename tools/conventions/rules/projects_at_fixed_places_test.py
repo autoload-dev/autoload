@@ -23,6 +23,11 @@ class ProjectPlacesTest(RepositoryTest):
             self.evaluate(
                 "examples/game/BUILD.bazel",
                 "examples/game/project.godot",
+                "rules_godot/examples/consumer/MODULE.bazel",
+                "rules_godot/examples/consumer/game/BUILD.bazel",
+                "rules_godot/examples/consumer/game/project.godot",
+                "rules_godot/examples/consumer/native/BUILD.bazel",
+                "rules_godot/examples/consumer/native/project.godot",
                 "e2e/rules_godot/mobile/BUILD.bazel",
                 "e2e/rules_godot/mobile/android/project.godot",
                 "addons/widget/MODULE.bazel",

@@ -1,16 +1,8 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files([
-    "stock_editor.sh",
-    "template",
-])
-
-filegroup(
-    name = "editor_bundle",
-    srcs = glob(
-        ["Godot.app/**"],
-        allow_empty = True,
-    ),
+exports_files(
+    ["template"],
+    visibility = ["//visibility:public"],
 )
 
 config_setting(

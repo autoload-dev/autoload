@@ -4,7 +4,7 @@ load("//godot:providers.bzl", "GodotPackInfo")
 
 visibility(["//android", "//apple"])
 
-MobilePackInfo = provider(fields = ["label", "pack"])
+MobilePackInfo = provider("The game pack selected by a native mobile target.", fields = ["label", "pack"])
 
 def stage_mobile_pack(ctx, output, mnemonic):
     """Stage a PCK and carry the exact selected pack to the runtime checks."""
@@ -22,7 +22,17 @@ def stage_mobile_pack(ctx, output, mnemonic):
     ]
 
 def check_pack_runtime(ctx, staged, template, bindings):
-    """Match the pack's known requirements against the selected native slices."""
+    """Match the pack's known requirements against the selected native slices.
+
+    Args:
+        ctx: Context of the native target.
+        staged: MobilePackInfo for the staged pack.
+        template: Configured GodotTemplateInfo for the runtime.
+        bindings: GDExtension bindings keyed by resource path.
+
+    Returns:
+        The diagnostic context identifying the matching pack and runtime.
+    """
     context = "%s: pack %s with template %s (%s %s)" % (
         ctx.label,
         staged.label,

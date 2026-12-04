@@ -2,7 +2,10 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
-exports_files(["defs.bzl"])
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//visibility:public"],
+)
 
 py_binary(
     name = "validate",

@@ -51,7 +51,9 @@ DWARF. Build native libraries with embedded DWARF, for example with
 without split DWARF (`.dwo` files).
 
 ```sh
-bazel build //my_game:linux +  --platforms=//examples/linux:linux_x86_64 --strip=never +  --output_groups=distribution,debug_symbols
+bazel build //path/to:linux \
+  --platforms=//examples/linux:linux_x86_64 --strip=never \
+  --output_groups=distribution,debug_symbols
 ```
 
 Publish `linux-x86_64.tar.gz` as the release and keep

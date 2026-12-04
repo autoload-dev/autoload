@@ -73,8 +73,6 @@ def ignored_modules(root: Path, module: str = ".") -> tuple[str, ...]:
     """
     The modules nested in a module: each directory of its `.bazelignore` that holds a
     MODULE.bazel, with the modules nested in those, relative to the repository root.
-    A directory with UPSTREAM_REVISION is a source snapshot. It retains its upstream lockfiles
-    until the module joins the repository's normal generation and checks.
     """
     ignore = root / module / ".bazelignore"
     nested = (
@@ -85,7 +83,6 @@ def ignored_modules(root: Path, module: str = ".") -> tuple[str, ...]:
         found
         for path in nested
         if (root / path / "MODULE.bazel").is_file()
-        and not (root / path / "UPSTREAM_REVISION").is_file()
         for found in (path, *ignored_modules(root, path))
     )
 
@@ -122,7 +119,7 @@ def module_paths(root: Path) -> tuple[str, ...]:
 
 
 def release_paths(root: Path) -> tuple[str, ...]:
-    """The release roots present in this checkout, including the upstream snapshot."""
+    """The release roots present in this checkout."""
     rulesets = (path.as_posix() for path in CHECKOUT_RULESETS.values())
     return tuple(
         path
@@ -133,8 +130,7 @@ def release_paths(root: Path) -> tuple[str, ...]:
 
 def registry_test_modules(root: Path) -> tuple[str, ...]:
     """
-    The registry test modules covered by the checkout setup checks. The release archive
-    tool uses release_paths to also run the upstream snapshot's own registry test module.
+    The registry test modules of the checkout's published modules.
     """
     return tuple(
         found.parent.relative_to(root).as_posix()

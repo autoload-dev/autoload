@@ -68,8 +68,8 @@ tagged `source_engine` and those of the other host's mobile operating system. A 
 needs Linux's Android toolchains is tagged `android`, one that needs macOS's iOS toolchains
 `ios`. Their tests can inspect the shipped archive. Tests without either tag run on both
 hosts where compatible. See the [mobile artifact checks](verification-recipes.md#mobile-artifact-checks).
-The root and add-on test invocation runs before the standalone ruleset's fixture-independent
-API, pack, native descriptor and editor tests in its own workspace
+The root and add-on test invocation runs before the ruleset's own
+[`//tests:fast` suite](../../rules_godot/docs/verification.md#fast-tests) in its own workspace
 (`aspect work ruleset:fast`). Two servers that fetch the same repository at once can fail to
 move it into the shared repository contents cache. The standalone editor and engine examples
 depend on separately prepared fixtures. On Linux the formatter, the checks that are no Bazel
@@ -129,9 +129,9 @@ eight jobs within it. The macOS job temporarily uses uncompressed cache transfer
 while NativeLink rejects compressed engine input uploads with out-of-order offsets.
 
 The workflow runs on a pull request whose changes reach those tests, on the `source-engine`
-label and on manual dispatch. The watched paths include the pinned source archives,
-the replacement engine build code, example engines, the patched fixture and the named
-CI work. The watcher also finds packages with a `source_engine` test.
+label and on manual dispatch. It watches the root Bazel configuration and module pins,
+the engine and driver code, example engines, the patched fixture and the named CI work.
+The watcher also finds packages with a `source_engine` test.
 [See the change detector](../../tools/ci/source_engine_changes.py).
 
 `aspect work source-engine` selects the local subset. The full job adds the beta archive and

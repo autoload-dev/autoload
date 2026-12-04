@@ -14,6 +14,7 @@ godot_prebuilt_engine(
     capabilities = ["web:dlink"],
     data = glob(
         ["inputs/godot.*"],
+        allow_empty = True,
         exclude = ["inputs/godot.js"],
     ),
     tags = ["manual"],
@@ -89,6 +90,7 @@ godot_prebuilt_engine(
     ],
     data = glob(
         ["inputs/godot.*"],
+        allow_empty = True,
         exclude = ["inputs/godot.js"],
     ),
     tags = ["manual"],

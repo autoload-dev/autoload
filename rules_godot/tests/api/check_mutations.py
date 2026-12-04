@@ -31,19 +31,38 @@ def main():
         root_copy = Path(directory) / "workspace"
         shutil.copytree(root, root_copy, ignore=ignored)
         command = [
-            args.bazel, "--output_base=" + str(Path(directory) / "bazel"),
-            "test", "//tests/api:contract_test", "--spawn_strategy=local", "--test_output=errors",
+            args.bazel,
+            "--output_base=" + str(Path(directory) / "bazel"),
+            "test",
+            "//tests/api:contract_test",
+            "--spawn_strategy=local",
+            "--test_output=errors",
         ]
-        baseline = subprocess.run(command, cwd=root_copy, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        baseline = subprocess.run(
+            command,
+            cwd=root_copy,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
         assert not baseline.returncode, baseline.stdout
         for filename, original, changed, expected in mutations:
             file = root_copy / filename
             source = file.read_text(encoding="utf-8")
             assert source.count(original) == 1, (file, original)
             file.write_text(source.replace(original, changed), encoding="utf-8")
-            result = subprocess.run(command, cwd=root_copy, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            result = subprocess.run(
+                command,
+                cwd=root_copy,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
             assert result.returncode and expected in result.stdout, result.stdout
-            print(f"{filename} rejected: " + next(line for line in result.stdout.splitlines() if expected in line))
+            print(
+                f"{filename} rejected: "
+                + next(line for line in result.stdout.splitlines() if expected in line)
+            )
             file.write_text(source, encoding="utf-8")
 
 

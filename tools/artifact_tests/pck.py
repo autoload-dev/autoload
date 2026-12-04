@@ -1,12 +1,10 @@
 """
-Read the directory of a Godot 4.7.2+ PCK: its version and the resource paths it packs.
-
-A trimmed copy of the ruleset's build-tool PCK reader, so the public inspection helper
-carries its own implementation.
+Inspect the directory of a Godot 4.7.2+ PCK independently of the ruleset's writer.
 """
 
 import io
 import struct
+from pathlib import Path
 from typing import IO, Any
 
 _MAGIC = 0x43504447
@@ -23,9 +21,9 @@ def _read(source: IO[bytes], fmt: str) -> tuple[Any, ...]:
     return struct.unpack(fmt, _exact(source, struct.calcsize(fmt)))
 
 
-def pck_contents(data: bytes) -> dict[str, Any]:
-    """Read an unencrypted standalone PCK v4 directory: versions and resource paths."""
-    source = io.BytesIO(data)
+def _read_directory(
+    source: IO[bytes], artifact_size: int, *, validate_files: bool
+) -> tuple[int, str, list[str]]:
     magic, version, major, minor, patch, flags = _read(source, "<6I")
     if (
         magic != _MAGIC
@@ -44,20 +42,37 @@ def pck_contents(data: bytes) -> dict[str, Any]:
     paths = []
     for _ in range(count):
         (length,) = _read(source, "<I")
-        if length > len(data):
+        if length > artifact_size:
             raise ValueError("PCK path exceeds artifact length")
         path = _exact(source, length).rstrip(b"\0").decode("utf-8")
         offset, size = _read(source, "<QQ")
         _exact(source, 16)  # Per-file MD5, used by Godot at runtime.
         (file_flags,) = _read(source, "<I")
-        if file_flags & 1:
+        if validate_files and file_flags & 1:
             raise ValueError("encrypted PCK files are unsupported by this inspector")
-        if file_base + offset + size > len(data):
+        if validate_files and file_base + offset + size > artifact_size:
             raise ValueError("PCK file exceeds artifact length: " + path)
         paths.append(path)
+    return version, f"{major:d}.{minor:d}.{patch:d}", sorted(paths)
+
+
+def pck_contents(data: bytes) -> dict[str, Any]:
+    """Report a pack's versions and paths, checking each file's flags and bounds."""
+    version, godot_version, paths = _read_directory(
+        io.BytesIO(data), len(data), validate_files=True
+    )
     return {
         "format_version": version,
-        "godot_version": f"{major:d}.{minor:d}.{patch:d}",
-        "file_count": count,
-        "paths": sorted(paths),
+        "godot_version": godot_version,
+        "file_count": len(paths),
+        "paths": paths,
     }
+
+
+def pck_paths(path: Path) -> list[str]:
+    """Stream just the directory of a PCK to list its resource paths."""
+    with path.open("rb") as source:
+        artifact_size = source.seek(0, io.SEEK_END)
+        source.seek(0)
+        _, _, paths = _read_directory(source, artifact_size, validate_files=False)
+    return paths

@@ -1,15 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
-fail() { printf 'install_prebuilt_engine: %s\n' "$*" >&2; exit 1; }
+fail() {
+    printf 'install_prebuilt_engine: %s\n' "$*" >&2
+    exit 1
+}
 
 root=${TREE_ARTIFACT_OUTPUT:-${1:?expected the expanded archive directory}}
 shopt -s nullglob
 apps=("$root"/*.app)
-if (( ${#apps[@]} == 0 )) && [[ "$root" == *.app && -d "$root/Contents" ]]; then
+if ((${#apps[@]} == 0)) && [[ "$root" == *.app && -d "$root/Contents" ]]; then
     apps=("$root")
 fi
-(( ${#apps[@]} == 1 )) || fail "expected exactly one macOS application in $root"
+((${#apps[@]} == 1)) || fail "expected exactly one macOS application in $root"
 contents="${apps[0]}/Contents"
 basename=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$contents/Info.plist")
 [[ "$basename" != */* && "$basename" != "." && "$basename" != ".." && -n "$basename" ]] ||

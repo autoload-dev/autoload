@@ -1,4 +1,5 @@
 """Extract only the addon subtree into a manifest-backed Bazel TreeArtifact."""
+
 import argparse
 import hashlib
 import json
@@ -34,7 +35,14 @@ if __name__ == "__main__":
             file.parent.mkdir(parents=True, exist_ok=True)
             data = z.read(member)
             file.write_bytes(data)
-            out[rel] = dict(file=rel, path=f"res://addons/{args.addon}/{rel}", sha256=hashlib.sha256(data).hexdigest())
+            out[rel] = dict(
+                file=rel,
+                path=f"res://addons/{args.addon}/{rel}",
+                sha256=hashlib.sha256(data).hexdigest(),
+            )
     if not out:
         raise ValueError(f"{args.archive} contains no {args.addon} addon")
-    args.manifest.write_text(json.dumps({"schema": 1, "entries": [out[k] for k in sorted(out)]}), encoding="utf-8")
+    args.manifest.write_text(
+        json.dumps({"schema": 1, "entries": [out[k] for k in sorted(out)]}),
+        encoding="utf-8",
+    )

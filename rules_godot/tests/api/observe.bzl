@@ -1,4 +1,14 @@
+"""Report the configured public providers for API contract tests."""
+
 def format(target):
+    """Serialize a target for the analysis fixture.
+
+    Args:
+        target: The configured target under inspection.
+
+    Returns:
+        A JSON string describing providers, outputs and project configuration.
+    """
     entries = providers(target)
     default = entries["DefaultInfo"]
     outputs = entries["OutputGroupInfo"]

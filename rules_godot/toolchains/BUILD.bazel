@@ -15,4 +15,7 @@ toolchain(
     toolchain_type = ":tools_type",
 )
 
-exports_files(["defs.bzl"])
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//visibility:public"],
+)

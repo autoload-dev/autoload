@@ -5,7 +5,7 @@ The repository's development verbs, which a developer, the Git hooks and CI shar
 runs one tier of tests; `aspect fix` formats the changed files and regenerates what the
 checks compare. Each is a thin layer over Bazel targets and the `.bazelrc` configs `check`
 and `fast`. The root module builds the add-on modules and consumers. `ruleset:fast`
-verifies the upstream snapshot in its own workspace.
+verifies the ruleset in its own workspace.
 """
 
 load("./work.axl", "python", "run", "run_work", "spawn")
@@ -22,8 +22,7 @@ TOOL_CHECKS = [
 # `bazel test` with no tests selected.
 _NO_TESTS = 4
 
-# The test tiers, each a config of shared.bazelrc: `fast` leaves out the tests that start a
-# Godot process (godot-process-tests-tagged), `all` runs every test this host can run.
+# The root and add-on test tiers in shared.bazelrc. Both exclude source engine tests.
 TIERS = ["fast", "all"]
 
 # The argument that lets a task's steps go on after one fails.
@@ -126,7 +125,7 @@ def _ci_steps(ctx: TaskContext, host: str):
 
     On Linux every check and the lint run first, on macOS the registry test modules last.
     The host's config `ci-<host>` selects the tests of the root and add-on modules.
-    The ruleset snapshot and a freshly generated add-on have their own test runs.
+    The ruleset and a freshly generated add-on have their own test runs.
     """
     linux = host == "linux"
 
@@ -183,9 +182,9 @@ def _test_impl(ctx: TaskContext) -> int:
 
 tests = task(
     implementation = _test_impl,
-    summary = "Run the selected root and add-on tests and the ruleset snapshot's fast tests.",
+    summary = "Run the selected root and add-on tests and the ruleset's fast tests.",
     args = {
-        "tier": args.string(default = "fast", values = TIERS, description = "fast: every test that starts no Godot process; all: every test"),
+        "tier": args.string(default = "fast", values = TIERS, description = "Choose fast for quick root and add-on tests or all for host-compatible root and add-on tests that do not build a Godot engine."),
     },
 )
 

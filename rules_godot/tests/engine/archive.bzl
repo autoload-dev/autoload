@@ -1,7 +1,7 @@
 """Repack the same pinned upstream source files in both supported archive formats."""
 
 def _source_archive(ctx):
-    output = ctx.actions.declare_file(ctx.label.name)
+    output = ctx.outputs.out
     files = ctx.attr.source.files
     roots = [f.dirname for f in files.to_list() if f.basename == "SConstruct"]
     root = sorted(roots, key = len)[0]
@@ -23,6 +23,7 @@ source_archive = rule(
     implementation = _source_archive,
     attrs = {
         "invalid_path": attr.bool(),
+        "out": attr.output(mandatory = True),
         "source": attr.label(mandatory = True),
         "_pack": attr.label(default = ":pack_archive", cfg = "exec", executable = True),
     },

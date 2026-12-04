@@ -1,4 +1,5 @@
 """Match explicit Godot ConfigFile variants from declared native host features."""
+
 from pathlib import Path
 import tempfile
 import unittest
@@ -40,8 +41,10 @@ ios.template_release = {
             self.destination(text, tags, version="4.8.0")
 
     def test_invalid_multiline_variant_reports_location(self):
-        text = "[configuration]\nentry_symbol = \"entry\"\n[dependencies]\nios = {\n"
-        with self.assertRaisesRegex(ValueError, r"probe.gdextension:4: unterminated Variant"):
+        text = '[configuration]\nentry_symbol = "entry"\n[dependencies]\nios = {\n'
+        with self.assertRaisesRegex(
+            ValueError, r"probe.gdextension:4: unterminated Variant"
+        ):
             self.destination(text, {"ios"})
 
     def test_host_tags_use_godot_names(self):
@@ -49,14 +52,25 @@ ios.template_release = {
         riscv = native_features("linux", "riscv64", "template_release")
         self.assertIn("riscv", riscv)
         self.assertNotIn("rv64", riscv)
-        self.assertIn("rv64", native_features("linux", "riscv64", "template_release", ["feature:rv64"]))
+        self.assertIn(
+            "rv64",
+            native_features("linux", "riscv64", "template_release", ["feature:rv64"]),
+        )
         editor = native_features("macos", "arm64", "editor", precision="double")
-        self.assertTrue({"editor", "debug", "double", "pc", "universal", "arm", "64"} <= set(editor))
+        self.assertTrue(
+            {"editor", "debug", "double", "pc", "universal", "arm", "64"} <= set(editor)
+        )
         self.assertFalse({"template_debug", "single", "release"} & set(editor))
         mobile = native_features("android", "arm64", "template_release")
-        self.assertTrue({"template", "template_release", "mobile", "single", "arm64-v8a"} <= set(mobile))
+        self.assertTrue(
+            {"template", "template_release", "mobile", "single", "arm64-v8a"}
+            <= set(mobile)
+        )
         self.assertFalse({"pc", "universal", "simulator"} & set(mobile))
-        self.assertIn("simulator", native_features("ios", "arm64", "template_release", simulator=True))
+        self.assertIn(
+            "simulator",
+            native_features("ios", "arm64", "template_release", simulator=True),
+        )
 
 
 if __name__ == "__main__":

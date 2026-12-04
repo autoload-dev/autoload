@@ -3,6 +3,7 @@ load("@bazel_skylib//rules:build_test.bzl", "build_test")
 
 build_test(
     name = "pack_build_test",
+    tags = ["godot_process"],
     targets = ["//examples/addons/sqlite:pack"],
 )
 

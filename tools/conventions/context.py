@@ -232,23 +232,6 @@ class Workspace:
         self._texts: dict[str, str] = {}
         self._syntax: dict[str, ast.Module] = {}
 
-    @cached_property
-    def upstream_snapshots(self) -> frozenset[Path]:
-        """Top-level source snapshots that follow their upstream's conventions."""
-        return frozenset(
-            marker.parent.relative_to(self.root)
-            for marker in self.root.glob("*/UPSTREAM_REVISION")
-            if marker.is_file()
-        )
-
-    def monorepo(self) -> Workspace:
-        """Scope repository conventions to sources outside tracked upstream snapshots."""
-        snapshots = {path.name for path in self.upstream_snapshots}
-        entries = tuple(
-            name for name in self.entries if name.partition("/")[0] not in snapshots
-        )
-        return Workspace(self.root, entries, self._sources)
-
     def path(self, name: str) -> Path:
         """Where a listed file lies."""
         return self._sources.get(name) or self.root / name

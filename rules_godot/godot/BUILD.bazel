@@ -1,7 +1,10 @@
-exports_files([
-    "cpp.bzl",
-    "defs.bzl",
-    "licenses.bzl",
-    "providers.bzl",
-    "stock.bzl",
-])
+exports_files(
+    [
+        "cpp.bzl",
+        "defs.bzl",
+        "licenses.bzl",
+        "providers.bzl",
+        "stock.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)

@@ -16,7 +16,7 @@ load("//godot:defs.bzl", "godot_content", "godot_import", "godot_pack", "godot_p
     godot_import(
         name = option + "_texture",
         srcs = ["tile.svg"],
-        editor = "//examples/stock:editor",
+        editor = "@godot_stock//:editor",
         deps = [":" + option + "_sidecar"],
     )
     for option in [
@@ -86,6 +86,7 @@ godot_pack(
         app = ":" + option + "_app",
         expect = option + ".json",
         pack = ":" + option + "_pack",
+        tags = ["godot_process"],
         target_compatible_with = MACOS,
     )
     for option in [

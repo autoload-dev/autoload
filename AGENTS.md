@@ -8,12 +8,13 @@ repository's own tooling in `tools/`: the named CI work, add-on scaffolding, set
 formatting, linting and the conventions check. It also holds the consumers of the components,
 which it reaches through `local_path_override`: the Godot applications of `examples/` and the
 ruleset's consumer scenarios in `e2e/rules_godot/`. The add-on modules reach the root's
-linters through a development dependency. The ruleset snapshot has its own tests and
-Bazel settings.
+linters through a development dependency.
 
-The tracked `rules_godot/` snapshot owns the Bazel rules, build driver and standalone
-fixtures. Its `UPSTREAM_REVISION` records the source revision. Autoload consumers in
-`examples/` and `e2e/` build against public `@autoload_rules_godot` labels from the repository root.
+Develop the rules, build driver and white-box tests directly in `rules_godot/` in this
+repository. Run standalone ruleset commands from that Bazel workspace. Autoload consumers
+in `examples/` and `e2e/` build against public `@autoload_rules_godot` labels from the
+repository root. The [release archive](docs/internal/releasing.md#ruleset-archive)
+contains the independently consumable ruleset module.
 Use the [public ruleset guide](rules_godot/README.md) for its API and
 [Autoload's internal reference](docs/internal/README.md) for repository maintenance.
 
@@ -52,7 +53,6 @@ bazel run //tools/lint:files              # lint the changed files without targe
 aspect lint --fix                         # apply Ruff's fixes in the current module, an add-on module's in its directory
 aspect generate                           # regenerate MODULE.bazel.lock, the add-on declarations and shared module files
 bazel run //tools/gazelle:root             # regenerate the root module's Godot declarations
-bash tools/setup/check_cutover.sh         # check the local ruleset graph and focused setup tests
 aspect code-health                        # Code Health of the change since origin/main
 aspect code-health --survey               # Code Health of the whole checkout, to find refactoring targets
 AUTOLOAD_BAZEL_FLAGS=--config=buildbuddy aspect work <name>  # offload a large task to BuildBuddy

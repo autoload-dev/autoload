@@ -311,7 +311,7 @@
     "@@rules_android_ndk+//:extension.bzl%android_ndk_repository_extension": {
       "general": {
         "bzlTransitiveDigest": "j+NMXk5/a1vnDypModKL+ToEo/4o7DJeXSFhTfbJ7rI=",
-        "usagesDigest": "O+kngCyZD8ANHOFIv35jj31nzs1sFSc997DZ9hKnboo=",
+        "usagesDigest": "TmXanfp3v3OmL0d2J/D9ArXvL9lFmD9417fKPlt+4E8=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "androidndk": {

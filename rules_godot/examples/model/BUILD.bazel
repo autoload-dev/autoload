@@ -72,6 +72,7 @@ godot_pack_test(
     app = ":app",
     expect = "expected.json",
     pack = ":pack",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 

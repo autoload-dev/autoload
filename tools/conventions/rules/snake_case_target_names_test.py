@@ -37,7 +37,7 @@ class TargetNamesTest(RepositoryTest):
             ],
         )
 
-    def test_snapshot_macros_keep_upstream_generated_names(self) -> None:
+    def test_external_macros_keep_their_generated_names(self) -> None:
         call = Call(
             Location("BUILD.bazel", 1), "godot_custom", frozenset({"name"}), "good"
         )
@@ -46,7 +46,7 @@ class TargetNamesTest(RepositoryTest):
                 "name": "//:good__native",
                 "path": "BUILD.bazel",
                 "strings": {"generator_function": "godot_custom"},
-                "owner": "@@autoload_rules_godot+//godot/private:engine.bzl%godot_custom",
+                "owner": "@@upstream_rules+//godot/private:engine.bzl%godot_custom",
             }
         ]
         findings = list(TargetNames({}).evaluate(self.context((call,), records)))

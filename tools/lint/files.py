@@ -225,13 +225,7 @@ class _Run(NamedTuple):
 
 
 def _existing(files: Sequence[str], root: Path) -> list[str]:
-    # A Git snapshot marked by UPSTREAM_REVISION keeps the upstream module's source style.
-    snapshots = {marker.parent.name for marker in root.glob("*/UPSTREAM_REVISION")}
-    return [
-        path
-        for path in files
-        if path.partition("/")[0] not in snapshots and (root / path).is_file()
-    ]
+    return [path for path in files if (root / path).is_file()]
 
 
 @dataclass(frozen=True)

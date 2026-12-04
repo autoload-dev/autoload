@@ -15,7 +15,10 @@ py_test(
     name = "inspect_android_bundle_test",
     size = "small",
     srcs = ["inspect_android_bundle_test.py"],
-    deps = ["//tools/artifact_tests:inspect_android_bundle_lib"],
+    deps = [
+        "//tools/artifact_tests:inspect_android_bundle_lib",
+        "//tools/artifact_tests:pck",
+    ],
 )
 
 py_test(

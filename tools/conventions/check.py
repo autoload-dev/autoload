@@ -14,11 +14,8 @@ from tools.conventions.registry import ALL_RULES, select
 from tools.setup.modules import is_addon_module
 
 
-def development_bazel(workspace: Workspace, checkout: Workspace) -> Bazel:
-    """
-    Load the add-on modules in the root module's workspace by their module names.
-    The query cache tracks the entire checkout, including the snapshot loaded as a dependency.
-    """
+def development_bazel(workspace: Workspace) -> Bazel:
+    """Load add-ons by name from the root workspace and other modules in their own workspaces."""
     root = workspace.root
     return Bazel(
         root,
@@ -28,7 +25,7 @@ def development_bazel(workspace: Workspace, checkout: Workspace) -> Bazel:
             else Scope(root / module.path)
             for module in workspace.loaded_modules
         },
-        QueryCache(cache_directory(), lambda: loading_inputs(checkout)),
+        QueryCache(cache_directory(), lambda: loading_inputs(workspace)),
     )
 
 
@@ -50,10 +47,9 @@ def main() -> int:
         files = run_tool(
             ["git", "ls-files", "--cached", "--others", "--exclude-standard"], root
         ).splitlines()
-        checkout = Workspace(root, tuple(files))
-        workspace = checkout.monorepo()
+        workspace = Workspace(root, tuple(files))
         buildozer = Buildozer(root, args.buildozer.resolve())
-        context = Context(workspace, buildozer, development_bazel(workspace, checkout))
+        context = Context(workspace, buildozer, development_bazel(workspace))
         report = run(context, rules)
     # Evidence tools raise EvidenceError, a ValueError.
     except (ValueError, OSError) as error:

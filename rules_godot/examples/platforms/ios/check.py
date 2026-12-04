@@ -23,7 +23,10 @@ PACKAGE = "org.example.rulesgodot.platform"
 
 def sim(*args, check=True):
     return subprocess.run(
-        ["xcrun", "simctl", *args], check=check, text=True, capture_output=True,
+        ["xcrun", "simctl", *args],
+        check=check,
+        text=True,
+        capture_output=True,
     )
 
 
@@ -39,7 +42,9 @@ def main():
         if len(apps) != 1:
             raise SystemExit(f"expected a single iOS bundle, got {apps}")
         app = apps[0]
-        if (app / "Probe.bundle" / "marker.txt").read_text().strip() != "transitive-extension-resource":
+        if (
+            app / "Probe.bundle" / "marker.txt"
+        ).read_text().strip() != "transitive-extension-resource":
             raise SystemExit("extension resource bundle is missing from the iOS product")
         privacy = (app / PRIVACY_PATH).read_bytes()
         if plistlib.loads(privacy) != PRIVACY:
@@ -47,19 +52,31 @@ def main():
         if not (app / "base.pck").is_file():
             raise SystemExit("base.pck is missing from the iOS product")
         info = plistlib.loads((app / "Info.plist").read_bytes())
-        schemes = {scheme for kind in info["CFBundleURLTypes"] for scheme in kind["CFBundleURLSchemes"]}
+        schemes = {
+            scheme
+            for kind in info["CFBundleURLTypes"]
+            for scheme in kind["CFBundleURLSchemes"]
+        }
         if args.package not in schemes:
-            raise SystemExit(f"callback scheme {args.package} is not registered: {schemes}")
+            raise SystemExit(
+                f"callback scheme {args.package} is not registered: {schemes}"
+            )
         executable = app / app.stem
         executable.chmod(0o755)
         sim("uninstall", args.device, args.package, check=False)
         sim("install", args.device, app)
         try:
-            installed = Path(sim("get_app_container", args.device, args.package, "app").stdout.strip())
+            installed = Path(
+                sim("get_app_container", args.device, args.package, "app").stdout.strip()
+            )
             if (installed / PRIVACY_PATH).read_bytes() != privacy:
-                raise SystemExit("installed extension PrivacyInfo.xcprivacy differs from the IPA")
+                raise SystemExit(
+                    "installed extension PrivacyInfo.xcprivacy differs from the IPA"
+                )
             sim("launch", args.device, args.package)
-            container = Path(sim("get_app_container", args.device, args.package, "data").stdout.strip())
+            container = Path(
+                sim("get_app_container", args.device, args.package, "data").stdout.strip()
+            )
             expected = {"os": "iOS", "extension": True}
             for _ in range(60):
                 for marker in container.rglob("platform.json"):

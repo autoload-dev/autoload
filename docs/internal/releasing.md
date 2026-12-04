@@ -46,15 +46,15 @@ python3 -m tools.ci.release_archive --registry addons/gdunit
 ```
 
 The first command reads the checkout. The other two extract the module from Git `HEAD`.
-The checkout and local archive tests resolve `autoload_rules_godot` to the tracked snapshot.
+The checkout and local archive tests resolve `autoload_rules_godot` to `rules_godot/` in Autoload.
 Registry mode resolves the declared ruleset release. Add-on archives carry no checkout override.
 
 ## Ruleset archive
 
 The tag `autoload_rules_godot-v0.2.0` takes its sources from `rules_godot/` and registry templates from
 `.bcr/rules_godot/`. It produces `autoload_rules_godot-0.2.0.tar.gz` with the strip prefix
-`autoload_rules_godot-0.2.0`. Keep the Autoload license, registry smoke and package metadata
-when refreshing the snapshot.
+`autoload_rules_godot-0.2.0`. Make code and test changes in `rules_godot/` before cutting
+the tag. Keep the module's own dependency minima and the archive's registry smoke test.
 
 ```sh
 python3 -m tools.ci.release_archive --registry rules_godot

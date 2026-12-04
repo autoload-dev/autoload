@@ -23,4 +23,7 @@ godot_asset_set(
     manifest = ":paths",
 )
 
-exports_files(["palette.json"])
+exports_files(
+    ["palette.json"],
+    visibility = ["//visibility:public"],
+)

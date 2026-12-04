@@ -75,7 +75,7 @@ uv.configure(version = "0.13.5")
 # repository they name is declared here. Shared pins equal those of the ruleset
 # (tools/setup/pins.py).
 
-# Autoload consumers and add-ons use the tracked upstream ruleset snapshot.
+# Autoload consumers and add-ons use the ruleset from this checkout.
 bazel_dep(name = "autoload_rules_godot", version = "0.2.0", dev_dependency = True)
 local_path_override(
     module_name = "autoload_rules_godot",

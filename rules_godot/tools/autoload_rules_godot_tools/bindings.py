@@ -1,4 +1,5 @@
 """Resolve explicit Godot library selectors for a configured native host."""
+
 import json
 from pathlib import Path
 import shutil
@@ -19,12 +20,16 @@ _ABI_FEATURES = {
 }
 
 
-def native_features(platform, abi, variant, capabilities=(), *, precision=None, simulator=False):
+def native_features(
+    platform, abi, variant, capabilities=(), *, precision=None, simulator=False
+):
     """Features published by OS.has_feature for a statically-known native host."""
     if abi not in _ABI_FEATURES:
         raise ValueError(f"unsupported native Godot ABI {abi}")
     features = {platform, *_ABI_FEATURES[abi]}
-    precision = precision or ("double" if "precision:double" in capabilities else "single")
+    precision = precision or (
+        "double" if "precision:double" in capabilities else "single"
+    )
     features.add(precision)
     if variant == "editor":
         features.update(("editor", "debug"))
@@ -37,18 +42,24 @@ def native_features(platform, abi, variant, capabilities=(), *, precision=None, 
     if platform == "macos":
         features.update(("system_fonts", "universal"))
     if platform == "android":
-        features.update({
-            "arm64": ("arm64-v8a",),
-            "arm32": ("armv7", "armv7a", "armeabi", "armeabi-v7a"),
-        }.get(abi, ()))
+        features.update(
+            {
+                "arm64": ("arm64-v8a",),
+                "arm32": ("armv7", "armv7a", "armeabi", "armeabi-v7a"),
+            }.get(abi, ())
+        )
     if platform == "ios" and simulator:
         features.add("simulator")
-    features.update(cap.removeprefix("feature:") for cap in capabilities if cap.startswith("feature:"))
+    features.update(
+        cap.removeprefix("feature:") for cap in capabilities if cap.startswith("feature:")
+    )
     return sorted(features)
 
 
 def _relative(value):
-    if any(v in ("", ".", "..") for v in value.split("/")) or any(v in value for v in ("\\", ":", "\0")):
+    if any(v in ("", ".", "..") for v in value.split("/")) or any(
+        v in value for v in ("\\", ":", "\0")
+    ):
         raise ValueError(f"unsafe GDExtension destination {value!r}")
     return value
 
@@ -141,7 +152,9 @@ def _descriptor_scalar(path, name, pair, *, version=False):
             return decoded
     except ValueError:
         pass
-    raise ValueError(f"{path}:{line}: expected a {'version' if version else 'string'} for {name}")
+    raise ValueError(
+        f"{path}:{line}: expected a {'version' if version else 'string'} for {name}"
+    )
 
 
 def destination(spec, tags):
@@ -155,20 +168,44 @@ def destination(spec, tags):
             raise ValueError(f"{spec['path']}: invalid Godot version {value}")
         return tuple(int(v) for v in parts) + (fill,) * (3 - len(parts))
 
-    minimum = version_parts(_descriptor_scalar(path, "compatibility_minimum", config.get("compatibility_minimum"), version=True), 0)
-    maximum = version_parts(_descriptor_scalar(path, "compatibility_maximum", config.get("compatibility_maximum", ('"9999"', 0)), version=True), 9999)
+    minimum = version_parts(
+        _descriptor_scalar(
+            path,
+            "compatibility_minimum",
+            config.get("compatibility_minimum"),
+            version=True,
+        ),
+        0,
+    )
+    maximum = version_parts(
+        _descriptor_scalar(
+            path,
+            "compatibility_maximum",
+            config.get("compatibility_maximum", ('"9999"', 0)),
+            version=True,
+        ),
+        9999,
+    )
     if minimum < (4, 1, 0) or maximum < minimum:
-        raise ValueError(f"{spec['path']}: invalid compatibility range {minimum} to {maximum}")
+        raise ValueError(
+            f"{spec['path']}: invalid compatibility range {minimum} to {maximum}"
+        )
     if spec.get("version"):
         match = re.match(r"^([0-9]+(?:\.[0-9]+){0,2})(?:[.-]|$)", spec["version"])
         if not match or not minimum <= version_parts(match[1], 0) <= maximum:
             raise ValueError(f"{spec['path']}: incompatible with Godot {spec['version']}")
     declared = _descriptor_scalar(path, "entry_symbol", config.get("entry_symbol"))
     if declared != spec["entry_symbol"]:
-        raise ValueError(f"{spec['path']}: descriptor entry_symbol {declared} differs from {spec['entry_symbol']}")
-    choices = [(key, [tag.strip() for tag in key.split(".")], value)
-               for key, value in cfg.get("libraries", {}).items()]
-    matches = [(len(keys), key, value) for key, keys, value in choices if set(keys) <= set(tags)]
+        raise ValueError(
+            f"{spec['path']}: descriptor entry_symbol {declared} differs from {spec['entry_symbol']}"
+        )
+    choices = [
+        (key, [tag.strip() for tag in key.split(".")], value)
+        for key, value in cfg.get("libraries", {}).items()
+    ]
+    matches = [
+        (len(keys), key, value) for key, keys, value in choices if set(keys) <= set(tags)
+    ]
     if not matches:
         raise ValueError(f"{spec['path']}: no library matches host tags {tags}")
     _, key, value = max(matches, key=lambda match: match[0])
@@ -183,12 +220,19 @@ def install_bindings(root, specs, tags):
     for spec in specs:
         dest = Path(root) / destination(spec, tags)
         binary = Path(spec["native"])
-        if spec["mode"] == "wasm_side_module" and spec["entry_symbol"] not in wasm_exports(binary):
+        if spec["mode"] == "wasm_side_module" and spec[
+            "entry_symbol"
+        ] not in wasm_exports(binary):
             raise ValueError(f"{binary}: missing WASM export {spec['entry_symbol']}")
         if spec["mode"] == "shared":
-            platform = next((tag for tag in tags if tag in ("linux", "android", "macos", "windows")), None)
+            platform = next(
+                (tag for tag in tags if tag in ("linux", "android", "macos", "windows")),
+                None,
+            )
             if platform is None:
-                raise ValueError(f"{binary}: cannot identify a shared library platform in {tags}")
+                raise ValueError(
+                    f"{binary}: cannot identify a shared library platform in {tags}"
+                )
             verify_library(binary, platform, spec["target_abi"], spec["entry_symbol"])
         if dest.exists():
             raise ValueError(f"binding destination already populated: {dest}")

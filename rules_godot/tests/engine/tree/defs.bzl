@@ -1,3 +1,5 @@
+"""Create a read-only source tree for the engine staging fixture."""
+
 def _tree(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
     prefix = ctx.label.package + "/src/"

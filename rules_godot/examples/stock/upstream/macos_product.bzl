@@ -25,7 +25,17 @@ def stock_macos_product(
         payload = "//examples/stock/upstream:stock_payload",
         target_compatible_with = MACOS,
         **kwargs):
-    """Package one stock example using the native Apple product rule."""
+    """Package one stock example using the native Apple product rule.
+
+    Args:
+        name: Application target name.
+        pack: Base Godot PCK target.
+        additional_contents: Extra labels mapped to bundle directories.
+        downloads: Download packs mapped to paths relative to Resources.
+        payload: Prebuilt macOS engine payload.
+        target_compatible_with: Platform constraints of the application.
+        **kwargs: Additional arguments for macos_application.
+    """
     contents = dict(additional_contents)
 
     # Example downloads already have the desired basenames. rules_apple also

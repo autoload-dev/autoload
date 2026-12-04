@@ -43,7 +43,7 @@ make. A behavior that no question reaches has no test kind; see
 |---|---|---|---|
 | Starlark unit test | Ruleset, `<impl>/tests/` | rules_testing `unit_test` | Private `.bzl` files of the package under test, and mocked contexts in `tests` packages |
 | Analysis test | Ruleset, `<impl>/tests/` | rules_testing `analysis_test` | Private files, fixture targets, test transitions and toolchains in `tests` packages |
-| Build-tool unit test | Ruleset, `tools/<area>/tests/` | `py_test` | The tool's library and test data |
+| Build-tool unit test | Ruleset, the tool package's `tests/` subpackage | `py_test` | The tool's library and test data |
 | Build-output test | Ruleset, `<impl>/tests/` | Inspection `py_test` or a test rule over built fixture outputs | Private files, fixtures, transitions, tool libraries, an engine |
 | Run test | Ruleset, `<impl>/tests/` | `godot_test`, GdUnit or a launcher over an exported application | As for build-output tests |
 | Consumer scenario | `e2e/rules_godot/` in the root module, one package per scenario | Public test rules, `build_test`, the artifact test rules | Public API and the root module's own rules, such as the artifact test rules |
@@ -97,7 +97,8 @@ code.
 
 ### Build-tool unit test
 
-- **Location**: The ruleset module, in `tools/<area>/tests/` of the tool's package.
+- **Location**: The ruleset module, in the `tests/` subpackage of the tool's
+  package, such as `tools/tests/` or `android/tests/`.
 - **Form**: `py_test`.
 - **Allowed dependencies**: The tool's library and test data. No Godot binary.
 - **May prove**: The tool's logic and its error messages on given inputs.
@@ -208,8 +209,8 @@ the pre-push hook run for the root and add-on modules, are every other test but 
 on a fresh machine would otherwise download. The `smoke` tag marks the few integration tests
 that run with them anyway, as Bazel's encyclopedia defines it: run before committing code
 changes. A smoke test carries no `godot_process` tag. Keep it to an end-to-end path whose
-failure the other fast tests would miss. The ruleset snapshot has a separate fixture-independent
-test selection in `aspect work ruleset:fast`.
+failure the other fast tests would miss. The ruleset owns a separate fixture-independent
+suite, `//tests:fast`, that `aspect work ruleset:fast` runs in the ruleset workspace.
 
 ## Ruleset and consumer modules
 
@@ -269,7 +270,7 @@ B3 covers what load visibility cannot express: `visibility()` names packages of 
 repository only, so a module that a generated repository loads, such as the engine recipes'
 `godot/engine/private:generator.bzl`, keeps public load visibility, and Bazel would let any
 module load it. No other module does: what the examples, the consumer scenarios and the
-add-on modules need from the ruleset is public API, such as `godot_configured_app`, and what
+add-on modules need from the ruleset is public API, such as `godot_pack`, and what
 only they need, the artifact test rules, lives in the root module. Buildifier's
 `bzl-visibility` warning is no check of this boundary: it drops the repository of a label and
 compares paths as strings, so it catches a load across modules only by chance. Tags select tests; packages own

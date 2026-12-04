@@ -12,7 +12,15 @@ from python.runfiles import runfiles
 from autoload_rules_godot_tools.content_validation import ContentValidation
 
 
-_FILES = ("project.godot", "main.tscn", "services.gd", "scene_services.tscn", "counter.gd", "bridge.gd", "player.gd")
+_FILES = (
+    "project.godot",
+    "main.tscn",
+    "services.gd",
+    "scene_services.tscn",
+    "counter.gd",
+    "bridge.gd",
+    "player.gd",
+)
 
 
 class GDScriptValidationTest(unittest.TestCase):
@@ -32,12 +40,21 @@ class GDScriptValidationTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            check = ContentValidation(dict(
-                owner="//:test",
-                modes=dict(gdscript_errors="error", indirect_deps="off", unused_deps="off"),
-            ))
-            check.scripts({f"res://{name}": ["//:test"] for name in _FILES}, _EDITOR, root=root)
-            with self.assertRaisesRegex(ValueError, r'res://player.gd:7: Parse Error: Cannot return value of type "int"'):
+            check = ContentValidation(
+                dict(
+                    owner="//:test",
+                    modes=dict(
+                        gdscript_errors="error", indirect_deps="off", unused_deps="off"
+                    ),
+                )
+            )
+            check.scripts(
+                {f"res://{name}": ["//:test"] for name in _FILES}, _EDITOR, root=root
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                r'res://player.gd:7: Parse Error: Cannot return value of type "int"',
+            ):
                 check.finish()
             self.assertEqual(len(check.failures), 1)
             self.assertEqual(list(root.glob("*.marker")), [])

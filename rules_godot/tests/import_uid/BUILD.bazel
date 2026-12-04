@@ -7,11 +7,11 @@ godot_import(
         "atlas.png",
         "triangle.gltf",
     ],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
 )
 
 godot_project(
-    name = "game",
+    name = "import_uid",
     srcs = [
         "main.gd",
         "main.tscn",
@@ -21,19 +21,20 @@ godot_project(
 
 godot_pack(
     name = "pack",
-    project = ":game",
+    project = ":import_uid",
 )
 
 sh_test(
     name = "runtime_test",
     srcs = ["run.sh"],
     args = [
-        "$(rootpath //examples/stock:editor)",
+        "$(rootpath @godot_stock//:editor)",
         "$(rootpath :pack)",
     ],
     data = [
         ":pack",
-        "//examples/stock:editor",
+        "@godot_stock//:editor",
     ],
+    tags = ["godot_process"],
     target_compatible_with = ["@platforms//os:osx"],
 )

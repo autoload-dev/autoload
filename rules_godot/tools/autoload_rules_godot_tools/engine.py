@@ -46,11 +46,15 @@ def _extract_zip(archive, directory):
     with zipfile.ZipFile(archive) as source:
         for member in source.infolist():
             name = member.filename.removesuffix("/")
-            if any(part in ("", ".", "..") for part in name.split("/")) or any(c in name for c in ("\\", ":")):
+            if any(part in ("", ".", "..") for part in name.split("/")) or any(
+                c in name for c in ("\\", ":")
+            ):
                 raise ValueError(f"invalid source ZIP path: {member.filename!r}")
             mode = member.external_attr >> 16 if member.create_system == 3 else 0
             if stat.S_IFMT(mode) not in (0, stat.S_IFDIR, stat.S_IFREG):
-                raise ValueError(f"unsupported source ZIP member type: {member.filename!r}")
+                raise ValueError(
+                    f"unsupported source ZIP member type: {member.filename!r}"
+                )
             extracted = Path(source.extract(member, directory))
             if not member.is_dir():
                 extracted.chmod(0o644 | (mode & 0o111))
@@ -80,7 +84,9 @@ def _bundle(spec, directory, marker):
                 source.extractall(directory, filter="data")
         if (directory / marker).is_file():
             return directory
-        return _only(directory.glob(f"*/{marker}"), f"top-level {marker} in {archive}").parent
+        return _only(
+            directory.glob(f"*/{marker}"), f"top-level {marker} in {archive}"
+        ).parent
     if spec.get("tree"):
         _copy_source_tree(Path(spec["tree"]).absolute(), directory)
     else:
@@ -100,9 +106,15 @@ def _modules(specs, staging):
     roots = set()
     for index, spec in enumerate(specs):
         root = _bundle(spec, staging / f"module-{index}", "SCsub")
-        name = root.name if spec.get("archive") and root != staging / f"module-{index}" else spec["name"]
+        name = (
+            root.name
+            if spec.get("archive") and root != staging / f"module-{index}"
+            else spec["name"]
+        )
         if not (root / "config.py").is_file() or not name.isidentifier():
-            raise ValueError(f"invalid Godot module {name!r}: expected a Python identifier, SCsub and config.py")
+            raise ValueError(
+                f"invalid Godot module {name!r}: expected a Python identifier, SCsub and config.py"
+            )
         if name in roots:
             raise ValueError(f"duplicate Godot module name: {name}")
         roots.add(name)
@@ -114,18 +126,34 @@ def _modules(specs, staging):
 
 def _version(source, environment):
     text = (source / "version.py").read_text(encoding="utf-8")
-    fields = dict(re.findall(r"^(major|minor|patch)\s*=\s*(\d+)\s*$", text, flags=re.MULTILINE))
+    fields = dict(
+        re.findall(r"^(major|minor|patch)\s*=\s*(\d+)\s*$", text, flags=re.MULTILINE)
+    )
     if len(fields) != 3:
-        raise ValueError("Godot version.py must declare numeric major, minor and patch values")
+        raise ValueError(
+            "Godot version.py must declare numeric major, minor and patch values"
+        )
     release = ".".join(fields[field] for field in ("major", "minor", "patch"))
-    declared_status = re.search(r"""^status\s*=\s*["']([A-Za-z][A-Za-z0-9_-]*)["']\s*$""", text, flags=re.MULTILINE)
-    status = environment.get("GODOT_VERSION_STATUS", declared_status[1] if declared_status else "stable")
+    declared_status = re.search(
+        r"""^status\s*=\s*["']([A-Za-z][A-Za-z0-9_-]*)["']\s*$""",
+        text,
+        flags=re.MULTILINE,
+    )
+    status = environment.get(
+        "GODOT_VERSION_STATUS", declared_status[1] if declared_status else "stable"
+    )
     return release if status == "stable" else f"{release}.{status}"
 
 
 def _build_env(staging):
     environment = os.environ.copy()
-    for name in ("RUNFILES_DIR", "RUNFILES_MANIFEST_FILE", "JAVA_RUNFILES", "PYTHON_RUNFILES", "SCONSFLAGS"):
+    for name in (
+        "RUNFILES_DIR",
+        "RUNFILES_MANIFEST_FILE",
+        "JAVA_RUNFILES",
+        "PYTHON_RUNFILES",
+        "SCONSFLAGS",
+    ):
         environment.pop(name, None)
     if not environment.get("PATH"):
         environment["PATH"] = os.defpath
@@ -134,8 +162,15 @@ def _build_env(staging):
     temp = staging / "tmp"
     temp.mkdir()
     environment.update(
-        HOME=str(home), TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp), XDG_CACHE_HOME=str(home / ".cache"),
-        PYTHONDONTWRITEBYTECODE="1", LC_ALL="C", TZ="UTC", ZERO_AR_DATE="1",
+        HOME=str(home),
+        TMPDIR=str(temp),
+        TEMP=str(temp),
+        TMP=str(temp),
+        XDG_CACHE_HOME=str(home / ".cache"),
+        PYTHONDONTWRITEBYTECODE="1",
+        LC_ALL="C",
+        TZ="UTC",
+        ZERO_AR_DATE="1",
     )
     return environment
 
@@ -191,6 +226,7 @@ def _capture_macos_link_inputs(source):
     with build.open("a", encoding="utf-8") as script:
         script.write("\n" + _MACOS_LINK_CAPTURE)
 
+
 def _artifacts(source, request, outputs):
     binaries = source / "bin"
     platform = request["platform"]
@@ -204,7 +240,9 @@ def _artifacts(source, request, outputs):
     if platform == "android":
         candidates = [
             binaries / f"godot-lib.{variant}.aar",
-            source / "platform/android/java/lib/build/outputs/aar" / f"godot-lib.{variant}.aar",
+            source
+            / "platform/android/java/lib/build/outputs/aar"
+            / f"godot-lib.{variant}.aar",
         ]
         role = "android_aar"
         artifact = next((path for path in candidates if path.is_file()), None)
@@ -213,13 +251,17 @@ def _artifacts(source, request, outputs):
     elif platform in ("ios", "tvos", "visionos"):
         sdk = "ios" if platform == "ios" else platform
         role = "engine_archive"
-        artifact = _only(binaries.glob(f"libgodot.{sdk}.{variant}.{abi}*.a"), f"{platform} SDK archive")
+        artifact = _only(
+            binaries.glob(f"libgodot.{sdk}.{variant}.{abi}*.a"), f"{platform} SDK archive"
+        )
     else:
         role = "executable"
         prefix = f"godot.{_PLATFORM.get(platform, platform)}.{variant}."
         candidates = (
-            file for file in binaries.glob(prefix + "*")
-            if file.is_file() and (file.stat().st_mode & stat.S_IXUSR or file.suffix == ".exe")
+            file
+            for file in binaries.glob(prefix + "*")
+            if file.is_file()
+            and (file.stat().st_mode & stat.S_IXUSR or file.suffix == ".exe")
             and file.suffix not in (".dll", ".so", ".dylib", ".pdb", ".debug", ".obj")
             and not file.name.endswith(".console.exe")
         )
@@ -240,8 +282,27 @@ def _artifacts(source, request, outputs):
 
 
 def _compiler_flags(flags, sysroot, execroot):
-    separate = {"--sysroot", "-isysroot", "-I", "-isystem", "-iquote", "-idirafter", "-L", "-B"}
-    joined = ("--sysroot=", "--gcc-toolchain=", "-isysroot", "-isystem", "-iquote", "-idirafter", "-I", "-L", "-B")
+    separate = {
+        "--sysroot",
+        "-isysroot",
+        "-I",
+        "-isystem",
+        "-iquote",
+        "-idirafter",
+        "-L",
+        "-B",
+    }
+    joined = (
+        "--sysroot=",
+        "--gcc-toolchain=",
+        "-isysroot",
+        "-isystem",
+        "-iquote",
+        "-idirafter",
+        "-I",
+        "-L",
+        "-B",
+    )
     result = []
     expect_path = False
     for flag in flags:
@@ -254,27 +315,37 @@ def _compiler_flags(flags, sysroot, execroot):
             expect_path = True
             continue
         for prefix in joined:
-            if flag.startswith(prefix) and len(flag) > len(prefix) and not flag[len(prefix):].startswith("="):
-                flag = prefix + str(execroot / flag[len(prefix):])
+            if (
+                flag.startswith(prefix)
+                and len(flag) > len(prefix)
+                and not flag[len(prefix) :].startswith("=")
+            ):
+                flag = prefix + str(execroot / flag[len(prefix) :])
                 break
         result.append(flag)
     if expect_path:
         raise ValueError(f"missing C++ toolchain path after {result[-1]}")
-    if sysroot and not any(flag.startswith(("--sysroot", "-isysroot")) for flag in result):
+    if sysroot and not any(
+        flag.startswith(("--sysroot", "-isysroot")) for flag in result
+    ):
         result.append("--sysroot=" + str(execroot / sysroot))
     return result
 
 
 def _linux_compilers(spec, staging, use_llvm):
     if not spec:
-        raise ValueError("Linux engine-build requires explicit C, C++, and executable-link toolchain actions")
+        raise ValueError(
+            "Linux engine-build requires explicit C, C++, and executable-link toolchain actions"
+        )
     execroot = Path.cwd()
     result = {}
     # Godot recognizes LLVM from the C++ command basename and otherwise
     # substitutes bare clang/clang++ when use_llvm is enabled. Keep its
     # compiler mode without allowing that substitution to bypass Bazel.
     llvm = use_llvm or "clang" in Path(spec["tools"]["CXX"]["path"]).name
-    c_name, cxx_name = ("bazel-clang", "bazel-clang++") if llvm else ("compile_c", "compile_cxx")
+    c_name, cxx_name = (
+        ("bazel-clang", "bazel-clang++") if llvm else ("compile_c", "compile_cxx")
+    )
     for role, name in (("CC", c_name), ("CXX", cxx_name), ("LINK", "link_executable")):
         action = spec["tools"][role]
         program = execroot / action["path"]
@@ -282,7 +353,12 @@ def _linux_compilers(spec, staging, use_llvm):
             raise ValueError(f"C++ toolchain {role} is unavailable: {program}")
         flags = _compiler_flags(action["flags"], spec["sysroot"], execroot)
         argument_index = action.get("argument_index", len(flags))
-        invocation = ["env", *[f"{key}={value}" for key, value in sorted(action["env"].items())], str(program), *flags[:argument_index]]
+        invocation = [
+            "env",
+            *[f"{key}={value}" for key, value in sorted(action["env"].items())],
+            str(program),
+            *flags[:argument_index],
+        ]
         command = [shlex.join(invocation), '"$@"']
         if trailing_flags := flags[argument_index:]:
             command.append(shlex.join(trailing_flags))
@@ -307,17 +383,23 @@ def _configure_linux_linker(source):
 
 
 def _apple_sdk_options(platform, options, environment):
-    if platform not in _APPLE_SDK_OPTIONS or not environment.get("XCODE_VERSION_OVERRIDE"):
+    if platform not in _APPLE_SDK_OPTIONS or not environment.get(
+        "XCODE_VERSION_OVERRIDE"
+    ):
         return
     sdkroot = environment.get("SDKROOT")
     if not sdkroot or not environment.get("DEVELOPER_DIR"):
-        raise ValueError("the Bazel Apple action must resolve the selected Xcode and SDK to DEVELOPER_DIR and SDKROOT")
+        raise ValueError(
+            "the Bazel Apple action must resolve the selected Xcode and SDK to DEVELOPER_DIR and SDKROOT"
+        )
     sdk_options = _APPLE_SDK_OPTIONS[platform]
     if not any(options.get(option) for option in sdk_options):
         options[sdk_options[0]] = sdkroot
     # Godot passes only explicitly imported variables to SCons's build commands.
     inherited = options.get("import_env_vars", "").split(",")
-    options["import_env_vars"] = ",".join(dict.fromkeys([*filter(None, inherited), "DEVELOPER_DIR", "SDKROOT"]))
+    options["import_env_vars"] = ",".join(
+        dict.fromkeys([*filter(None, inherited), "DEVELOPER_DIR", "SDKROOT"])
+    )
 
 
 def build(request):
@@ -334,8 +416,12 @@ def build(request):
     if request["profile"]:
         profile = Path(request["profile"]).absolute()
         overrides = json.loads(profile.read_bytes()).get("disabled_build_options", {})
-        if conflicts := sorted(overrides.keys() & {"precision", "threads", "dlink_enabled"}):
-            raise ValueError(f"{request['profile']}: set {', '.join(conflicts)} in godot_engine.build_options instead of disabled_build_options")
+        if conflicts := sorted(
+            overrides.keys() & {"precision", "threads", "dlink_enabled"}
+        ):
+            raise ValueError(
+                f"{request['profile']}: set {', '.join(conflicts)} in godot_engine.build_options instead of disabled_build_options"
+            )
         options["build_profile"] = profile
     jobs = request.get("jobs", 8)
     if type(jobs) is not int or jobs < 1:
@@ -355,22 +441,34 @@ def build(request):
             options["custom_modules"] = modules
         if request["platform"] == "linux":
             if "linux_toolchain" in request:
-                options.update(_linux_compilers(
-                    request["linux_toolchain"], staging, options.get("use_llvm") == "yes",
-                ))
+                options.update(
+                    _linux_compilers(
+                        request["linux_toolchain"],
+                        staging,
+                        options.get("use_llvm") == "yes",
+                    )
+                )
                 _configure_linux_linker(source)
             elif compiler := request.get("compiler"):
                 path = Path(compiler).absolute()
-                cxx_name = path.name.replace("gcc", "g++") if "gcc" in path.name else path.name.replace("clang", "clang++")
+                cxx_name = (
+                    path.name.replace("gcc", "g++")
+                    if "gcc" in path.name
+                    else path.name.replace("clang", "clang++")
+                )
                 options.update(CC=path, CXX=path.with_name(cxx_name))
         arguments = [f"{key}={value}" for key, value in sorted(options.items())]
-        subprocess.run([launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True)
+        subprocess.run(
+            [launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True
+        )
         if (
             request["platform"] == "linux"
             and "linux_toolchain" in request
             and not (staging / _LINUX_LINK_MARKER).is_file()
         ):
-            raise ValueError("SCons did not use the Bazel C++ toolchain's LINK action to build the Linux executable")
+            raise ValueError(
+                "SCons did not use the Bazel C++ toolchain's LINK action to build the Linux executable"
+            )
         if request["platform"] == "android":
             java = source / "platform/android/java"
             gradle = [java / "gradlew.bat"] if os.name == "nt" else [java / "gradlew"]
@@ -378,15 +476,27 @@ def build(request):
             # Godot 4.7 discovers SCons while configuring the Gradle project.
             # Skip its Android Studio default ARM64 SCons task: the selected
             # target ABI and options already produced the JNI libraries above.
-            gradle_env = dict(environment, PATH=str(launcher.parent) + os.pathsep + environment["PATH"])
+            gradle_env = dict(
+                environment, PATH=str(launcher.parent) + os.pathsep + environment["PATH"]
+            )
             subprocess.run(
-                [*gradle, "--no-daemon", f"--max-workers={jobs}",
-                 "-x", f":lib:compileGodotNativeLibsTemplate{build_type}Arm64",
-                 f":lib:assembleTemplate{build_type}"],
-                cwd=java, env=gradle_env, check=True,
+                [
+                    *gradle,
+                    "--no-daemon",
+                    f"--max-workers={jobs}",
+                    "-x",
+                    f":lib:compileGodotNativeLibsTemplate{build_type}Arm64",
+                    f":lib:assembleTemplate{build_type}",
+                ],
+                cwd=java,
+                env=gradle_env,
+                check=True,
             )
         _artifacts(source, request, outputs)
-        version_file.write_text(json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n", encoding="utf-8")
+        version_file.write_text(
+            json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n",
+            encoding="utf-8",
+        )
 
 
 def editor_api(request):
@@ -395,26 +505,57 @@ def editor_api(request):
     expected = request.get("version")
     if version_file := request.get("version_file"):
         expected = json.loads(Path(version_file).read_bytes())["version"]
-    with tempfile.TemporaryDirectory(prefix="godot-editor-api-", dir=Path.cwd()) as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="godot-editor-api-", dir=Path.cwd()
+    ) as directory:
         staging = Path(directory)
         env = _build_env(staging)
         version = subprocess.run(
-            [executable, "--headless", "--version"], cwd=staging, env=env,
-            text=True, stdout=subprocess.PIPE, check=True,
+            [executable, "--headless", "--version"],
+            cwd=staging,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            check=True,
         ).stdout.strip()
         if expected and not version_matches(version, expected):
-            raise ValueError(f"Godot editor version mismatch: expected {expected}, got {version}")
-        subprocess.run([executable, "--headless", "--dump-extension-api"], cwd=staging, env=env, check=True)
+            raise ValueError(
+                f"Godot editor version mismatch: expected {expected}, got {version}"
+            )
+        subprocess.run(
+            [executable, "--headless", "--dump-extension-api"],
+            cwd=staging,
+            env=env,
+            check=True,
+        )
         api = json.loads((staging / "extension_api.json").read_text(encoding="utf-8"))
     classes = {item["name"] for item in api.get("classes", [])}
-    required = {value.removeprefix("class:") for value in request.get("capabilities", []) if value.startswith("class:")}
+    required = {
+        value.removeprefix("class:")
+        for value in request.get("capabilities", [])
+        if value.startswith("class:")
+    }
     if missing := sorted(required - classes):
         raise ValueError(f"Godot editor API lacks declared classes: {', '.join(missing)}")
-    digest = hashlib.sha256(json.dumps(api, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    digest = hashlib.sha256(
+        json.dumps(api, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     precision = api.get("header", {}).get("precision")
     for capability in request.get("capabilities", []):
         if capability.startswith("precision:") and capability != f"precision:{precision}":
-            raise ValueError(f"Godot editor API reports precision {precision!r}, expected {capability}")
-    Path(request["output"]).write_text(json.dumps({
-        "schema": 1, "version": version, "sha256": digest, "precision": precision,
-    }, sort_keys=True) + "\n", encoding="utf-8")
+            raise ValueError(
+                f"Godot editor API reports precision {precision!r}, expected {capability}"
+            )
+    Path(request["output"]).write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "version": version,
+                "sha256": digest,
+                "precision": precision,
+            },
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )

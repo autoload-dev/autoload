@@ -17,8 +17,7 @@ directory with a local Bzlmod override.
 
 ### From a source checkout
 
-From the Autoload repository root, first run `cd rules_godot`. In a
-standalone ruleset checkout, start at its root.
+From the Autoload repository root, first run `cd rules_godot`.
 
 ```sh
 (
@@ -64,21 +63,19 @@ inventory to other tools.
 
 ## Explore the source checkout
 
-The full examples and tests below are available in a standalone ruleset
-checkout or under `rules_godot/` in the
+The full examples and tests are under `rules_godot/` in the
 [Autoload source repository](https://github.com/autoload-dev/autoload).
 For a module release's full examples, use its matching Autoload source tag.
-Run the following command blocks from the ruleset root.
+Run the following command blocks from `rules_godot/`.
 
 ## Build and test the stock macOS application
 
-The desktop and editor examples use Godot 4.7.2. On macOS, point the
-preparation script at the official macOS universal editor
-ZIP and the export templates TPZ. It verifies the editor archive, preserves
-its signed app bundle and verifies the extracted release executable.
+The editor examples fetch pinned Godot 4.7.2 through `@godot_stock//:editor`.
+To test the macOS application, provide the official export templates TPZ.
+The preparation script extracts and verifies the universal release executable.
 
 ```sh
-python3 examples/stock/prepare.py /path/to/Godot_v4.7.2-stable_macos.universal.zip /path/to/export_templates.tpz
+python3 examples/stock/prepare.py /path/to/Godot_v4.7.2-stable_export_templates.tpz
 bazel build //examples/stock:desktop
 bazel test //examples/stock:startup_test //examples/stock:dlc_test
 bazel build //examples/stock:base --output_groups=+inventory

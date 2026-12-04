@@ -30,14 +30,22 @@ def documented(body, indent):
 
 def stardoc(path):
     rules, providers = {}, {}
-    for kind, body in re.findall(r"^(rule_info|macro_info|func_info|provider_info) \{\n(.*?)^\}", path.read_text(), re.M | re.S):
+    for kind, body in re.findall(
+        r"^(rule_info|macro_info|func_info|provider_info) \{\n(.*?)^\}",
+        path.read_text(),
+        re.M | re.S,
+    ):
         name = re.search(r'^  \w+_name: "(.*?)"', body, re.M)[1]
         if kind == "provider_info":
             assert documented(body, "  "), (name, "missing provider documentation")
             fields = []
             for field in re.findall(r"^  field_info \{\n(.*?)^  \}", body, re.M | re.S):
                 label = re.search(r'    name: "(.*?)"', field)[1]
-                assert documented(field, "    "), (name, label, "missing field documentation")
+                assert documented(field, "    "), (
+                    name,
+                    label,
+                    "missing field documentation",
+                )
                 fields.append(label)
             providers[name] = fields
             continue
@@ -45,17 +53,27 @@ def stardoc(path):
             assert documented(body, "  "), (name, "missing rule documentation")
         attributes = {}
         nonconfigurable = set()
-        for attr in re.findall(r"^  (?:attribute|parameter) \{\n(.*?)^  \}", body, re.M | re.S):
+        for attr in re.findall(
+            r"^  (?:attribute|parameter) \{\n(.*?)^  \}", body, re.M | re.S
+        ):
             label = re.search(r'    name: "(.*?)"', attr)[1]
-            builtin_macro_attr = kind == "macro_info" and "    natively_defined: true" in attr
+            builtin_macro_attr = (
+                kind == "macro_info" and "    natively_defined: true" in attr
+            )
             if label == "name" or (builtin_macro_attr and label != "args"):
                 continue
             if name in DOCUMENTED_RULES:
-                assert documented(attr, "    "), (name, label, "missing attribute documentation")
+                assert documented(attr, "    "), (
+                    name,
+                    label,
+                    "missing attribute documentation",
+                )
             attr_type = re.search(r"^    type: (\w+)$", attr, re.M)
-            default = re.search(r'^    default_value: (.*)$', attr, re.M)
-            attributes[label] = (attr_type[1] if attr_type else None,
-                                 json.loads(default[1]) if default else None)
+            default = re.search(r"^    default_value: (.*)$", attr, re.M)
+            attributes[label] = (
+                attr_type[1] if attr_type else None,
+                json.loads(default[1]) if default else None,
+            )
             if re.search(r"^    nonconfigurable: true$", attr, re.M):
                 nonconfigurable.add(label)
         rules[name] = {
@@ -72,8 +90,11 @@ def android(source):
     # schema and expand the symbolic macro with Bazel.
     rules = {}
     for node in ast.parse(source.read_text()).body:
-        if not (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-                and node.targets[0].id.startswith("godot_")):
+        if not (
+            isinstance(node, ast.Assign)
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id.startswith("godot_")
+        ):
             continue
         options = {kw.arg: kw.value for kw in node.value.keywords}
         kind = node.value.func.id
@@ -94,12 +115,20 @@ def android(source):
             }.get(attr_type)
             if "default" in settings:
                 default = ast.literal_eval(settings["default"])
-            if "configurable" in settings and not ast.literal_eval(settings["configurable"]):
+            if "configurable" in settings and not ast.literal_eval(
+                settings["configurable"]
+            ):
                 nonconfigurable.add(key.value)
-            mandatory = "mandatory" in settings and ast.literal_eval(settings["mandatory"])
+            mandatory = "mandatory" in settings and ast.literal_eval(
+                settings["mandatory"]
+            )
             formatted = "None" if default is None else json.dumps(default)
             attributes[key.value] = (attr_type.upper(), None if mandatory else formatted)
-        rule = {"kind": kind, "attributes": attributes, "nonconfigurable": nonconfigurable}
+        rule = {
+            "kind": kind,
+            "attributes": attributes,
+            "nonconfigurable": nonconfigurable,
+        }
         if "inherit_attrs" in options:
             rule["inherit_attrs"] = options["inherit_attrs"].id
             rule["excluded_inherited_attrs"] = excluded
@@ -108,33 +137,60 @@ def android(source):
 
 
 def compare(contract, modules, fields):
-    assert set(fields) == set(contract["providers"]), (set(fields), set(contract["providers"]))
+    assert set(fields) == set(contract["providers"]), (
+        set(fields),
+        set(contract["providers"]),
+    )
     for provider, expected_fields in contract["providers"].items():
-        assert sorted(fields[provider]) == sorted(expected_fields), (provider, fields[provider], expected_fields)
+        assert sorted(fields[provider]) == sorted(expected_fields), (
+            provider,
+            fields[provider],
+            expected_fields,
+        )
 
     expected_modules = {}
     for name, spec in contract["rules"].items():
         expected_modules.setdefault(spec["module"], set()).add(name)
-    assert modules.keys() == expected_modules.keys(), (modules.keys(), expected_modules.keys())
+    assert modules.keys() == expected_modules.keys(), (
+        modules.keys(),
+        expected_modules.keys(),
+    )
     for module, expected_names in expected_modules.items():
-        assert modules[module].keys() == expected_names, (module, modules[module].keys() ^ expected_names)
+        assert modules[module].keys() == expected_names, (
+            module,
+            modules[module].keys() ^ expected_names,
+        )
 
     for name, spec in contract["rules"].items():
         info = modules[spec["module"]][name]
         kind = spec.get("kind", "rule")
         assert info["kind"] == kind, (name, info["kind"], kind)
         if kind == "macro":
-            assert info["nonconfigurable"] == set(spec.get("nonconfigurable", [])), (name, info["nonconfigurable"])
+            assert info["nonconfigurable"] == set(spec.get("nonconfigurable", [])), (
+                name,
+                info["nonconfigurable"],
+            )
         if "inherit_attrs" in spec:
-            assert info["inherit_attrs"] == spec["inherit_attrs"], (name, info["inherit_attrs"])
-            assert info["excluded_inherited_attrs"] == set(spec["excluded_inherited_attrs"]), (name, info["excluded_inherited_attrs"])
+            assert info["inherit_attrs"] == spec["inherit_attrs"], (
+                name,
+                info["inherit_attrs"],
+            )
+            assert info["excluded_inherited_attrs"] == set(
+                spec["excluded_inherited_attrs"]
+            ), (name, info["excluded_inherited_attrs"])
         actual = info["attributes"]
         expected = spec["attributes"]
         assert actual.keys() == expected.keys(), (name, actual.keys() ^ expected.keys())
         for attr, (attr_type, default) in actual.items():
             declared, value = expected[attr]
-            wanted = {"bool": "BOOLEAN", "enum": "STRING", "label_keyed_string_dict": "LABEL_STRING_DICT"}.get(declared, declared.upper())
-            normalized = {"LABEL_KEYED_STRING_DICT": "LABEL_STRING_DICT"}.get(attr_type, attr_type)
+            wanted = {
+                "bool": "BOOLEAN",
+                "enum": "STRING",
+                "label_keyed_string_dict": "LABEL_STRING_DICT",
+            }.get(declared, declared.upper())
+            normalized = {"LABEL_KEYED_STRING_DICT": "LABEL_STRING_DICT"}.get(
+                attr_type, attr_type
+            )
             assert normalized == wanted, (name, attr, attr_type, wanted)
             effective_default = {
                 "Pflicht": None,
@@ -164,7 +220,9 @@ def main():
     _, fields = stardoc(directory / "providers.textproto")
     modules["@autoload_rules_godot//android:defs.bzl"] = android(Path(sys.argv[2]))
     compare(contract, modules, fields)
-    print(f"{len(contract['rules'])} entries, {sum(len(s['attributes']) for s in contract['rules'].values())} attributes and {len(fields)} providers match canonical design.")
+    print(
+        f"{len(contract['rules'])} entries, {sum(len(s['attributes']) for s in contract['rules'].values())} attributes and {len(fields)} providers match canonical design."
+    )
 
 
 if __name__ == "__main__":

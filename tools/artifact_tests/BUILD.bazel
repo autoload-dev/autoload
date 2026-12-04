@@ -28,13 +28,22 @@ py_library(
 )
 
 py_library(
-    name = "inspect_android_bundle_lib",
-    srcs = [
-        "inspect_android_bundle.py",
-        "pck.py",
+    name = "pck",
+    srcs = ["pck.py"],
+    visibility = [
+        "//e2e/addons/gdunit:__pkg__",
+        "//tools/artifact_tests/tests:__pkg__",
     ],
+)
+
+py_library(
+    name = "inspect_android_bundle_lib",
+    srcs = ["inspect_android_bundle.py"],
     visibility = ["//tools/artifact_tests/tests:__pkg__"],
-    deps = [":native_symbols"],
+    deps = [
+        ":native_symbols",
+        ":pck",
+    ],
 )
 
 py_binary(

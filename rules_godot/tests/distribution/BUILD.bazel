@@ -1,6 +1,6 @@
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_python//python:defs.bzl", "py_binary")
-load("//examples/stock/upstream:macos_product.bzl", "MACOS", "macos_pack_file")
+load("//examples/stock/upstream:macos_product.bzl", "MACOS")
 load("//godot:defs.bzl", "godot_pack_test")
 load(":alter.bzl", "alter_distribution")
 
@@ -46,6 +46,14 @@ genrule(
     cmd = "cp $< $@",
 )
 
+genrule(
+    name = "dotted_pack_resource",
+    srcs = ["//examples/stock:base"],
+    outs = ["dotted_contents/game.pck"],
+    cmd = "cp $< $@",
+    target_compatible_with = MACOS,
+)
+
 macos_application(
     name = "dotted",
     bundle_id = "org.example.rulesgodot.dotted",
@@ -53,7 +61,7 @@ macos_application(
     ipa_post_processor = "//apple:install_prebuilt_engine",
     minimum_os_version = "13.0",
     resources = [
-        macos_pack_file("dotted", "//examples/stock:base"),
+        ":dotted_pack_resource",
         ":full_name_pack",
         "//examples/stock/upstream:stock_payload",
     ],
@@ -66,5 +74,6 @@ godot_pack_test(
     app = ":dotted",
     expect = "startup.json",
     pack = "//examples/stock:base",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )

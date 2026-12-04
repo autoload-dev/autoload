@@ -2,7 +2,10 @@ load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 
-exports_files(["MODULE.bazel"])
+exports_files(
+    ["MODULE.bazel"],
+    visibility = ["//visibility:public"],
+)
 
 # Autoload supplies the metadata for archives produced by this checkout.
 package_metadata(
@@ -22,7 +25,7 @@ license(
     visibility = ["//visibility:public"],
 )
 
-# Setup tools copy these files without enrolling the snapshot's upstream pins.
+# Setup tests copy these declarations into a checkout-shaped directory.
 filegroup(
     name = "module_files",
     srcs = [
@@ -30,7 +33,6 @@ filegroup(
         ".bazelrc",
         ".bazelversion",
         "MODULE.bazel",
-        "UPSTREAM_REVISION",
         "bcr/smoke/.bazelversion",
         "bcr/smoke/MODULE.bazel",
     ],

@@ -1,6 +1,9 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_linux_distribution", "godot_pack_test", "godot_prebuilt_engine")
 
-exports_files(["expected.json"])
+exports_files(
+    ["expected.json"],
+    visibility = ["//visibility:public"],
+)
 
 _LINUX = [
     "@platforms//cpu:x86_64",

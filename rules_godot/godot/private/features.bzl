@@ -1,5 +1,7 @@
 """Features known before starting a configured Godot template."""
 
+visibility(["//examples/linux/selector", "//godot/...", "//web"])
+
 _CPU_ABIS = {
     "aarch64": "arm64",
     "arm": "arm32",
@@ -25,6 +27,15 @@ def target_abi(ctx):
     fail("%s: unsupported Godot target CPU" % ctx.label)
 
 def template_features(template, profile):
+    """List the engine and content features known before launching the template.
+
+    Args:
+        template: Configured GodotTemplateInfo describing the runtime.
+        profile: Content profile contributing custom feature tags.
+
+    Returns:
+        The sorted unique feature names of the selected runtime.
+    """
     abi = template.abi
     platform = template.platform
     family = {

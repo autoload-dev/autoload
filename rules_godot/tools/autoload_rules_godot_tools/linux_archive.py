@@ -1,4 +1,5 @@
 """Write the Linux release tarball, preserving the staged product's modes."""
+
 import gzip
 import json
 from pathlib import Path
@@ -19,12 +20,22 @@ def archive(product, output, abi):
                 file=sys.stderr,
             )
         if len(missing) == len(entries):
-            raise ValueError("no packaged ELF contains embedded DWARF; no symbol archive was produced")
+            raise ValueError(
+                "no packaged ELF contains embedded DWARF; no symbol archive was produced"
+            )
     else:
         verify_linux_executable(product / "game", abi)
-    with open(output, "wb") as stream, gzip.GzipFile(
-        fileobj=stream, filename="", mode="wb", mtime=0, compresslevel=1,
-    ) as compressed, tarfile.open(fileobj=compressed, mode="w|", dereference=True) as tar:
+    with (
+        open(output, "wb") as stream,
+        gzip.GzipFile(
+            fileobj=stream,
+            filename="",
+            mode="wb",
+            mtime=0,
+            compresslevel=1,
+        ) as compressed,
+        tarfile.open(fileobj=compressed, mode="w|", dereference=True) as tar,
+    ):
         for path in sorted(product.rglob("*")):
             info = tar.gettarinfo(str(path), arcname=path.relative_to(product).as_posix())
             if not (info.isdir() or info.isfile()):

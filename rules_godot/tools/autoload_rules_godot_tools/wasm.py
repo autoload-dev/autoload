@@ -17,7 +17,7 @@ class Reader:
         self.position += count
         if self.position > len(self.data):
             raise ValueError("truncated WebAssembly binary")
-        return self.data[start:self.position]
+        return self.data[start : self.position]
 
     def byte(self):
         return self.take(1)[0]
@@ -26,7 +26,7 @@ class Reader:
         result = 0
         for shift in range(0, 70, 7):
             byte = self.byte()
-            result |= (byte & 0x7f) << shift
+            result |= (byte & 0x7F) << shift
             if byte < 0x80:
                 return result
         raise ValueError("invalid WebAssembly integer")
@@ -99,7 +99,9 @@ def metadata(path):
                     section.byte()
                     section.number()
                 else:
-                    raise ValueError(f"{path}: unsupported WebAssembly import type {external}")
+                    raise ValueError(
+                        f"{path}: unsupported WebAssembly import type {external}"
+                    )
                 imports[module.decode(), name.decode()] = external
         elif kind == 5:
             memories.extend(section.limits() for _ in range(section.number()))

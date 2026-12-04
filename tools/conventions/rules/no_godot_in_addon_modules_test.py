@@ -12,7 +12,7 @@ WIDGET_TEST: Record = {
     "name": "//e2e/addons/widget:t",
     "path": E2E,
     "strings": {"generator_function": "widget_test", "generator_name": "t"},
-    "kind": "_godot_test",
+    "kind": "godot_test",
 }
 
 

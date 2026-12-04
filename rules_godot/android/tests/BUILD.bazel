@@ -1,0 +1,8 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "stage_test",
+    size = "small",
+    srcs = ["stage_test.py"],
+    deps = ["//android:stage_lib"],
+)

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from autoload_rules_godot_tools.desktop import read_expectation
-from driver import main
+from autoload_rules_godot_tools.driver import main
 
 
 class RequestValidationTest(unittest.TestCase):
@@ -23,7 +23,10 @@ class RequestValidationTest(unittest.TestCase):
 
     def test_driver_envelope(self):
         for request in (None, [], {}, {"schema": True}, {"schema": 1.0}, {"schema": 2}):
-            with self.subTest(request=request), self.assertRaisesRegex(SystemExit, "Godot capabilities:"):
+            with (
+                self.subTest(request=request),
+                self.assertRaisesRegex(SystemExit, "Godot capabilities:"),
+            ):
                 self.run_driver("capabilities", request)
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -31,7 +34,9 @@ class RequestValidationTest(unittest.TestCase):
         self.assertEqual(json.loads(stdout.getvalue())["schema"], 1)
 
     def test_driver_operation_errors(self):
-        with self.assertRaisesRegex(SystemExit, "Godot pack: missing required field 'entries'"):
+        with self.assertRaisesRegex(
+            SystemExit, "Godot pack: missing required field 'entries'"
+        ):
             self.run_driver("pack", {"schema": 1})
         with self.assertRaisesRegex(SystemExit, "Godot pack: .*NoneType"):
             self.run_driver("pack", {"schema": 1, "entries": None})
@@ -52,7 +57,10 @@ class RequestValidationTest(unittest.TestCase):
             ({**valid, "at_least": {"length": True}}, "must be a number"),
         ]
         for request, message in cases:
-            with self.subTest(request=request), self.assertRaisesRegex(ValueError, message):
+            with (
+                self.subTest(request=request),
+                self.assertRaisesRegex(ValueError, message),
+            ):
                 self.path.write_text(json.dumps(request), encoding="utf-8")
                 read_expectation(self.path)
 
@@ -60,9 +68,14 @@ class RequestValidationTest(unittest.TestCase):
         gate = {"schema": 1, "marker": "user://proof/startup.json"}
         self.path.write_text(json.dumps(gate), encoding="utf-8")
         self.assertEqual(read_expectation(self.path), ("proof/startup.json", {}, {}))
-        gate.update(equals={"greeting": "Hello", "optional": None}, at_least={"length": 5})
+        gate.update(
+            equals={"greeting": "Hello", "optional": None}, at_least={"length": 5}
+        )
         self.path.write_text(json.dumps(gate), encoding="utf-8")
-        self.assertEqual(read_expectation(self.path), ("proof/startup.json", gate["equals"], gate["at_least"]))
+        self.assertEqual(
+            read_expectation(self.path),
+            ("proof/startup.json", gate["equals"], gate["at_least"]),
+        )
 
 
 if __name__ == "__main__":

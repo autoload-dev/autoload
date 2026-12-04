@@ -9,13 +9,13 @@ SCRIPTS = [
 ]
 
 godot_project(
-    name = "game",
+    name = "inheritance",
     srcs = SCRIPTS,
 )
 
 godot_pack(
     name = "pack",
-    project = ":game",
+    project = ":inheritance",
 )
 
 filegroup(
@@ -40,9 +40,10 @@ py_binary(
 godot_test(
     name = "class_cache_test",
     adapter = ":adapter",
-    editor = "//examples/stock:editor",
-    project = ":game",
+    editor = "@godot_stock//:editor",
+    project = ":inheritance",
     suites = [":suite"],
+    tags = ["godot_process"],
 )
 
 godot_project(

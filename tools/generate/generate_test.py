@@ -15,7 +15,9 @@ class GenerateTest(unittest.TestCase):
         """The Bazel commands one call of generate runs, each as (module, *arguments)."""
         with (
             mock.patch.object(generate, "bazel", return_value=0) as bazel,
-            mock.patch.object(generate, "locked_modules", return_value=(".",)),
+            mock.patch.object(
+                generate, "locked_modules", return_value=(".", "rules_godot")
+            ),
             mock.patch.object(generate.declarations, "write"),
             mock.patch.object(generate.new, "stale_shared_files", return_value={}),
             mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
@@ -24,17 +26,19 @@ class GenerateTest(unittest.TestCase):
             getattr(generate, call)(*args)
         return [tuple(c.args) for c in bazel.call_args_list]
 
-    def test_the_snapshot_and_add_on_modules_are_not_locked(self) -> None:
+    def test_only_the_root_and_ruleset_locks_are_generated(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / ".bazelignore").write_text("rules_godot\naddons\n")
-            for name in ("rules_godot", "addons/widget"):
+            for name in (
+                ".",
+                "rules_godot",
+                "rules_godot/examples/consumer",
+                "addons/widget",
+            ):
                 module = root / name
-                module.mkdir(parents=True)
+                module.mkdir(parents=True, exist_ok=True)
                 (module / "MODULE.bazel").touch()
-            (root / "rules_godot/UPSTREAM_REVISION").touch()
-            self.assertEqual((".",), generate.locked_modules(root))
-            (root / "rules_godot/UPSTREAM_REVISION").unlink()
             self.assertEqual((".", "rules_godot"), generate.locked_modules(root))
 
     def test_python_and_test_changes_regenerate_nothing(self) -> None:
@@ -53,17 +57,14 @@ class GenerateTest(unittest.TestCase):
             self.runs("regenerate", ["addons/sqlite/MODULE.bazel"]),
         )
 
-    def test_ruleset_code_regenerates_the_locks_of_its_consumers(self) -> None:
-        self.assertEqual(
-            [(".", "mod", "deps", "--lockfile_mode=update")],
-            self.runs("regenerate", ["rules_godot/godot/defs.bzl"]),
-        )
-
-    def test_a_snapshot_refresh_regenerates_only_the_root_lock_file(self) -> None:
-        self.assertEqual(
-            [(".", "mod", "deps", "--lockfile_mode=update")],
-            self.runs("regenerate", ["rules_godot/UPSTREAM_REVISION"]),
-        )
+    def test_ruleset_module_changes_regenerate_both_locks(self) -> None:
+        commands = [
+            (module, "mod", "deps", "--lockfile_mode=update")
+            for module in (".", "rules_godot")
+        ]
+        for changed in ("rules_godot/MODULE.bazel", "rules_godot/godot/defs.bzl"):
+            with self.subTest(changed=changed):
+                self.assertEqual(commands, self.runs("regenerate", [changed]))
 
     def shared(
         self, paths: list[str], stale: dict[Path, str], unstaged: list[str]

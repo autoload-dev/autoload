@@ -20,7 +20,9 @@ def run(*arguments):
 
 
 def uuids(binary):
-    found = re.findall(r"^UUID: (\S+) \(([^)]+)\)", run("xcrun", "dwarfdump", "--uuid", binary), re.M)
+    found = re.findall(
+        r"^UUID: (\S+) \(([^)]+)\)", run("xcrun", "dwarfdump", "--uuid", binary), re.M
+    )
     return {architecture: uuid for uuid, architecture in found}
 
 
@@ -34,7 +36,7 @@ def main():
         root = Path(work)
         staged = root / "archive"
         run("ditto", "-x", "-k", args.archive, staged)
-        app, = staged.glob("*.app")
+        (app,) = staged.glob("*.app")
         contents = app / "Contents"
         info = plistlib.loads((contents / "Info.plist").read_bytes())
         if info["CFBundleIdentifier"] != args.bundle_id:
@@ -46,7 +48,9 @@ def main():
         expected = uuids(args.engine)
         actual = uuids(binary)
         if not expected or actual != expected:
-            raise SystemExit(f"engine slices or UUIDs differ: expected {expected}, got {actual}")
+            raise SystemExit(
+                f"engine slices or UUIDs differ: expected {expected}, got {actual}"
+            )
         home = root / "home"
         home.mkdir()
         run(LSREGISTER, "-f", app)
@@ -56,15 +60,34 @@ def main():
             if args.bundle_id not in identifiers:
                 raise SystemExit(f"Launch Services did not register {args.bundle_id}")
             subprocess.run(
-                ["open", "-n", "-j", "-g", "-W", "-a", app,
-                 "--env", f"HOME={home}", "--env", f"CFFIXED_USER_HOME={home}", "--args", "--headless"],
-                check=True, timeout=30,
+                [
+                    "open",
+                    "-n",
+                    "-j",
+                    "-g",
+                    "-W",
+                    "-a",
+                    app,
+                    "--env",
+                    f"HOME={home}",
+                    "--env",
+                    f"CFFIXED_USER_HOME={home}",
+                    "--args",
+                    "--headless",
+                ],
+                check=True,
+                timeout=30,
             )
-            marker, = home.rglob("startup.json")
+            (marker,) = home.rglob("startup.json")
             result = json.loads(marker.read_text())
             if result != {"greeting": "Hello", "length": 5}:
                 raise SystemExit(f"unexpected Godot marker {result}")
-            print(json.dumps({"bundle_id": args.bundle_id, "slices": actual, "marker": result}, sort_keys=True))
+            print(
+                json.dumps(
+                    {"bundle_id": args.bundle_id, "slices": actual, "marker": result},
+                    sort_keys=True,
+                )
+            )
         finally:
             run(LSREGISTER, "-u", app)
 

@@ -23,7 +23,7 @@ toolchain(
 )
 
 godot_project(
-    name = "project",
+    name = "driver",
     srcs = [
         "driver-proof.txt",
         "main.gd",
@@ -35,7 +35,7 @@ godot_pack(
     name = "pack",
     gdscript_errors = "off",
     indirect_deps = "off",
-    project = ":project",
+    project = ":driver",
     unused_deps = "off",
 )
 

@@ -200,18 +200,16 @@ the remote or disk cache that `~/.bazelrc` sets, such as the macos-ci host's Baz
 server, and path mapping share their results across profiles. Profiles belong to the root module: the ruleset and the add-on modules keep their
 own server, also for the commands that root-module work starts there.
 
-## Check the standalone ruleset cutover
+## Check ruleset module resolution
 
-The root module resolves `@autoload_rules_godot` from the tracked standalone ruleset
-in `rules_godot/`. Run `bash tools/setup/check_cutover.sh` after changing module
-resolution or migrating a consumer. It checks the
-resolved root module graph, loads the root and every add-on's targets, and runs the
-focused setup, scaffold, convention, and license tests. The engine workflows and native
-product smoke tests have their own verification entry points.
+The root module resolves `@autoload_rules_godot` from `rules_godot/`. For a change to the
+module declarations, run `bazel test //tools/setup:checkout_test` from the repository root
+and query the affected consumer or add-on target. Use [the release archive test](releasing.md#ruleset-archive)
+for the independently published module.
 
 ## Remote execution with BuildBuddy
 
-Every module imports [buildbuddy.bazelrc](../../buildbuddy.bazelrc). Its configs need a
+The root and add-on modules import [buildbuddy.bazelrc](../../buildbuddy.bazelrc). Its configs need a
 BuildBuddy API key, which stays outside the repository: a credential helper for
 `*.buildbuddy.io` in `~/.bazelrc` that answers Bazel's `get` request with an
 `x-buildbuddy-api-key` header, for example from the macOS keychain.
@@ -276,11 +274,11 @@ With a macOS SDK and NDK, add `--config=host-execution` after `--config=buildbud
 those actions on macOS and still use the remote cache.
 
 For settings on every invocation, such as `common --config=buildbuddy`, create
-`user.bazelrc` at the repository root. Every module imports it, and git ignores it.
+`user.bazelrc` at the repository root. The root and add-on modules import it, and git ignores it.
 
-CI's host jobs write `ci.bazelrc` at the repository root, which the root module and the ruleset
-import, to set `--config=ci` (shared.bazelrc) on every command: a stale `MODULE.bazel.lock`
-then fails the command instead of being rewritten. Locally, Bazel updates the file, and
+CI's host jobs write `ci.bazelrc` at the repository root to set `--config=ci` (shared.bazelrc)
+on root-workspace commands. A stale `MODULE.bazel.lock` then fails the command
+instead of being rewritten. Locally, Bazel updates the file, and
 `aspect generate` regenerates it; `--config=ci` reproduces CI's check, at the price of a
 reload of every package when the mode changes.
 

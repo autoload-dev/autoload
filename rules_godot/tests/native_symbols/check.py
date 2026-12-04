@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 from autoload_rules_godot_tools.native_symbols import verify_library
+
 p = Path(sys.argv[1])
 cases = [
     ("universal.dylib", "macos", "arm64", "probe_entry"),
@@ -41,4 +42,6 @@ except ValueError as error:
     print(error)
 else:
     raise AssertionError("incorrect Mach-O slice consulted")
-print(f"{len(cases)} real compiler-built files or slices, missing exports and wrong ABIs verified")
+print(
+    f"{len(cases)} real compiler-built files or slices, missing exports and wrong ABIs verified"
+)

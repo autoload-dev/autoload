@@ -2,8 +2,8 @@
 godot-process-tests-tagged: a test that starts a Godot process carries the godot_process
 tag.
 
-Identify tests that run Godot or build resources through an editor action. Legacy
-Godot tests have their own tagging macro. Other tests may declare process use explicitly.
+Identify tests that run Godot or build resources through an editor action.
+Other tests may declare process use explicitly.
 """
 
 from collections.abc import Iterable
@@ -11,22 +11,28 @@ from concurrent.futures import ThreadPoolExecutor
 
 from tools.conventions.context import Context, Target
 from tools.conventions.framework import Finding, RuleInfo
-from tools.conventions.operations import TEST_RULE
 
 # The tag that keeps a test out of the fast tests, `--config=fast`.
 TAG = "godot_process"
 
-# Root rules that invoke Godot. A portable godot_pack only writes a PCK.
+# Rules that run Godot in the test itself or while building its inputs.
 PROCESS_RULES = frozenset(
     {"godot_test", "godot_pack_test", "godot_import", "godot_export_pack"}
 )
 PROCESS_INPUTS = (
     "kind('^(" + "|".join(sorted(PROCESS_RULES)) + ") rule$', deps($tests))",
-    # Existing legacy tests still reach these toolchain types. Select matching graph nodes
-    # so query works even in modules with no apparent repository for the embedded ruleset.
+    # The editor attribute alone proves nothing: even data-only packs get its default.
+    # Project and DLC content with scripts, scenes, resources or manifests can use it
+    # when GDScript diagnostics are enabled. Query sees possible select() branches.
+    # Keep only packs from rdeps(), which also returns the matching content nodes.
     (
-        "filter('(/godot:(editor|runtime)_toolchain_type|"
-        "/godot/private/config:target_execution_toolchain_type)$', deps($tests))"
+        "(let packs = attr(gdscript_errors, '^(warn|error)$', "
+        "kind('^godot_pack rule$', deps($tests))) in "
+        "let content = deps(labels(project, $packs) + labels(deps, $packs)) in "
+        "$packs intersect rdeps($packs, "
+        "filter('[.](gd|tscn|tres)$', kind('file$', $content)) + "
+        "kind('^godot_asset_set rule$', $content) + "
+        "attr(remap, 'res://[^, ]+[.](gd|tscn|tres)[\"},]', $content)))"
     ),
 )
 
@@ -57,8 +63,6 @@ class GodotProcessTests:
             )
         for module, tests in zip(modules, godot, strict=True):
             for target in context.bazel.rules(module):
-                if target.kind == TEST_RULE:
-                    continue
                 starts_godot = target.kind in PROCESS_RULES or target.label in tests
                 message = target.is_test and self.problem(target, starts_godot)
                 if message:

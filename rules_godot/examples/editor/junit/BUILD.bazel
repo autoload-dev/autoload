@@ -23,10 +23,10 @@ py_binary(
         name = mode + "_test",
         adapter = ":adapter",
         args = [mode],
-        editor = "//examples/stock:editor",
+        editor = "@godot_stock//:editor",
         project = ":game",
         suites = [":suite"],
-        tags = [] if mode == "success" else ["manual"],
+        tags = ["godot_process"] if mode == "success" else ["manual"],
     )
     for mode in [
         "success",

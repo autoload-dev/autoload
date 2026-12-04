@@ -7,7 +7,9 @@ import shutil
 from zipfile import ZipFile
 
 
-TEMPLATE_ARCHIVE_SHA256 = "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011"
+TEMPLATE_ARCHIVE_SHA256 = (
+    "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011"
+)
 
 
 def main():
@@ -22,10 +24,12 @@ def main():
     with ZipFile(args.archive) as source:
         for abi, name in [("x86_64", "godot"), ("arm64", "godot_arm64")]:
             output = directory / name
-            with source.open("templates/linux_release." + abi) as template, output.open("wb") as target:
+            with (
+                source.open("templates/linux_release." + abi) as template,
+                output.open("wb") as target,
+            ):
                 shutil.copyfileobj(template, target)
             output.chmod(0o755)
-
 
 
 if __name__ == "__main__":

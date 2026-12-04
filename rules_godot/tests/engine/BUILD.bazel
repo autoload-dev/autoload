@@ -22,24 +22,10 @@ _OPTIONS = {
 
 [
     source_archive(
-        name = "source." + extension,
+        name = "source_" + format,
+        out = "source." + extension,
         source = "@godot_src//:sources",
         tags = ["manual"],
-    )
-    for extension in [
-        "zip",
-        "tar.gz",
-    ]
-]
-
-[
-    godot_engine(
-        name = "android_" + format,
-        build_options = _OPTIONS,
-        source = ":source." + extension,
-        tags = ["manual"],
-        target_compatible_with = ["@platforms//os:android"],
-        variant = "template_release",
     )
     for format, extension in [
         ("zip", "zip"),
@@ -47,8 +33,24 @@ _OPTIONS = {
     ]
 ]
 
+[
+    godot_engine(
+        name = "android_" + format,
+        build_options = _OPTIONS,
+        source = ":source_" + format,
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//os:android"],
+        variant = "template_release",
+    )
+    for format in [
+        "zip",
+        "tar",
+    ]
+]
+
 source_archive(
-    name = "invalid.zip",
+    name = "invalid_zip",
+    out = "invalid.zip",
     invalid_path = True,
     source = "@godot_src//:sources",
     tags = ["manual"],
@@ -56,7 +58,7 @@ source_archive(
 
 godot_engine(
     name = "invalid_archive",
-    source = ":invalid.zip",
+    source = ":invalid_zip",
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:android"],
     variant = "template_release",

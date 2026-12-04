@@ -19,17 +19,58 @@ from autoload_rules_godot_tools.pack import (
 
 # Formats whose data cannot itself address other project resources.
 _LEAF_EXTENSIONS = {
-    "bmp", "dds", "exr", "flac", "gif", "ico", "jpeg", "jpg", "mp3", "ogg",
-    "otf", "png", "qoi", "tga", "ttf", "uid", "wav", "webp", "woff", "woff2",
+    "bmp",
+    "dds",
+    "exr",
+    "flac",
+    "gif",
+    "ico",
+    "jpeg",
+    "jpg",
+    "mp3",
+    "ogg",
+    "otf",
+    "png",
+    "qoi",
+    "tga",
+    "ttf",
+    "uid",
+    "wav",
+    "webp",
+    "woff",
+    "woff2",
 }
 _RUNTIME_LOOKUPS = {
-    "DirAccess", "FileAccess", "ResourceUID", "call", "call_deferred",
-    "get_as_text", "load_resource_pack", "load_threaded_get", "load_threaded_request",
+    "DirAccess",
+    "FileAccess",
+    "ResourceUID",
+    "call",
+    "call_deferred",
+    "get_as_text",
+    "load_resource_pack",
+    "load_threaded_get",
+    "load_threaded_request",
 }
 _RESOURCE_CALLS = {"change_scene_to_file", "load", "preload"}
-_FILE_READS = {"file_exists", "get_file_as_bytes", "get_file_as_string", "get_md5", "get_sha256"}
+_FILE_READS = {
+    "file_exists",
+    "get_file_as_bytes",
+    "get_file_as_string",
+    "get_md5",
+    "get_sha256",
+}
 _LOCAL_DECLARATIONS = {"class", "const", "enum", "for", "func", "signal", "var"}
-_TEXT_EXTENSIONS = {"gd", "gdshader", "gdshaderinc", "godot", "import", "remap", "tscn", "tres", "uid"}
+_TEXT_EXTENSIONS = {
+    "gd",
+    "gdshader",
+    "gdshaderinc",
+    "godot",
+    "import",
+    "remap",
+    "tscn",
+    "tres",
+    "uid",
+}
 _EMBEDDED_GDSCRIPT = re.compile(
     rb'(?m)^(?:\xef\xbb\xbf)?[ \t]*\[(?:sub_resource|gd_resource)(?:[ \t]+\w+[ \t]*=[ \t]*"(?:\\.|[^"\\\r\n])*")*'
     rb'[ \t]+type[ \t]*=[ \t]*"GDScript"(?=[ \t\]])'
@@ -45,12 +86,18 @@ def _literal_path(token, source):
 
 
 def _script_edges(text, source, classes):
-    tokens = [m for m in _GD_TOKEN.finditer(text) if m.lastgroup not in ("space", "comment")]
+    tokens = [
+        m for m in _GD_TOKEN.finditer(text) if m.lastgroup not in ("space", "comment")
+    ]
     words = [token[0] for token in tokens]
     _, _, base = _gd_symbols(text, source)
     static = set()
     possible = {classes[word]["path"] for word in words if word in classes}
-    shadowed = {word for index, word in enumerate(words) if index and words[index - 1] in _LOCAL_DECLARATIONS}
+    shadowed = {
+        word
+        for index, word in enumerate(words)
+        if index and words[index - 1] in _LOCAL_DECLARATIONS
+    }
     # A script base can define a same-named type alias. In that case only
     # top-level inheritance and path references are conclusive here.
     script_base = base and (base[0] == "path" or base[1] in classes)
@@ -70,13 +117,19 @@ def _script_edges(text, source, classes):
             uncertain = True
         if word in classes and word not in shadowed and not script_base and index:
             explicit_type = words[index - 1] in ("->", "as", "is")
-            declared_type = index >= 3 and words[index - 3] in ("var", "const") and words[index - 1] == ":"
+            declared_type = (
+                index >= 3
+                and words[index - 3] in ("var", "const")
+                and words[index - 1] == ":"
+            )
             if explicit_type or declared_type:
                 static.add((classes[word]["path"], word))
-        receiver = words[max(index - 2, 0):index]
+        receiver = words[max(index - 2, 0) : index]
         file_read = word in _FILE_READS and receiver == ["FileAccess", "."]
         icon = word == "icon" and index and words[index - 1] == "@"
-        if (word not in _RESOURCE_CALLS and not file_read and not icon) or words[index + 1:index + 2] != ["("]:
+        if (word not in _RESOURCE_CALLS and not file_read and not icon) or words[
+            index + 1 : index + 2
+        ] != ["("]:
             continue
         literal = (
             index + 3 < len(tokens)
@@ -86,9 +139,12 @@ def _script_edges(text, source, classes):
         path = _literal_path(words[index + 2], source) if literal else None
         member = index and words[index - 1] == "."
         known_receiver = (
-            word in ("load", "preload") and not member
-            or word == "load" and receiver == ["ResourceLoader", "."]
-            or word == "change_scene_to_file" and words[max(index - 4, 0):index] == ["get_tree", "(", ")", "."]
+            word in ("load", "preload")
+            and not member
+            or word == "load"
+            and receiver == ["ResourceLoader", "."]
+            or word == "change_scene_to_file"
+            and words[max(index - 4, 0) : index] == ["get_tree", "(", ")", "."]
             or file_read
             or icon
         )
@@ -104,7 +160,9 @@ def _script_edges(text, source, classes):
 def _resource_strings(text, source):
     paths = set()
     for token in _GD_TOKEN.finditer(text):
-        if token.lastgroup != "string" or not re.match(r"""^['"]\*?(?:res|uid)://""", token[0]):
+        if token.lastgroup != "string" or not re.match(
+            r"""^['"]\*?(?:res|uid)://""", token[0]
+        ):
             continue
         raw = token[0]
         if raw[1] == "*":
@@ -122,12 +180,17 @@ def _extra_edges(source, data, classes):
         return _script_edges(data.decode("utf-8-sig"), source, classes)
     if kind in ("gdshader", "gdshaderinc"):
         text = re.sub(r"/\*.*?\*/", "", data.decode("utf-8-sig"), flags=re.DOTALL)
-        paths = {(_literal_path(token, source), "") for token in
-                 re.findall(r'(?m)^\s*#\s*include\s+("[^"\n]*")', text)}
+        paths = {
+            (_literal_path(token, source), "")
+            for token in re.findall(r'(?m)^\s*#\s*include\s+("[^"\n]*")', text)
+        }
         return paths, set(), any(path is None for path, _ in paths)
     if kind in ("tscn", "tres"):
         # An embedded script can discover resources outside the ext_resource table.
-        opaque = bool(_EMBEDDED_GDSCRIPT.search(data) or re.search(rb'(?m)^\[sub_resource type="CSharpScript"', data))
+        opaque = bool(
+            _EMBEDDED_GDSCRIPT.search(data)
+            or re.search(rb'(?m)^\[sub_resource type="CSharpScript"', data)
+        )
         return set(), _resource_strings(data.decode("utf-8-sig"), source), opaque
     if kind in ("import", "remap"):
         return set(), set(), False
@@ -144,9 +207,11 @@ class ContentValidation:
     def __init__(self, spec):
         self.spec = spec
         self.modes = spec["modes"]
-        if self.modes.keys() != {"gdscript_errors", "indirect_deps", "unused_deps"} or any(
-            level not in ("error", "warn", "off") for level in self.modes.values()
-        ):
+        if self.modes.keys() != {
+            "gdscript_errors",
+            "indirect_deps",
+            "unused_deps",
+        } or any(level not in ("error", "warn", "off") for level in self.modes.values()):
             raise ValueError(f"{spec['owner']}: invalid content validation modes")
         self.failures = []
 
@@ -161,7 +226,11 @@ class ContentValidation:
         graph = self.spec["graph"]
         if not graph:
             return
-        texts = {path: read(path) for path in owners if path.rsplit(".", 1)[-1].lower() in _TEXT_EXTENSIONS}
+        texts = {
+            path: read(path)
+            for path in owners
+            if path.rsplit(".", 1)[-1].lower() in _TEXT_EXTENSIONS
+        }
         uids, classes, references = scanned if scanned is not None else symbols(texts)
         static = defaultdict(set)
         for ref in references:
@@ -181,12 +250,16 @@ class ContentValidation:
         referenced_by = defaultdict(set)
         nodes = {node["owner"]: node for node in graph}
         if len(nodes) != len(graph):
-            raise ValueError(f"{self.spec['owner']}: content target has conflicting direct dependency configurations")
+            raise ValueError(
+                f"{self.spec['owner']}: content target has conflicting direct dependency configurations"
+            )
         for source in sorted(owners):
             source_owners = set(owners[source]).intersection(nodes)
             if not source_owners:
                 continue
-            extra, possible, opaque = _extra_edges(source, texts.get(source, b""), classes)
+            extra, possible, opaque = _extra_edges(
+                source, texts.get(source, b""), classes
+            )
             edges = static[source] | extra
             if opaque:
                 uncertain.update(source_owners)
@@ -194,7 +267,9 @@ class ContentValidation:
                 node = nodes[owner]
                 direct = set(node["direct"]) | set(node["runtime"]) | set(node["opaque"])
                 available = direct | {owner}
-                for ref, name in sorted((path, name) for path, name in edges if path is not None):
+                for ref, name in sorted(
+                    (path, name) for path, name in edges if path is not None
+                ):
                     target = uids.get(ref, ref)
                     providers = resources[target]
                     if providers and providers.isdisjoint(available):
@@ -238,14 +313,31 @@ class ContentValidation:
                         "Remove it from deps or move it to runtime_deps if it must ship.",
                     )
 
-    def scripts(self, owners, editor, *, root=None, payloads=None, base_inventory=None, bindings=()):
+    def scripts(
+        self,
+        owners,
+        editor,
+        *,
+        root=None,
+        payloads=None,
+        base_inventory=None,
+        bindings=(),
+    ):
         if self.modes["gdscript_errors"] == "off":
             return
-        read = payloads.__getitem__ if root is None else lambda path: (root / path[6:]).read_bytes()
+        read = (
+            payloads.__getitem__
+            if root is None
+            else lambda path: (root / path[6:]).read_bytes()
+        )
         scripts = sorted(
-            path for path in owners if not path.startswith("res://.godot/") and (
-                path.endswith(".gd") or
-                path.endswith((".tscn", ".tres")) and _EMBEDDED_GDSCRIPT.search(read(path))
+            path
+            for path in owners
+            if not path.startswith("res://.godot/")
+            and (
+                path.endswith(".gd")
+                or path.endswith((".tscn", ".tres"))
+                and _EMBEDDED_GDSCRIPT.search(read(path))
             )
         )
         if not scripts:
@@ -261,14 +353,24 @@ class ContentValidation:
                     "Set validation_base to the PCK matching the archived against inventory."
                 )
             with Path(base_pck).open("rb") as handle:
-                if hashlib.file_digest(handle, "sha256").hexdigest() != base_inventory["pck_sha256"]:
-                    raise ValueError(f"{self.spec['owner']}: the validation base PCK does not match the against inventory.")
+                if (
+                    hashlib.file_digest(handle, "sha256").hexdigest()
+                    != base_inventory["pck_sha256"]
+                ):
+                    raise ValueError(
+                        f"{self.spec['owner']}: the validation base PCK does not match the against inventory."
+                    )
 
         from autoload_rules_godot_tools.editor import _install_editor_bindings
-        from autoload_rules_godot_tools.gdscript_validation import analyze, containing_resource
+        from autoload_rules_godot_tools.gdscript_validation import (
+            analyze,
+            containing_resource,
+        )
         from autoload_rules_godot_tools.pack import inspect_pck
 
-        with tempfile.TemporaryDirectory(prefix="godot-validate-", dir=Path.cwd()) as temp:
+        with tempfile.TemporaryDirectory(
+            prefix="godot-validate-", dir=Path.cwd()
+        ) as temp:
             scratch = Path(temp)
             if root is None:
                 project = scratch / "project"
@@ -279,8 +381,13 @@ class ContentValidation:
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     destination.write_bytes(data)
                 if bindings:
-                    _install_editor_bindings(project, self.spec, lambda p: Path(p).absolute(),
-                                             staged, require_all=False)
+                    _install_editor_bindings(
+                        project,
+                        self.spec,
+                        lambda p: Path(p).absolute(),
+                        staged,
+                        require_all=False,
+                    )
             else:
                 project = root
             config = project / "project.godot"

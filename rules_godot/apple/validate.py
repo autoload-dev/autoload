@@ -26,11 +26,17 @@ def main():
     version = args.version or None
     if args.version_file:
         version = json.loads(args.version_file.read_text())["version"]
-    tags = native_features(args.platform, args.abi, args.variant, args.capability, simulator=args.simulate)
-    bindings = list(zip(args.binding[0::3], args.binding[1::3], args.binding[2::3], strict=True))
+    tags = native_features(
+        args.platform, args.abi, args.variant, args.capability, simulator=args.simulate
+    )
+    bindings = list(
+        zip(args.binding[0::3], args.binding[1::3], args.binding[2::3], strict=True)
+    )
     if args.inventory:
         try:
-            check_descriptors(args.inventory, {path: descriptor for descriptor, path, _ in bindings})
+            check_descriptors(
+                args.inventory, {path: descriptor for descriptor, path, _ in bindings}
+            )
         except ValueError as error:
             raise ValueError(f"{args.pack_context}: {error}") from error
     for descriptor, path, symbol in bindings:
@@ -43,7 +49,9 @@ def main():
         }
         library = destination(spec, tags)
         if not library.endswith((".a", ".xcframework")):
-            raise ValueError(f"{path}: iOS static selector must name an archive or XCFramework, got {library}")
+            raise ValueError(
+                f"{path}: iOS static selector must name an archive or XCFramework, got {library}"
+            )
     args.output.touch()
 
 

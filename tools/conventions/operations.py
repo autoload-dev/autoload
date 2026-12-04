@@ -8,8 +8,6 @@ from tools.conventions.context import Context, Target
 
 # rules_godot's test operation, known even where its targets show no Godot test.
 OPERATIONS = frozenset({"godot_test"})
-# The rule class of the test that godot_test declares (rules_godot/godot/private/run.bzl).
-TEST_RULE = "_godot_test"
 
 
 def is_operation_test(target: Target) -> bool:
@@ -19,7 +17,7 @@ def is_operation_test(target: Target) -> bool:
     """
     name = target.label.rpartition(":")[2]
     return (
-        target.kind in {TEST_RULE, "godot_test"}
+        target.kind == "godot_test"
         and name == target.strings.get("generator_name")
         and "generator_function" in target.strings
     )

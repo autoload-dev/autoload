@@ -4,14 +4,14 @@ load("//godot:defs.bzl", "godot_asset_set", "godot_content", "godot_content_prof
 load(":framework.bzl", "addon")
 
 godot_project(
-    name = "game",
+    name = "editor",
     srcs = glob(["project/**"]),
 )
 
 godot_editor(
     name = "edit",
-    editor = "//examples/stock:editor",
-    project = ":game",
+    editor = "@godot_stock//:editor",
+    project = ":editor",
 )
 
 godot_editor_plugin(
@@ -31,7 +31,7 @@ godot_content(
 godot_import(
     name = "number",
     srcs = ["raw/answer.number"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["raw/answer.factor"],
     plugins = [":number_plugin"],
     prefix = "numbers",
@@ -41,7 +41,7 @@ godot_import(
 godot_import(
     name = "number_without_importer",
     srcs = ["raw/answer.number"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["raw/answer.factor"],
     tags = ["manual"],
 )
@@ -73,12 +73,12 @@ godot_content(
 
 godot_export_pack(
     name = "hook_pack",
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["hook_input.txt"],
     plugins = [":exporter"],
     preset = "Portable",
     presets = "export_presets.cfg",
-    project = ":game",
+    project = ":editor",
 )
 
 py_binary(
@@ -162,8 +162,8 @@ godot_content(
     godot_test(
         name = framework + "_test",
         adapter = ":" + framework + "_adapter",
-        editor = "//examples/stock:editor",
-        project = ":game",
+        editor = "@godot_stock//:editor",
+        project = ":editor",
         suites = [":" + framework + "_suite"],
         tags = ["manual"],
     )
@@ -178,8 +178,8 @@ godot_content(
         name = framework + "_failure",
         adapter = ":" + framework + "_adapter",
         args = [suite],
-        editor = "//examples/stock:editor",
-        project = ":game",
+        editor = "@godot_stock//:editor",
+        project = ":editor",
         suites = [":" + framework + "_suite"],
         tags = ["manual"],
     )
@@ -203,7 +203,7 @@ godot_pack(
 godot_import(
     name = "number_pinned",
     srcs = ["raw/answer.number"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["raw/answer.factor"],
     plugins = [":number_plugin"],
     prefix = "numbers",
@@ -242,6 +242,7 @@ godot_pack(
         args = ["--verify-" + producer],
         expect = producer + ".expected.json",
         pack = ":" + producer + "_pack",
+        tags = ["godot_process"],
         target_compatible_with = MACOS,
     )
     for producer in [
@@ -258,13 +259,13 @@ godot_content_profile(
 
 godot_export_pack(
     name = "hook_bytecode_pack",
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["hook_input.txt"],
     plugins = [":exporter"],
     preset = "Bytecode",
     presets = "export_presets.cfg",
     profile = ":bytecode_profile",
-    project = ":game",
+    project = ":editor",
 )
 
 stock_macos_product(
@@ -278,6 +279,7 @@ godot_pack_test(
     args = ["--verify-hook"],
     expect = "hook.expected.json",
     pack = ":hook_bytecode_pack",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 
@@ -292,6 +294,7 @@ godot_pack_test(
     args = ["--verify-import"],
     expect = "import_tagged.expected.json",
     pack = ":import_pack_tagged",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 
@@ -303,7 +306,7 @@ exports_files(
 godot_import(
     name = "number_pinned_tagged",
     srcs = ["raw/answer.number"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["raw/answer.factor"],
     plugins = [":number_plugin"],
     prefix = "numbers",
@@ -327,7 +330,7 @@ godot_pack(
 
 godot_export_pack(
     name = "portable_export_rejects_tagged_import",
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     preset = "Portable",
     presets = "export_presets.cfg",
     project = ":tagged_import_project",

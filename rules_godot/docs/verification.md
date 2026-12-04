@@ -5,6 +5,20 @@ its independent study fixtures and public upstream releases supplied the
 contracts and test inputs. The examples below exercise the rules from BUILD
 files. Product checks read actual packaged files or launch the product.
 
+## Fast tests
+
+From the ruleset workspace (`rules_godot/` in Autoload), run:
+
+~~~sh
+bazel test //tests:fast
+~~~
+
+The suite checks the public API, pack data, descriptor and platform staging
+logic, driver requests, and editor and engine helpers. Its editor-launcher
+test starts a stand-in executable. The suite needs no Godot binary or SDK.
+Run `bazel test //tools/tests:gdscript_validation_test` separately to check
+GDScript validation with the pinned stock editor.
+
 ## Follow-up review of 8af01fd
 
 | Finding | Fix | Observed result and reproduction |
@@ -27,7 +41,7 @@ Darwin sandbox. Apple signing used its local strategy.
 bazel test --nocache_test_results --sandbox_base=/tmp/rules-godot-review-sandbox \
   --strategy=GodotImport=darwin-sandbox --strategy=GodotPack=darwin-sandbox \
   --strategy=GodotExportPack=darwin-sandbox \
-  //tools:editor_unit_test //tests/pack:pack_test //tests/api:contract_test \
+  //tools/tests:editor_unit_test //tests/pack:pack_test //tests/api:contract_test \
   //tests/native_symbols:descriptor_test //examples/editor/sidecar:full_test \
   //examples/editor/prepared_export:prepared_test \
   //examples/editor/texture_profile:portable_test //examples/editor/texture_profile:s3tc_test
@@ -108,7 +122,7 @@ test results. All passed.
 
 ~~~sh
 bazel test --nocache_test_results \
-  //tests/api:contract_test //tests/pack:pack_test //tools:editor_unit_test \
+  //tests/api:contract_test //tests/pack:pack_test //tools/tests:editor_unit_test \
   //examples/stock:startup_test //examples/stock:dlc_test \
   //examples/stock/features:feature_test //examples/model:mesh_test \
   //examples/editor:gdunit_test //examples/editor:gut_test \

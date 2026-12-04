@@ -23,7 +23,9 @@ class Selection(dict):
 sys.path.insert(0, str(Path.cwd()))
 detect = runpy.run_path("platform/linuxbsd/detect.py")
 selected = Selection(
-    arch=ARGUMENTS["arch"], CC=ARGUMENTS["CC"], CXX=ARGUMENTS["CXX"],
+    arch=ARGUMENTS["arch"],
+    CC=ARGUMENTS["CC"],
+    CXX=ARGUMENTS["CXX"],
     use_llvm=_text2bool(ARGUMENTS["use_llvm"]),
 )
 try:
@@ -35,5 +37,7 @@ else:
 
 assert selected["CC"] == ARGUMENTS["CC"] and selected["CXX"] == ARGUMENTS["CXX"], selected
 assert selected.extra_suffix == ".llvm"
-env = Environment(CC=selected["CC"], CXX=selected["CXX"], LINK=ARGUMENTS["LINK"], ENV=os.environ)
+env = Environment(
+    CC=selected["CC"], CXX=selected["CXX"], LINK=ARGUMENTS["LINK"], ENV=os.environ
+)
 env.Program("bin/godot.linuxbsd.template_release.x86_64", ["probe.c", "use_probe.cpp"])

@@ -19,14 +19,18 @@ def elf_sections(path):
         if not header.startswith(b"\x7fELF"):
             return None
         endian = {1: "<", 2: ">"}[header[5]]
-        kind, = struct.unpack_from(endian + "H", header, 16)
+        (kind,) = struct.unpack_from(endian + "H", header, 16)
         if kind not in (2, 3):  # ET_EXEC or ET_DYN
             return None
         wide = {1: False, 2: True}[header[4]]
-        table, = struct.unpack_from(endian + ("Q" if wide else "I"), header, 40 if wide else 32)
+        (table,) = struct.unpack_from(
+            endian + ("Q" if wide else "I"), header, 40 if wide else 32
+        )
         if not table:
             return set()
-        stride, count, names = struct.unpack_from(endian + "HHH", header, 58 if wide else 46)
+        stride, count, names = struct.unpack_from(
+            endian + "HHH", header, 58 if wide else 46
+        )
         layout = struct.Struct(endian + ("IIQQQQIIQQ" if wide else "IIIIIIIIII"))
         size = stream.seek(0, 2)
 
@@ -72,30 +76,45 @@ def split(objcopy, stage, release, symbols):
             raise ValueError(f"{relative}: malformed ELF: {error}") from error
         debug_path = None
         if sections and sections & _DWARF_INFO:
-            debug_path = Path("files") / relative.parent / ".debug" / (relative.name + ".debug")
+            debug_path = (
+                Path("files") / relative.parent / ".debug" / (relative.name + ".debug")
+            )
             debug = symbols / debug_path
             debug.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run([objcopy, "--only-keep-debug", source, debug], check=True)
             if not (_DWARF_INFO & (elf_sections(debug) or set())):
-                raise ValueError(f"{relative}: objcopy produced a debug file without DWARF")
+                raise ValueError(
+                    f"{relative}: objcopy produced a debug file without DWARF"
+                )
             debug.chmod(0o644)
-            subprocess.run([
-                objcopy, "--strip-debug", "--remove-section=.gnu_debuglink",
-                f"--add-gnu-debuglink={debug}", source, target,
-            ], check=True)
+            subprocess.run(
+                [
+                    objcopy,
+                    "--strip-debug",
+                    "--remove-section=.gnu_debuglink",
+                    f"--add-gnu-debuglink={debug}",
+                    source,
+                    target,
+                ],
+                check=True,
+            )
             target.chmod(source.stat().st_mode & 0o777)
         else:
             shutil.copy2(source, target)
         if sections is not None:
             with target.open("rb") as binary:
                 sha256 = hashlib.file_digest(binary, "sha256").hexdigest()
-            entries.append(dict(
-                binary=relative.as_posix(),
-                sha256=sha256,
-                debug_file=debug_path.as_posix() if debug_path else None,
-            ))
+            entries.append(
+                dict(
+                    binary=relative.as_posix(),
+                    sha256=sha256,
+                    debug_file=debug_path.as_posix() if debug_path else None,
+                )
+            )
     symbols.mkdir(parents=True, exist_ok=True)
-    (symbols / "manifest.json").write_text(json.dumps({"schema": 1, "binaries": entries}, indent=2) + "\n")
+    (symbols / "manifest.json").write_text(
+        json.dumps({"schema": 1, "binaries": entries}, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ PE_ABIS = {"x86_32": (0x14C, 0x10B), "x86_64": (0x8664, 0x20B), "arm64": (0xAA64
 def _bounded(data, offset, size):
     if offset < 0 or size < 0 or offset + size > len(data):
         raise ValueError("binary table is outside the file")
-    return data[offset:offset + size]
+    return data[offset : offset + size]
 
 
 def _cstring(data, offset):
@@ -40,14 +40,22 @@ def verify_linux_executable(path, abi):
     with Path(path).open("rb") as binary:
         header = binary.read(64)
         if len(header) < 52 or header[:4] != b"\x7fELF" or header[6] != 1:
-            raise ValueError(f"{path}: expected ELF executable for {abi}, found non-ELF input")
+            raise ValueError(
+                f"{path}: expected ELF executable for {abi}, found non-ELF input"
+            )
         endian = {1: "<", 2: ">"}.get(header[5])
         if not endian:
             raise ValueError(f"{path}: invalid ELF byte order")
         kind, machine = struct.unpack_from(endian + "HH", header, 16)
         width = {1: 32, 2: 64}.get(header[4])
-        observed = next((name for name, fmt in ELF_ABIS.items()
-                         if fmt == (machine, width, header[5])), f"machine {machine} ({width}-bit)")
+        observed = next(
+            (
+                name
+                for name, fmt in ELF_ABIS.items()
+                if fmt == (machine, width, header[5])
+            ),
+            f"machine {machine} ({width}-bit)",
+        )
         if observed != abi:
             raise ValueError(f"{path}: expected ELF {abi}, found {observed}")
         if kind not in (2, 3):
@@ -64,10 +72,16 @@ def verify_linux_executable(path, abi):
             if len(record) != size:
                 break
             values = struct.unpack_from(layout, record)
-            flags, start, length = (values[1], values[3], values[6]) if wide else (values[6], values[2], values[5])
+            flags, start, length = (
+                (values[1], values[3], values[6])
+                if wide
+                else (values[6], values[2], values[5])
+            )
             if values[0] == 1 and flags & 1 and start <= entry < start + length and entry:
                 return
-        raise ValueError(f"{path}: no executable ELF load segment contains the entry point")
+        raise ValueError(
+            f"{path}: no executable ELF load segment contains the entry point"
+        )
 
 
 def elf_header(header, abi):
@@ -113,8 +127,14 @@ def _elf(data, abi, symbol):
         _bounded(memoryview(data), start, length)
         for offset in range(start, start + length, size):
             name = struct.unpack_from("<I", data, offset)[0]
-            info, visibility, section_index = struct.unpack_from("<BBH", data, offset + (4 if wide else 12))
-            if info >> 4 not in (1, 2) or info & 15 not in (0, 2, 10):  # GLOBAL/WEAK, NOTYPE/FUNC/IFUNC
+            info, visibility, section_index = struct.unpack_from(
+                "<BBH", data, offset + (4 if wide else 12)
+            )
+            if info >> 4 not in (1, 2) or info & 15 not in (
+                0,
+                2,
+                10,
+            ):  # GLOBAL/WEAK, NOTYPE/FUNC/IFUNC
                 continue
             if visibility & 3 not in (0, 3) or section_index == 0:
                 continue
@@ -151,7 +171,7 @@ def _trie_has_export(data, name):
             edge, offset = _cstring(data, offset)
             child, offset = _uleb(data, offset)
             if edge and name.startswith(edge):
-                name = name[len(edge):]
+                name = name[len(edge) :]
                 offset = child
                 break
         else:
@@ -185,8 +205,13 @@ def _macho(data, abi, symbol):
     if magic not in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
         raise ValueError("expected a 64-bit Mach-O shared library")
     endian = "<" if magic[0] == 0xCF else ">"
-    cpu, subtype, kind, commands, command_bytes = struct.unpack_from(endian + "IIIII", data, 4)
-    if (cpu, subtype & 0xFFFFFF) != MACH_ABIS[abi] or kind not in (6, 8):  # MH_DYLIB, MH_BUNDLE
+    cpu, subtype, kind, commands, command_bytes = struct.unpack_from(
+        endian + "IIIII", data, 4
+    )
+    if (cpu, subtype & 0xFFFFFF) != MACH_ABIS[abi] or kind not in (
+        6,
+        8,
+    ):  # MH_DYLIB, MH_BUNDLE
         raise ValueError(f"Mach-O architecture or library type does not match {abi}")
 
     symbol = b"_" + symbol
@@ -216,7 +241,12 @@ def _macho(data, abi, symbol):
         _bounded(memoryview(data), start, 16 * count)
         for offset in range(start, start + 16 * count, 16):
             name, kind, section = struct.unpack_from(endian + "IBB", data, offset)
-            if kind & 0xF1 == 1 and kind & 0x0E == 0x0E and section and _cstring(strings, name)[0] == symbol:
+            if (
+                kind & 0xF1 == 1
+                and kind & 0x0E == 0x0E
+                and section
+                and _cstring(strings, name)[0] == symbol
+            ):
                 return True
     return False
 
@@ -227,7 +257,9 @@ def _pe(data, abi, symbol):
     header = struct.unpack_from("<I", data, 0x3C)[0]
     if _bounded(data, header, 4) != b"PE\0\0":
         raise ValueError("invalid Windows PE signature")
-    machine, count, _, _, _, optional_size, flags = struct.unpack_from("<HHIIIHH", data, header + 4)
+    machine, count, _, _, _, optional_size, flags = struct.unpack_from(
+        "<HHIIIHH", data, header + 4
+    )
     optional_offset = header + 24
     optional = _bounded(memoryview(data), optional_offset, optional_size)
     magic = struct.unpack_from("<H", optional)[0]
@@ -253,8 +285,12 @@ def _pe(data, abi, symbol):
         raise ValueError("PE address is outside the mapped sections")
 
     exports, _ = mapped(export_rva, 40)
-    _, _, _, _, _, _, funcs, names, func_table, name_table, ordinal_table = struct.unpack_from(
-        "<IIHHIIIIIII", data, exports,
+    _, _, _, _, _, _, funcs, names, func_table, name_table, ordinal_table = (
+        struct.unpack_from(
+            "<IIHHIIIIIII",
+            data,
+            exports,
+        )
     )
     if not names or not funcs:
         return False
@@ -275,7 +311,9 @@ def _pe(data, abi, symbol):
         if not address or export_rva <= address < export_rva + export_size:
             return False  # Empty slot or export forwarded to a different DLL.
         _, section = mapped(address, 1)
-        return bool(struct.unpack_from("<I", data, section + 36)[0] & 0x20000000)  # executable
+        return bool(
+            struct.unpack_from("<I", data, section + 36)[0] & 0x20000000
+        )  # executable
     return False
 
 

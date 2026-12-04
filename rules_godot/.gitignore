@@ -3,5 +3,3 @@ __pycache__/
 examples/stock/upstream/*
 !examples/stock/upstream/BUILD.bazel
 !examples/stock/upstream/macos_product.bzl
-!examples/stock/upstream/stock_editor.sh
-/.rules-work/

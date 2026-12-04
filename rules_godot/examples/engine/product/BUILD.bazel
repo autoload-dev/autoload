@@ -1,6 +1,6 @@
-load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack_test")
+load("@rules_apple//apple:macos.bzl", "macos_application")
 load("//examples/stock/upstream:macos_product.bzl", "MACOS", "macos_pack_file")
 
 godot_apple_link(
@@ -9,25 +9,32 @@ godot_apple_link(
     template = "//examples/engine:probe_template",
 )
 
+_APPS = [
+    ("probe_app", "//examples/engine:probe_pack", []),
+    (
+        "import_app",
+        "//examples/engine:import_pack",
+        ["manual"],
+    ),
+]
+
+[macos_pack_file(
+    name = name,
+    pack = pack,
+) for name, pack, _tags in _APPS]
+
 [
     macos_application(
         name = name,
         bundle_id = "org.example.rulesgodot.engine." + name.replace("_", "-"),
         executable_name = "game",
         minimum_os_version = "13.0",
-        resources = [macos_pack_file(name, pack)],
+        resources = [":" + name + "_pack_resource"],
         tags = tags,
         target_compatible_with = MACOS,
         deps = [":engine_link"],
     )
-    for name, pack, tags in [
-        ("probe_app", "//examples/engine:probe_pack", []),
-        (
-            "import_app",
-            "//examples/engine:import_pack",
-            ["manual"],
-        ),
-    ]
+    for name, _pack, tags in _APPS
 ]
 
 godot_pack_test(
@@ -35,6 +42,7 @@ godot_pack_test(
     app = ":probe_app",
     expect = "expected.json",
     pack = "//examples/engine:probe_pack",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 

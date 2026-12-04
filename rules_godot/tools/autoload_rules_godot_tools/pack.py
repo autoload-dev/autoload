@@ -1,4 +1,5 @@
 """Godot 4.7 standalone PCK v4 and the rules_godot schema-1 inventory."""
+
 import hashlib
 import io
 import json
@@ -18,8 +19,11 @@ def digest(data):
 
 
 def relative(name):
-    if (not isinstance(name, str) or any(c in name for c in ("\\", ":", "\0"))
-            or any(part in ("", ".", "..") for part in name.split("/"))):
+    if (
+        not isinstance(name, str)
+        or any(c in name for c in ("\\", ":", "\0"))
+        or any(part in ("", ".", "..") for part in name.split("/"))
+    ):
         raise ValueError(f"invalid relative path {name!r}")
     return name
 
@@ -54,15 +58,22 @@ def sandbox_roots_for_request(request_path, workspace=None):
     """Locate Bazel's input mirror from the action's own generated request."""
     workspace = workspace or Path.cwd()
     request = Path(os.path.abspath(request_path))
-    if (workspace.parent.name != "execroot" or not request.is_relative_to(workspace / "bazel-out")
-            or not request.is_symlink()):
+    if (
+        workspace.parent.name != "execroot"
+        or not request.is_relative_to(workspace / "bazel-out")
+        or not request.is_symlink()
+    ):
         return None
     relative_request = request.relative_to(workspace)
     target = Path(os.path.abspath(request.parent / request.readlink()))
-    if target.parts[-len(relative_request.parts):] != relative_request.parts:
+    if target.parts[-len(relative_request.parts) :] != relative_request.parts:
         return None
     origin = target.parents[len(relative_request.parts) - 1]
-    if origin == workspace or origin.parent.name != "execroot" or origin.name != workspace.name:
+    if (
+        origin == workspace
+        or origin.parent.name != "execroot"
+        or origin.name != workspace.name
+    ):
         return None
     return workspace, origin
 
@@ -73,7 +84,9 @@ def _is_bazel_link(link, expected, origin, mode_check):
     if expected is None or (link.parent / link.readlink()) != expected:
         return False
     try:
-        return mode_check(expected.lstat().st_mode) and expected.resolve().is_relative_to(origin.resolve())
+        return mode_check(expected.lstat().st_mode) and expected.resolve().is_relative_to(
+            origin.resolve()
+        )
     except (OSError, RuntimeError):
         return False
 
@@ -94,7 +107,10 @@ def tree_files(tree, sandbox_roots=None):
         mode = member.lstat().st_mode
         rel = member.relative_to(tree)
         if stat.S_ISREG(mode) or (
-            stat.S_ISLNK(mode) and _is_bazel_link(member, origin / rel if origin else None, origin, stat.S_ISREG)
+            stat.S_ISLNK(mode)
+            and _is_bazel_link(
+                member, origin / rel if origin else None, origin, stat.S_ISREG
+            )
         ):
             files.add(rel.as_posix())
         elif not stat.S_ISDIR(mode):
@@ -102,24 +118,44 @@ def tree_files(tree, sandbox_roots=None):
     return files
 
 
-def manifest_entries(tree, manifest_path, owner, *, processed_import=False, sandbox_roots=None):
+def _string_list(items, *, nonempty=False):
+    return (
+        isinstance(items, list)
+        and (items or not nonempty)
+        and all(isinstance(item, str) and item.strip() for item in items)
+        and len(set(items)) == len(items)
+    )
+
+
+def manifest_entries(
+    tree, manifest_path, owner, *, processed_import=False, sandbox_roots=None
+):
     """Read the schema-1 tree contract shared by pack and authoring views."""
     try:
         manifest = _load_json(manifest_path)
     except (OSError, ValueError) as error:
         raise ValueError(f"{owner}: tree manifest {error}") from error
     try:
-        if (not isinstance(manifest, dict) or type(manifest.get("schema")) is not int
-                or manifest["schema"] != 1 or not isinstance(manifest.get("entries"), list)):
+        if (
+            not isinstance(manifest, dict)
+            or type(manifest.get("schema")) is not int
+            or manifest["schema"] != 1
+            or not isinstance(manifest.get("entries"), list)
+        ):
             raise ValueError("expected a schema-1 tree manifest with an entries array")
         actual = tree_files(tree, sandbox_roots)
         seen, destinations = set(), set()
         for entry in manifest["entries"]:
-            if not isinstance(entry, dict) or not {"file", "path", "sha256"} <= entry.keys():
+            if (
+                not isinstance(entry, dict)
+                or not {"file", "path", "sha256"} <= entry.keys()
+            ):
                 raise ValueError(f"invalid manifest entry: {entry!r}")
             name, dest = relative(entry["file"]), uri(entry["path"])
             if name in seen or dest in destinations:
-                raise ValueError(f"duplicate asset tree member or resource URI: {name} -> {dest}")
+                raise ValueError(
+                    f"duplicate asset tree member or resource URI: {name} -> {dest}"
+                )
             if name not in actual:
                 raise ValueError(f"missing asset tree member: {name} -> {dest}")
             src = tree / name
@@ -128,9 +164,12 @@ def manifest_entries(tree, manifest_path, owner, *, processed_import=False, sand
                 raise ValueError(f"manifest SHA-256 disagrees for {name} -> {dest}")
             replace = entry.get("replaces")
             if "replaces" in entry and (
-                    not processed_import or not dest.endswith(".import")
-                    or not isinstance(replace, dict) or not _valid_hash(replace.get("sha256"))
-                    or not _string_list(replace.get("owners"), nonempty=True)):
+                not processed_import
+                or not dest.endswith(".import")
+                or not isinstance(replace, dict)
+                or not _valid_hash(replace.get("sha256"))
+                or not _string_list(replace.get("owners"), nonempty=True)
+            ):
                 raise ValueError(f"invalid import replacement at {dest}")
             seen.add(name)
             destinations.add(dest)
@@ -153,8 +192,11 @@ def collect(request, *, sandbox_roots=None):
         add(entry["path"], Path(entry["file"]), entry["owner"])
     for item in request["manifests"]:
         for dest, src, _, replace in manifest_entries(
-            Path(item["tree"]), item["manifest"], item["owner"],
-            processed_import=item.get("processed_import", False), sandbox_roots=sandbox_roots,
+            Path(item["tree"]),
+            item["manifest"],
+            item["owner"],
+            processed_import=item.get("processed_import", False),
+            sandbox_roots=sandbox_roots,
         ):
             if replace is not None:
                 replacements.setdefault(dest, []).append((src, replace))
@@ -173,9 +215,11 @@ def collect(request, *, sandbox_roots=None):
                         if not labels:
                             del entries[source]
         if len(entries) != 1:
-            details = ", ".join(f"{sorted(labels)} ({file})" for file, labels in entries.items())
+            details = ", ".join(
+                f"{sorted(labels)} ({file})" for file, labels in entries.items()
+            )
             raise ValueError(f"duplicate ownership for {dest}: {details}")
-        (files[dest], labels), = entries.items()
+        ((files[dest], labels),) = entries.items()
         owners[dest] = sorted(labels)
     return files, owners
 
@@ -189,7 +233,9 @@ def write_pck(path, payloads):
             name = uri(path)[6:].encode()
             name += bytes(-len(name) % 4)
             directory += struct.pack("<I", len(name)) + name
-            directory += struct.pack("<QQ16sI", stream.tell() - 128, len(data), hashlib.md5(data).digest(), 0)
+            directory += struct.pack(
+                "<QQ16sI", stream.tell() - 128, len(data), hashlib.md5(data).digest(), 0
+            )
             stream.write(data)
             stream.write(bytes(-stream.tell() % 32))
         offset = stream.tell()
@@ -211,21 +257,30 @@ def inspect_pck(path):
     stream = io.BytesIO(payload)
     stream.seek(index)
     entries = {}
-    count, = struct.unpack("<I", stream.read(4))
+    (count,) = struct.unpack("<I", stream.read(4))
     if count > (len(payload) - index - 4) // 40:
         raise ValueError(f"{path}: impossible pack directory count {count}")
     for _ in range(count):
         try:
-            size, = struct.unpack("<I", stream.read(4))
+            (size,) = struct.unpack("<I", stream.read(4))
             if size < 4 or size % 4:
                 raise ValueError(f"{path}: invalid pack resource path length {size}")
-            resource = uri("res://" + stream.read(size).rstrip(b"\0").decode().removeprefix("res://"))
-            start, length, checksum, record_flags = struct.unpack("<QQ16sI", stream.read(36))
+            resource = uri(
+                "res://" + stream.read(size).rstrip(b"\0").decode().removeprefix("res://")
+            )
+            start, length, checksum, record_flags = struct.unpack(
+                "<QQ16sI", stream.read(36)
+            )
         except (struct.error, UnicodeError) as error:
             raise ValueError(f"{path}: invalid pack directory record") from error
-        data = payload[base + start:base + start + length]
-        if (record_flags or start + length > index - base or len(data) != length
-                or hashlib.md5(data).digest() != checksum or resource in entries):
+        data = payload[base + start : base + start + length]
+        if (
+            record_flags
+            or start + length > index - base
+            or len(data) != length
+            or hashlib.md5(data).digest() != checksum
+            or resource in entries
+        ):
             raise ValueError(f"{path}: invalid PCK record for {resource}")
         entries[resource] = data
     return entries
@@ -233,7 +288,7 @@ def inspect_pck(path):
 
 _UID_ALPHABET = "abcdefghijklmnopqrstuvwxy012345678"
 _CFG_STRING = r'"(?:\\.|[^"\\])*"'
-_RESOURCE_ATTR = re.compile(r'(\w+)\s*=\s*(' + _CFG_STRING + ')')
+_RESOURCE_ATTR = re.compile(r"(\w+)\s*=\s*(" + _CFG_STRING + ")")
 # Recognize strings and comments before inspecting code tokens. This is a
 # scanner for literal dependency edges, not a GDScript parser.
 _GD_TOKEN = re.compile(
@@ -275,15 +330,25 @@ def _literal(token):
     width = 3 if token.startswith(quote * 3) else 1
     inner = token[width:-width]
     # JSON handles the shared escapes. Godot also allows escaping apostrophes.
-    escaped = re.sub(r"""\\.|["\n\r\t]""", lambda m: {
-        r"\'": "'", '"': r'\"', "\n": r"\n", "\r": r"\r", "\t": r"\t",
-    }.get(m[0], m[0]), inner)
+    escaped = re.sub(
+        r"""\\.|["\n\r\t]""",
+        lambda m: {
+            r"\'": "'",
+            '"': r"\"",
+            "\n": r"\n",
+            "\r": r"\r",
+            "\t": r"\t",
+        }.get(m[0], m[0]),
+        inner,
+    )
     return json.loads('"' + escaped + '"')
 
 
 def _script_address(value, script):
     if not value.startswith(("res://", "uid://")):
-        value = "res://" + posixpath.normpath(posixpath.join(posixpath.dirname(script[6:]), value))
+        value = "res://" + posixpath.normpath(
+            posixpath.join(posixpath.dirname(script[6:]), value)
+        )
     return _address(value)
 
 
@@ -299,21 +364,28 @@ def _class_base(expression):
 
 
 def _gd_symbols(text, path):
-    tokens = [m for m in _GD_TOKEN.finditer(text) if m.lastgroup not in ("space", "comment")]
+    tokens = [
+        m for m in _GD_TOKEN.finditer(text) if m.lastgroup not in ("space", "comment")
+    ]
     references = []
     declaration = {}
     base = None
     for i, token in enumerate(tokens):
         word = token[0]
-        if word in ("class_name", "extends", "@") and token.start() == text.rfind("\n", 0, token.start()) + 1:
-            line = text[token.start():].partition("\n")[0]
-            if word == "class_name" and (match := re.match(r"class_name\s+([^\W\d]\w*)", line)):
+        if (
+            word in ("class_name", "extends", "@")
+            and token.start() == text.rfind("\n", 0, token.start()) + 1
+        ):
+            line = text[token.start() :].partition("\n")[0]
+            if word == "class_name" and (
+                match := re.match(r"class_name\s+([^\W\d]\w*)", line)
+            ):
                 declaration["class"] = match[1]
-                inline_base = re.match(r"\s+extends\b", line[match.end():])
+                inline_base = re.match(r"\s+extends\b", line[match.end() :])
                 if inline_base:
-                    base = _class_base(line[match.end() + inline_base.end():])
+                    base = _class_base(line[match.end() + inline_base.end() :])
             elif word == "extends":
-                base = _class_base(line[len("extends"):])
+                base = _class_base(line[len("extends") :])
             elif word == "@":
                 if re.match(r"@tool\b", line):
                     declaration["is_tool"] = True
@@ -321,16 +393,27 @@ def _gd_symbols(text, path):
                     declaration["is_abstract"] = True
                 if match := re.match(r"@icon\(\s*(" + _CFG_STRING + r")\s*\)", line):
                     declaration["icon"] = _literal(match[1])
-        if (word == "preload" and i + 3 < len(tokens)
-                and (i == 0 or tokens[i - 1][0] != ".")
-                and tokens[i + 1][0] == "(" and tokens[i + 2].lastgroup == "string" and tokens[i + 3][0] == ")"):
+        if (
+            word == "preload"
+            and i + 3 < len(tokens)
+            and (i == 0 or tokens[i - 1][0] != ".")
+            and tokens[i + 1][0] == "("
+            and tokens[i + 2].lastgroup == "string"
+            and tokens[i + 3][0] == ")"
+        ):
             name = _script_address(_literal(tokens[i + 2][0]), path)
             references.append(dict(source=path, path=name, kind="static"))
     if base and base[0] == "path":
-        references.append(dict(source=path, path=_script_address(base[1], path), kind="static"))
+        references.append(
+            dict(source=path, path=_script_address(base[1], path), kind="static")
+        )
     if "class" in declaration:
-        declaration = dict({"base": "RefCounted", "icon": "", "is_tool": False, "is_abstract": False},
-                           **declaration, path=path, language="GDScript")
+        declaration = dict(
+            {"base": "RefCounted", "icon": "", "is_tool": False, "is_abstract": False},
+            **declaration,
+            path=path,
+            language="GDScript",
+        )
     else:
         declaration = None
     return declaration, references, base
@@ -361,10 +444,40 @@ def _settings(text):
     section = ""
     for line in text.splitlines():
         line = line.strip()
-        if line.startswith("[") and (match := re.fullmatch(r"\[([^\]]+)\]\s*(?:[;#].*)?", line)):
+        if line.startswith("[") and (
+            match := re.fullmatch(r"\[([^\]]+)\]\s*(?:[;#].*)?", line)
+        ):
             section = match[1]
-        elif match := re.match(r'([^;#=]+?)\s*=\s*(' + _CFG_STRING + r')(?=\s*(?:[;#]|$))', line):
+        elif match := re.match(
+            r"([^;#=]+?)\s*=\s*(" + _CFG_STRING + r")(?=\s*(?:[;#]|$))", line
+        ):
             yield section, match[1].strip(), _literal(match[2])
+
+
+def _resource_symbols(text, path):
+    """Read the UID and external resource references from a text scene or resource."""
+    uid = None
+    references = []
+    for line in text.splitlines():
+        line = line.lstrip()
+        if not line.startswith(("[gd_scene ", "[gd_resource ", "[ext_resource ")):
+            continue
+        attrs = {name: _literal(value) for name, value in _RESOURCE_ATTR.findall(line)}
+        if line.startswith("[ext_resource "):
+            if "path" not in attrs and "uid" not in attrs:
+                raise ValueError(f"{path}: ext_resource must declare a path or UID")
+            row = dict(
+                source=path,
+                path=_address(attrs.get("path", attrs.get("uid"))),
+                kind="static",
+            )
+            if "uid" in attrs and "path" in attrs:
+                _uid_number(attrs["uid"])
+                row["uid"] = attrs["uid"]
+            references.append(row)
+        elif "uid" in attrs:
+            uid = attrs["uid"]
+    return uid, references
 
 
 def symbols(payloads):
@@ -379,23 +492,10 @@ def symbols(payloads):
         if ext == "uid":
             uid, owner = text.strip(), path[:-4]
         elif ext in ("tscn", "tres"):
-            for line in text.splitlines():
-                line = line.lstrip()
-                if not line.startswith(("[gd_scene ", "[gd_resource ", "[ext_resource ")):
-                    continue
-                attrs = {name: _literal(value) for name, value in _RESOURCE_ATTR.findall(line)}
-                if line.startswith("[ext_resource "):
-                    if "path" not in attrs and "uid" not in attrs:
-                        raise ValueError(f"{path}: ext_resource must declare a path or UID")
-                    row = dict(source=path, path=_address(attrs.get("path", attrs.get("uid"))), kind="static")
-                    if "uid" in attrs and "path" in attrs:
-                        _uid_number(attrs["uid"])
-                        row["uid"] = attrs["uid"]
-                    references.append(row)
-                elif "uid" in attrs:
-                    uid = attrs["uid"]
+            uid, refs = _resource_symbols(text, path)
+            references.extend(refs)
         elif ext in ("import", "remap"):
-            owner = path[:-(len(ext) + 1)]
+            owner = path[: -(len(ext) + 1)]
             for section, key, value in _settings(text):
                 if section == "remap" and key == "uid":
                     uid = value
@@ -407,13 +507,23 @@ def symbols(payloads):
             if decl:
                 name = decl["class"]
                 if name in classes:
-                    raise ValueError(f"global class {name} in {path} and {classes[name]['path']}")
+                    raise ValueError(
+                        f"global class {name} in {path} and {classes[name]['path']}"
+                    )
                 classes[name] = decl
         elif path == "res://project.godot":
             for section, key, value in _settings(text):
-                if ((section == "application" and (key == "run/main_scene" or key.startswith("run/main_scene.")))
-                        or section in ("autoload", "autoload_prepend")):
-                    references.append(dict(source=path, path=_address(value.removeprefix("*")), kind="static"))
+                if (
+                    section == "application"
+                    and (key == "run/main_scene" or key.startswith("run/main_scene."))
+                ) or section in ("autoload", "autoload_prepend"):
+                    references.append(
+                        dict(
+                            source=path,
+                            path=_address(value.removeprefix("*")),
+                            kind="static",
+                        )
+                    )
         if uid is not None:
             _uid_number(uid)
             if uid in uids and uids[uid] != owner:
@@ -432,7 +542,7 @@ def _cache_symbols(payloads):
     if cache is not None:
         stream = io.BytesIO(cache)
         try:
-            count, = struct.unpack("<I", stream.read(4))
+            (count,) = struct.unpack("<I", stream.read(4))
             for _ in range(count):
                 number, size = struct.unpack("<QI", stream.read(12))
                 path = stream.read(size)
@@ -453,7 +563,7 @@ def _cache_symbols(payloads):
         # The exporter writes Array[Dictionary] and StringName literals.
         data = raw.decode().strip().removeprefix("list=").strip()
         if data.startswith("Array[Dictionary](") and data.endswith(")"):
-            data = data[len("Array[Dictionary]("):-1]
+            data = data[len("Array[Dictionary](") : -1]
         rows = json.loads(re.sub(r'([:,]\s*)&"', r'\1"', data))
         if not isinstance(rows, list):
             raise ValueError("invalid global class cache")
@@ -466,54 +576,6 @@ def _cache_symbols(payloads):
     return uids, classes
 
 
-def inventory_for(payloads, owners, profile, requires, *, validate_ownership=True, scanned=None):
-    validate_capability_ids(requires)
-    validate_profile(profile)
-    if scanned is None:
-        uids, classes, refs = symbols(payloads)
-    else:
-        uids, classes, refs = scanned
-        uids, classes = dict(uids), dict(classes)
-    cached_uids, cached_classes = _cache_symbols(payloads)
-    for uid, path in cached_uids.items():
-        if uid in uids and uids[uid] != path:
-            raise ValueError(f"UID cache disagrees with source: {uid} in {path} and {uids[uid]}")
-    for name, row in cached_classes.items():
-        if name in classes and classes[name]["path"] != row["path"]:
-            raise ValueError(f"class cache disagrees with source: {name}")
-    uids.update(cached_uids)
-    classes.update(cached_classes)
-    if validate_ownership:
-        _validate_symbols(payloads, uids, classes)
-    return dict(schema=1, profile=profile, entries=[
-        dict(path=p, size=len(b), sha256=digest(b), owners=sorted(owners[p]))
-        for p, b in sorted(payloads.items())
-    ], uids=uids, global_classes=classes, requires=sorted(set(requires)), references=refs)
-
-
-def base_metadata(uids, classes, extensions):
-    cache = bytearray(struct.pack("<I", len(uids)))
-    ids = set()
-    for uid, path in sorted(uids.items()):
-        number = _uid_number(uid)
-        if number in ids or number >= 2**63:
-            raise ValueError(f"duplicate or out of range numeric UID {uid}")
-        ids.add(number)
-        encoded = path.encode()
-        cache += struct.pack("<QI", number, len(encoded)) + encoded
-    metadata = {".godot/uid_cache.bin": bytes(cache), ".godot/global_script_class_cache.cfg":
-                ("list=" + json.dumps([classes[k] for k in sorted(classes)], ensure_ascii=False) + "\n").encode()}
-    if extensions:
-        metadata[".godot/extension_list.cfg"] = ("\n".join(sorted(extensions)) + "\n").encode()
-    return metadata
-
-
-def _string_list(items, *, nonempty=False):
-    return (isinstance(items, list) and (items or not nonempty)
-            and all(isinstance(item, str) and item.strip() for item in items)
-            and len(set(items)) == len(items))
-
-
 def validate_capability_ids(items):
     if not isinstance(items, list):
         raise ValueError("requires must be an array of capability IDs")
@@ -523,49 +585,31 @@ def validate_capability_ids(items):
 
 
 def validate_profile(profile):
-    if (not isinstance(profile, dict) or set(profile) != {"script_mode", "feature_tags", "texture_formats"}
-            or profile["script_mode"] not in ("text", "bytecode")
-            or not _string_list(profile["feature_tags"]) or not _string_list(profile["texture_formats"])):
+    if (
+        not isinstance(profile, dict)
+        or set(profile) != {"script_mode", "feature_tags", "texture_formats"}
+        or profile["script_mode"] not in ("text", "bytecode")
+        or not _string_list(profile["feature_tags"])
+        or not _string_list(profile["texture_formats"])
+    ):
         raise ValueError(f"invalid content profile: {profile!r}")
-    unknown = set(profile["texture_formats"]) - DESKTOP_TEXTURE_FORMATS - MOBILE_TEXTURE_FORMATS
+    unknown = (
+        set(profile["texture_formats"]) - DESKTOP_TEXTURE_FORMATS - MOBILE_TEXTURE_FORMATS
+    )
     if unknown:
         allowed = ", ".join(sorted(DESKTOP_TEXTURE_FORMATS | MOBILE_TEXTURE_FORMATS))
-        raise ValueError(f"unsupported texture_formats {sorted(unknown)}. Choose from {allowed}.")
+        raise ValueError(
+            f"unsupported texture_formats {sorted(unknown)}. Choose from {allowed}."
+        )
     for tag in profile["feature_tags"]:
-        if tag != tag.strip() or "," in tag or any(ord(char) < 32 or ord(char) == 127 for char in tag):
-            raise ValueError(f"Godot feature tag cannot be represented in _custom_features: {tag!r}")
-
-
-
-def _project_feature_tags(data, tags):
-    text = data.decode("utf-8-sig")
-    first_section = re.search(r"(?m)^[^\S\r\n]*\[", text)
-    header = text[:first_section.start()] if first_section else text
-    declarations = re.findall(r"(?m)^[^\S\r\n]*_custom_features[^\S\r\n]*=", header)
-    if declarations:
-        values = [value for section, key, value in _settings(header) if key == "_custom_features"]
-        declared_tags = values[0].split(",") if len(values) == 1 and values[0] else []
-        if len(declarations) != 1 or len(values) != 1 or sorted(declared_tags) != sorted(tags):
-            raise ValueError("project.godot _custom_features conflicts with the pack profile")
-        return data
-    if not tags:
-        return data
-    # Godot reads _custom_features from the root section as a single string.
-    newline = b"\r\n" if b"\r\n" in data else b"\n"
-    position = len(header.encode("utf-8")) + (3 if data.startswith(b"\xef\xbb\xbf") else 0)
-    prefix = data[:position]
-    if header and not prefix.endswith(b"\n"):
-        prefix += newline
-    declaration = "_custom_features=" + json.dumps(",".join(sorted(tags)), ensure_ascii=False)
-    return prefix + declaration.encode("utf-8") + newline + data[position:]
-
-def _logical_namespace(paths):
-    logical_paths = set(paths)
-    for path in paths:
-        for ending in (".import", ".remap"):
-            if path.endswith(ending):
-                logical_paths.add(path.removesuffix(ending))
-    return logical_paths
+        if (
+            tag != tag.strip()
+            or "," in tag
+            or any(ord(char) < 32 or ord(char) == 127 for char in tag)
+        ):
+            raise ValueError(
+                f"Godot feature tag cannot be represented in _custom_features: {tag!r}"
+            )
 
 
 def _has_resource(paths, path):
@@ -586,21 +630,143 @@ def _validate_symbols(paths, uids, classes):
         reverse[path] = uid
     owned = {}
     for name, row in classes.items():
-        if (not isinstance(row, dict)
-                or not all(isinstance(row.get(key), str) for key in ("class", "base", "path", "language", "icon"))
-                or not isinstance(name, str) or not re.fullmatch(r"[^\W\d]\w*", name)
-                or row["class"] != name or not row["language"]
-                or type(row.get("is_tool")) is not bool or type(row.get("is_abstract")) is not bool):
+        if (
+            not isinstance(row, dict)
+            or not all(
+                isinstance(row.get(key), str)
+                for key in ("class", "base", "path", "language", "icon")
+            )
+            or not isinstance(name, str)
+            or not re.fullmatch(r"[^\W\d]\w*", name)
+            or row["class"] != name
+            or not row["language"]
+            or type(row.get("is_tool")) is not bool
+            or type(row.get("is_abstract")) is not bool
+        ):
             raise ValueError(f"invalid global class metadata for {name!r}")
         path = uri(row["path"])
-        if (row["language"] == "GDScript" and not path.endswith((".gd", ".gdc"))) or not _has_resource(paths, path):
+        if (
+            row["language"] == "GDScript" and not path.endswith((".gd", ".gdc"))
+        ) or not _has_resource(paths, path):
             raise ValueError(f"global class {name} has no owned script at {path}")
         if path in owned:
-            raise ValueError(f"multiple global classes for {path}: {owned[path]} and {name}")
+            raise ValueError(
+                f"multiple global classes for {path}: {owned[path]} and {name}"
+            )
         owned[path] = name
 
 
-def validate_references(refs, paths, uids, *, allow_external=False, owners=None, missing_hint=""):
+def inventory_for(
+    payloads, owners, profile, requires, *, validate_ownership=True, scanned=None
+):
+    validate_capability_ids(requires)
+    validate_profile(profile)
+    if scanned is None:
+        uids, classes, refs = symbols(payloads)
+    else:
+        uids, classes, refs = scanned
+        uids, classes = dict(uids), dict(classes)
+    cached_uids, cached_classes = _cache_symbols(payloads)
+    for uid, path in cached_uids.items():
+        if uid in uids and uids[uid] != path:
+            raise ValueError(
+                f"UID cache disagrees with source: {uid} in {path} and {uids[uid]}"
+            )
+    for name, row in cached_classes.items():
+        if name in classes and classes[name]["path"] != row["path"]:
+            raise ValueError(f"class cache disagrees with source: {name}")
+    uids.update(cached_uids)
+    classes.update(cached_classes)
+    if validate_ownership:
+        _validate_symbols(payloads, uids, classes)
+    return dict(
+        schema=1,
+        profile=profile,
+        entries=[
+            dict(path=p, size=len(b), sha256=digest(b), owners=sorted(owners[p]))
+            for p, b in sorted(payloads.items())
+        ],
+        uids=uids,
+        global_classes=classes,
+        requires=sorted(set(requires)),
+        references=refs,
+    )
+
+
+def base_metadata(uids, classes, extensions):
+    cache = bytearray(struct.pack("<I", len(uids)))
+    ids = set()
+    for uid, path in sorted(uids.items()):
+        number = _uid_number(uid)
+        if number in ids or number >= 2**63:
+            raise ValueError(f"duplicate or out of range numeric UID {uid}")
+        ids.add(number)
+        encoded = path.encode()
+        cache += struct.pack("<QI", number, len(encoded)) + encoded
+    metadata = {
+        ".godot/uid_cache.bin": bytes(cache),
+        ".godot/global_script_class_cache.cfg": (
+            "list="
+            + json.dumps([classes[k] for k in sorted(classes)], ensure_ascii=False)
+            + "\n"
+        ).encode(),
+    }
+    if extensions:
+        metadata[".godot/extension_list.cfg"] = (
+            "\n".join(sorted(extensions)) + "\n"
+        ).encode()
+    return metadata
+
+
+def _project_feature_tags(data, tags):
+    text = data.decode("utf-8-sig")
+    first_section = re.search(r"(?m)^[^\S\r\n]*\[", text)
+    header = text[: first_section.start()] if first_section else text
+    declarations = re.findall(r"(?m)^[^\S\r\n]*_custom_features[^\S\r\n]*=", header)
+    if declarations:
+        values = [
+            value
+            for section, key, value in _settings(header)
+            if key == "_custom_features"
+        ]
+        declared_tags = values[0].split(",") if len(values) == 1 and values[0] else []
+        if (
+            len(declarations) != 1
+            or len(values) != 1
+            or sorted(declared_tags) != sorted(tags)
+        ):
+            raise ValueError(
+                "project.godot _custom_features conflicts with the pack profile"
+            )
+        return data
+    if not tags:
+        return data
+    # Godot reads _custom_features from the root section as a single string.
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    position = len(header.encode("utf-8")) + (
+        3 if data.startswith(b"\xef\xbb\xbf") else 0
+    )
+    prefix = data[:position]
+    if header and not prefix.endswith(b"\n"):
+        prefix += newline
+    declaration = "_custom_features=" + json.dumps(
+        ",".join(sorted(tags)), ensure_ascii=False
+    )
+    return prefix + declaration.encode("utf-8") + newline + data[position:]
+
+
+def _logical_namespace(paths):
+    logical_paths = set(paths)
+    for path in paths:
+        for ending in (".import", ".remap"):
+            if path.endswith(ending):
+                logical_paths.add(path.removesuffix(ending))
+    return logical_paths
+
+
+def validate_references(
+    refs, paths, uids, *, allow_external=False, owners=None, missing_hint=""
+):
     if not isinstance(refs, list):
         raise ValueError("invalid inventory reference list")
     for row in refs:
@@ -616,7 +782,9 @@ def validate_references(refs, paths, uids, *, allow_external=False, owners=None,
             uri(path)
             resolved = uids.get(uid)
             if resolved is not None and resolved != path and _has_resource(paths, path):
-                raise ValueError(f"{source}: {uid} resolves to {resolved}, but path names {path}")
+                raise ValueError(
+                    f"{source}: {uid} resolves to {resolved}, but path names {path}"
+                )
             if resolved is not None and not _has_resource(paths, path):
                 path = resolved
         if path.startswith("uid://"):
@@ -635,10 +803,15 @@ def validate_references(refs, paths, uids, *, allow_external=False, owners=None,
 def read_inventory(path):
     data = _load_json(path)
     try:
-        if (not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1
-                or not _valid_hash(data.get("pck_sha256")) or not isinstance(data.get("entries"), list)
-                or not _string_list(data.get("requires"))
-                or ("against" in data and not _valid_hash(data["against"]))):
+        if (
+            not isinstance(data, dict)
+            or type(data.get("schema")) is not int
+            or data["schema"] != 1
+            or not _valid_hash(data.get("pck_sha256"))
+            or not isinstance(data.get("entries"), list)
+            or not _string_list(data.get("requires"))
+            or ("against" in data and not _valid_hash(data["against"]))
+        ):
             raise ValueError("invalid schema-1 header")
         validate_profile(data.get("profile"))
         names = set()
@@ -646,12 +819,19 @@ def read_inventory(path):
             if not isinstance(row, dict):
                 raise ValueError(f"invalid inventory entry: {row!r}")
             name = uri(row.get("path"))
-            if (name in names or not _valid_hash(row.get("sha256")) or type(row.get("size")) is not int
-                    or row["size"] < 0 or not _string_list(row.get("owners"), nonempty=True)):
+            if (
+                name in names
+                or not _valid_hash(row.get("sha256"))
+                or type(row.get("size")) is not int
+                or row["size"] < 0
+                or not _string_list(row.get("owners"), nonempty=True)
+            ):
                 raise ValueError(f"invalid inventory entry {name}")
             names.add(name)
         _validate_symbols(names, data.get("uids"), data.get("global_classes"))
-        validate_references(data.get("references"), names, data["uids"], allow_external="against" in data)
+        validate_references(
+            data.get("references"), names, data["uids"], allow_external="against" in data
+        )
     except ValueError as error:
         raise ValueError(f"invalid inventory {path}: {error}") from error
     return data
@@ -664,7 +844,9 @@ def pack(request, *, sandbox_roots=None):
     validate_capability_ids(request["requires"])
     payloads = {p: f.read_bytes() for p, f in files.items()}
     if profile["script_mode"] == "bytecode" and any(p.endswith(".gd") for p in files):
-        raise ValueError("bytecode from source scripts requires godot_export_pack and the matching script export preset")
+        raise ValueError(
+            "bytecode from source scripts requires godot_export_pack and the matching script export preset"
+        )
     uids, classes, refs = symbols(payloads)
     available = set(files)
     _validate_symbols(available, uids, classes)
@@ -674,11 +856,14 @@ def pack(request, *, sandbox_roots=None):
         prior = read_inventory(against)
         if "against" in prior:
             raise ValueError("against must name a base inventory, not a DLC inventory")
-        if not {"res://project.godot", "res://project.binary"}.intersection(e["path"] for e in prior["entries"]):
+        if not {"res://project.godot", "res://project.binary"}.intersection(
+            e["path"] for e in prior["entries"]
+        ):
             raise ValueError("released base inventory does not contain project settings")
         fields = ("feature_tags", "texture_formats")
-        if (prior["profile"]["script_mode"] != profile["script_mode"]
-                or any(set(prior["profile"][key]) != set(profile[key]) for key in fields)):
+        if prior["profile"]["script_mode"] != profile["script_mode"] or any(
+            set(prior["profile"][key]) != set(profile[key]) for key in fields
+        ):
             raise ValueError("DLC profile differs from base inventory")
         base_paths = {e["path"] for e in prior["entries"]}
         collisions = (
@@ -687,7 +872,9 @@ def pack(request, *, sandbox_roots=None):
             | (prior["global_classes"].keys() & classes)
         )
         if collisions:
-            raise ValueError(f"DLC overrides existing paths or symbols: {sorted(collisions)}")
+            raise ValueError(
+                f"DLC overrides existing paths or symbols: {sorted(collisions)}"
+            )
         if any(p in available for p in ("res://project.godot", "res://project.binary")):
             raise ValueError("DLC cannot introduce project settings")
         available.update(base_paths)
@@ -695,7 +882,9 @@ def pack(request, *, sandbox_roots=None):
         # 4.7 reloads these two shared indices on mount. Emit an index only
         # when extending it; rebuilding from the released inventory preserves
         # the base lookups even for a fresh read of the metadata file.
-        merged = base_metadata(dict(prior["uids"], **uids), dict(prior["global_classes"], **classes), [])
+        merged = base_metadata(
+            dict(prior["uids"], **uids), dict(prior["global_classes"], **classes), []
+        )
         if uids:
             dest = "res://.godot/uid_cache.bin"
             payloads[dest], owners[dest] = merged[dest[6:]], ["rules_godot"]
@@ -706,8 +895,12 @@ def pack(request, *, sandbox_roots=None):
         if "res://project.godot" not in files:
             raise ValueError("missing project.godot")
         config = "res://project.godot"
-        payloads[config] = _project_feature_tags(payloads[config], profile["feature_tags"])
-        for name, data in base_metadata(uids, classes, [p for p in files if p.endswith(".gdextension")]).items():
+        payloads[config] = _project_feature_tags(
+            payloads[config], profile["feature_tags"]
+        )
+        for name, data in base_metadata(
+            uids, classes, [p for p in files if p.endswith(".gdextension")]
+        ).items():
             dest = "res://" + name
             if dest in payloads:
                 raise ValueError(f"reserved pack metadata path: {dest}")
@@ -721,13 +914,31 @@ def pack(request, *, sandbox_roots=None):
     validate_references(refs, available, visible_uids, owners=owners, missing_hint=hint)
     if spec := request.get("validation"):
         from autoload_rules_godot_tools.content_validation import ContentValidation
+
         validation = ContentValidation(spec)
-        validation.dependencies(owners, payloads.__getitem__, scanned=(uids, classes, refs))
-        validation.scripts(owners, spec.get("editor"), payloads=payloads, base_inventory=prior if against else None, bindings=spec.get("bindings", ()))
+        validation.dependencies(
+            owners, payloads.__getitem__, scanned=(uids, classes, refs)
+        )
+        validation.scripts(
+            owners,
+            spec.get("editor"),
+            payloads=payloads,
+            base_inventory=prior if against else None,
+            bindings=spec.get("bindings", ()),
+        )
         validation.finish()
-    inventory = inventory_for(payloads, owners, profile, request["requires"], validate_ownership=not against, scanned=(uids, classes, refs))
+    inventory = inventory_for(
+        payloads,
+        owners,
+        profile,
+        request["requires"],
+        validate_ownership=not against,
+        scanned=(uids, classes, refs),
+    )
     if against:
         inventory.update(against=prior["pck_sha256"], uids=uids, global_classes=classes)
     write_pck(request["pck"], payloads)
     inventory["pck_sha256"] = digest(Path(request["pck"]).read_bytes())
-    Path(request["inventory"]).write_text(json.dumps(inventory, sort_keys=True, indent=2) + "\n")
+    Path(request["inventory"]).write_text(
+        json.dumps(inventory, sort_keys=True, indent=2) + "\n"
+    )

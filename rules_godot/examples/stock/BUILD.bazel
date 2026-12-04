@@ -4,14 +4,6 @@ load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_pack_test", "godo
 package(default_visibility = ["//visibility:public"])
 
 godot_prebuilt_engine(
-    name = "editor",
-    artifact = "//examples/stock/upstream:stock_editor.sh",
-    data = ["//examples/stock/upstream:editor_bundle"],
-    variant = "editor",
-    version = "4.7.2",
-)
-
-godot_prebuilt_engine(
     name = "template",
     artifact = "//examples/stock/upstream:template",
     variant = "template_release",
@@ -19,7 +11,7 @@ godot_prebuilt_engine(
 )
 
 godot_project(
-    name = "game",
+    name = "stock",
     srcs = [
         "main.gd",
         "main.gd.uid",
@@ -31,7 +23,7 @@ godot_project(
 
 godot_pack(
     name = "base",
-    project = ":game",
+    project = ":stock",
 )
 
 godot_content(
@@ -74,6 +66,7 @@ godot_pack_test(
     app = ":desktop",
     expect = "startup.json",
     pack = ":base",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 
@@ -127,6 +120,7 @@ godot_pack_test(
     args = ["--check-dlc"],
     expect = "dlc.json",
     pack = ":base",
+    tags = ["godot_process"],
     target_compatible_with = MACOS,
 )
 

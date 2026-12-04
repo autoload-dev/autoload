@@ -2,9 +2,10 @@
 Whether a pull request reaches the source-engine tests, for the Source engine workflow
 (.github/workflows/source-engine.yml), which runs them on such a pull request by itself.
 
-A change reaches the workflow when it touches the replacement engine build code, pinned
-source archives, example engines, the patched-engine scenario or the named source-engine
-work. The workflow also watches packages with a source_engine test and their subpackages.
+A change reaches the workflow when it touches the engine build code and driver, their
+Bazel configuration, pinned sources, example engines, the patched-engine scenario or
+the named source-engine work. The workflow also watches packages with a source_engine
+test and their subpackages.
 For examples it watches the whole example, including the project the test uses. Each
 explicitly watched path must exist so the list follows a move.
 
@@ -26,11 +27,29 @@ from tools.setup.modules import RULESET
 _RULESET = RULESET.as_posix()
 ENGINE_PATHS = (
     f"{_RULESET}/engine_support/",
+    f"{_RULESET}/godot/defs.bzl",
+    f"{_RULESET}/godot/providers.bzl",
+    f"{_RULESET}/godot/private/content.bzl",
     f"{_RULESET}/godot/private/engine.bzl",
-    f"{_RULESET}/tools/autoload_rules_godot_tools/engine.py",
+    f"{_RULESET}/godot/private/features.bzl",
+    f"{_RULESET}/toolchains/",
+    f"{_RULESET}/tools/BUILD.bazel",
     f"{_RULESET}/tools/driver.py",
-    f"{_RULESET}/tools/driver_guard.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/__init__.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/driver.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/driver_guard.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/engine.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/godot_version.py",
+    f"{_RULESET}/tools/autoload_rules_godot_tools/pack.py",
     f"{_RULESET}/MODULE.bazel",
+    ".bazelignore",
+    ".bazelrc",
+    ".bazelversion",
+    "MODULE.bazel",
+    "MODULE.bazel.lock",
+    "addons.MODULE.bazel",
+    "buildbuddy.bazelrc",
+    "shared.bazelrc",
     "engines.MODULE.bazel",
     "examples/engines/",
     "e2e/rules_godot/patched_engine/",

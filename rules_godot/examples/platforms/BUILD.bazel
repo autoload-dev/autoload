@@ -10,7 +10,7 @@ godot_gdextension(
 )
 
 godot_project(
-    name = "project",
+    name = "platforms",
     srcs = [
         "main.gd",
         "main.tscn",
@@ -20,7 +20,7 @@ godot_project(
 
 godot_pack(
     name = "base",
-    project = ":project",
+    project = ":platforms",
 )
 
 godot_content(
@@ -34,4 +34,7 @@ godot_pack(
     deps = [":winter_content"],
 )
 
-exports_files(["extension.c"])
+exports_files(
+    ["extension.c"],
+    visibility = ["//visibility:public"],
+)

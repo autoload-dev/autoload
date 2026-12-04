@@ -2,7 +2,7 @@ load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_produc
 load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_pack_test", "godot_project")
 
 godot_project(
-    name = "game",
+    name = "coexistence",
     srcs = [
         "indices.gd",
         "main.gd",
@@ -12,7 +12,7 @@ godot_project(
 
 godot_pack(
     name = "base",
-    project = ":game",
+    project = ":coexistence",
 )
 
 godot_content(
@@ -85,6 +85,7 @@ stock_macos_product(
         args = args,
         expect = name + ".json",
         pack = ":base",
+        tags = ["godot_process"],
         target_compatible_with = MACOS,
     )
     for name, args in [

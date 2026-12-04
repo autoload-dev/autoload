@@ -14,7 +14,9 @@ IMPORT = WASM + bytes.fromhex("01050160017f00 020f0103656e76067369676e616c040000
 # (module (tag (export "signal") (param i32)))
 EXPORT = WASM + bytes.fromhex("01050160017f00 0d03010000 070a01067369676e616c0400")
 # (module (func (export "signal")))
-FUNCTION = WASM + bytes.fromhex("010401600000 03020100 070a01067369676e616c0000 0a040102000b")
+FUNCTION = WASM + bytes.fromhex(
+    "010401600000 03020100 070a01067369676e616c0000 0a040102000b"
+)
 
 
 class TagTest(unittest.TestCase):
@@ -27,7 +29,9 @@ class TagTest(unittest.TestCase):
             consumer.write_bytes(IMPORT)
             provider.write_bytes(FUNCTION)
             load_side_module(provider, request, available)
-            with self.assertRaisesRegex(ValueError, r"consumer\.wasm: template //test:template.*env\.signal"):
+            with self.assertRaisesRegex(
+                ValueError, r"consumer\.wasm: template //test:template.*env\.signal"
+            ):
                 load_side_module(consumer, request, available)
             provider.write_bytes(EXPORT)
             load_side_module(provider, request, available)

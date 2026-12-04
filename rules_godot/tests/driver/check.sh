@@ -12,7 +12,7 @@ compatible=--extra_toolchains=//tests/driver:compatible
     //examples/editor:import_product_test \
     //examples/editor:hook_product_test \
     "$@"
-"$bazel" build "$alternate" --output_groups=editor_api //examples/stock:editor "$@"
+"$bazel" build "$alternate" --output_groups=editor_api @godot_stock//:editor "$@"
 "$bazel" build "$alternate" //examples/engine:probe_editor "$@"
 "$bazel" build "$alternate" --platforms=//examples/linux:linux_x86_64 //examples/linux:game "$@"
 

@@ -2,9 +2,9 @@
 target-version = "py314"
 line-length = 90
 force-exclude = true
-# The host's python3 runs the ruleset's launcher, down to Python 3.9 of macOS's command line
-# tools.
-per-file-target-version = { "**/tools/platforms/launch/*.py" = "py39" }
+# Platform launchers support macOS's Python 3.9. The ruleset workspace uses
+# the default rules_python 3.11 toolchain.
+per-file-target-version = { "**/tools/platforms/launch/*.py" = "py39", "rules_godot/**/*.py" = "py311" }
 
 [tool.ruff.lint]
 # Ruff's default rules, required annotations, sorted imports and a docstring on every module

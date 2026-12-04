@@ -35,13 +35,10 @@ gdunit_test(
     suites = [_STRICT + ":suites"],
 )
 
-# The drivers' helpers: running a test target as Bazel does, and reading a pack.
+# Run a test target as Bazel does.
 py_library(
     name = "support",
-    srcs = [
-        "launch.py",
-        "pck.py",
-    ],
+    srcs = ["launch.py"],
 )
 
 # Run test: GdUnit tests report, shard, filter, forward arguments, pass with orphan nodes and
@@ -78,5 +75,6 @@ py_test(
     args = ["$(rootpath %s:gdunit4_pack)" % _SUITES],
     data = [_SUITES + ":gdunit4_pack"],
     main = "gdunit4_pack_test.py",
-    deps = [":support"],
+    tags = ["godot_process"],
+    deps = ["//tools/artifact_tests:pck"],
 )

@@ -13,8 +13,11 @@ def check_descriptors(inventory, bindings):
     metadata = read_inventory(inventory)
     if "against" in metadata:
         raise ValueError(f"{inventory}: a mobile game requires a base PCK")
-    packed = {entry["path"]: entry["sha256"] for entry in metadata["entries"]
-              if entry["path"].endswith(".gdextension")}
+    packed = {
+        entry["path"]: entry["sha256"]
+        for entry in metadata["entries"]
+        if entry["path"].endswith(".gdextension")
+    }
     if packed.keys() != bindings.keys():
         raise ValueError(
             f"{inventory}: packed GDExtension descriptors differ from runtime bindings "

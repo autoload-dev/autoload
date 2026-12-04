@@ -36,20 +36,28 @@ def required_capabilities(operation, request):
 
 def negotiate(driver, path, required, env):
     probe = subprocess.run(
-        [driver, "capabilities", "--request", path], env=env, capture_output=True, check=False,
+        [driver, "capabilities", "--request", path],
+        env=env,
+        capture_output=True,
+        check=False,
     )
     available = []
     if probe.returncode == 0:
         try:
             advertisement = json.loads(probe.stdout)
             capabilities = advertisement["capabilities"]
-            if (advertisement["schema"] == 1 and isinstance(capabilities, list)
-                    and all(isinstance(capability, str) for capability in capabilities)):
+            if (
+                advertisement["schema"] == 1
+                and isinstance(capabilities, list)
+                and all(isinstance(capability, str) for capability in capabilities)
+            ):
                 available = capabilities
         except (ValueError, KeyError, TypeError):
             pass
     if missing := sorted(required.difference(available)):
-        raise ValueError(f"selected Godot driver lacks required capabilities: {', '.join(missing)}")
+        raise ValueError(
+            f"selected Godot driver lacks required capabilities: {', '.join(missing)}"
+        )
 
 
 def main():
@@ -57,8 +65,17 @@ def main():
     path = Path(request_path)
     request = json.loads(path.read_bytes())
     # The selected driver resolves its own runfiles, independently of this guard.
-    env = {key: value for key, value in os.environ.items()
-           if key not in ("RUNFILES_DIR", "RUNFILES_MANIFEST_FILE", "JAVA_RUNFILES", "PYTHON_RUNFILES")}
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key
+        not in (
+            "RUNFILES_DIR",
+            "RUNFILES_MANIFEST_FILE",
+            "JAVA_RUNFILES",
+            "PYTHON_RUNFILES",
+        )
+    }
     required = required_capabilities(operation, request)
     if required:
         negotiate(driver, path, required, env)

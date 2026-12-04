@@ -1,7 +1,8 @@
 # Desktop shared GDExtension
 
-This fixture uses stock Godot 4.7.2 on macOS ARM64. Prepare the stock samples
-first, then run:
+This fixture uses stock Godot 4.7.2 on macOS ARM64. Bazel fetches the editor
+for the first command. Prepare the [stock macOS release template](../stock/README.md)
+before running the product test.
 
 ```sh
 bazel run //examples/desktop_extension:edit -- --game --headless

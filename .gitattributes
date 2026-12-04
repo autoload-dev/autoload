@@ -2,6 +2,3 @@
 # an engine's lock file pins every file of its modules, so formatting one, or adding a style
 # file beside it, needs a repin.
 **/engines/*/modules/** rules-lint-ignored
-
-# The versioned upstream snapshot keeps its upstream source style.
-rules_godot/** rules-lint-ignored

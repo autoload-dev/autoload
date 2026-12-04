@@ -15,7 +15,7 @@ godot_gdextension(
 )
 
 godot_project(
-    name = "game",
+    name = "selector",
     srcs = [
         "main.gd",
         "main.tscn",
@@ -30,13 +30,13 @@ godot_content_profile(
 
 godot_pack(
     name = "generic_pack",
-    project = ":game",
+    project = ":selector",
 )
 
 godot_pack(
     name = "specific_pack",
     profile = ":tagged_profile",
-    project = ":game",
+    project = ":selector",
 )
 
 [

@@ -9,8 +9,8 @@ load("//godot:providers.bzl", "GodotBindingInfo", "GodotEditorInfo", "GodotExten
 load(":content.bzl", "DRIVER", "action", "content", "driver_command", "entry", "leaf_node", "local", "path", "single")
 load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi")
 
-LinuxTemplateDataInfo = provider(fields = {"files": "Explicit runtime files from godot_prebuilt_engine.data."})
-_EditorBuildInfo = provider(fields = ["version", "capabilities"])
+LinuxTemplateDataInfo = provider("Supporting files of a prebuilt Linux template.", fields = {"files": "Explicit runtime files from godot_prebuilt_engine.data."})
+_EditorBuildInfo = provider("Editor build identity used by the inspection action.", fields = ["version", "capabilities"])
 
 _ENGINE_JOBS = 8
 

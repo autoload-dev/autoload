@@ -81,13 +81,24 @@ bazel build //path/to:target //docs/... //:consumer_snippet
         }
         self.assertEqual([], self.evaluate(documents, RECORDS))
 
-    def test_commands_in_monorepo_docs_can_refer_to_an_upstream_snapshot(self) -> None:
-        self.write("rules_godot/UPSTREAM_REVISION", "upstream revision")
+    def test_a_missing_explicit_ruleset_label_is_reported(self) -> None:
         findings = self.evaluate(
-            {"README.md": "`bazel run @autoload_rules_godot//snapshot:example`"},
+            {"README.md": "`bazel run @autoload_rules_godot//tools:missing`"},
             RECORDS,
         )
-        self.assertEqual([], findings)
+        self.assertEqual(
+            [
+                (
+                    "README.md",
+                    1,
+                    (
+                        "@autoload_rules_godot//tools:missing: no rule 'missing' in "
+                        "package 'tools' of module rules_godot"
+                    ),
+                ),
+            ],
+            findings,
+        )
 
     def test_missing_targets_and_packages_are_reported_at_their_line(self) -> None:
         documents = {

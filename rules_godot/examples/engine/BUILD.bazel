@@ -2,7 +2,10 @@ load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_content_pr
 
 package(default_visibility = ["//examples/engine/product:__pkg__"])
 
-exports_files(["godot.BUILD.bazel"])
+exports_files(
+    ["godot.BUILD.bazel"],
+    visibility = ["//visibility:public"],
+)
 
 filegroup(
     name = "probe_module",

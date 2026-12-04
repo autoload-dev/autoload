@@ -400,18 +400,6 @@ line\"\"\"
             with self.subTest(name=name):
                 self.assertIsNone(workspace.project(Path(name)))
 
-    def test_monorepo_scope_leaves_upstream_files_to_their_own_checks(self) -> None:
-        self.write("rules_godot/UPSTREAM_REVISION", "upstream revision")
-        self.write("rules_godot/MODULE.bazel", "")
-        self.write("rules_godot/examples/fixture/BUILD.bazel", "")
-        self.write("rules_godot_notes/BUILD.bazel", "")
-        checkout = self.workspace()
-        scoped = checkout.monorepo()
-        self.assertIn("rules_godot/examples/fixture/BUILD.bazel", checkout.entries)
-        self.assertNotIn("rules_godot/examples/fixture/BUILD.bazel", scoped.files)
-        self.assertIn("rules_godot_notes/BUILD.bazel", scoped.files)
-        self.assertEqual([Path(".")], [module.path for module in scoped.loaded_modules])
-
     def test_tools_visit_each_owning_module_once(self) -> None:
         files = (
             "MODULE.bazel",

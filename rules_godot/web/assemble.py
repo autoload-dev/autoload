@@ -46,15 +46,21 @@ def verify_packs(packs, extensions):
         with Path(binding["descriptor"]).open("rb") as stream:
             digest = file_digest(stream, "sha256").hexdigest()
         if packaged_descriptors.pop(binding["path"], set()) != {digest}:
-            raise ValueError(f"{binding['path']}: packed descriptor does not match the Web binding")
+            raise ValueError(
+                f"{binding['path']}: packed descriptor does not match the Web binding"
+            )
     if packaged_descriptors:
-        raise ValueError(f"unbound descriptors in Web PCKs: {', '.join(sorted(packaged_descriptors))}")
+        raise ValueError(
+            f"unbound descriptors in Web PCKs: {', '.join(sorted(packaged_descriptors))}"
+        )
 
 
 def module_metadata(path, request):
     module = metadata(path)
     if (module.dylink, module.shared_memory) != (request["dlink"], request["threads"]):
-        raise ValueError(f"{path.name}: WASM does not match the template dlink and thread modes")
+        raise ValueError(
+            f"{path.name}: WASM does not match the template dlink and thread modes"
+        )
     return module
 
 
@@ -73,12 +79,15 @@ def publish_exports(module, available):
 def load_side_module(path, request, available):
     module = module_metadata(path, request)
     missing = [
-        f"{namespace}.{name}" for (namespace, name), kind in module.imports.items()
+        f"{namespace}.{name}"
+        for (namespace, name), kind in module.imports.items()
         if kind == TAG and available.get(import_key(namespace, name)) != TAG
     ]
     if missing:
         imports = ", ".join(sorted(missing))
-        raise ValueError(f"{path.name}: template {request['template']} lacks required WASM exception tags: {imports}")
+        raise ValueError(
+            f"{path.name}: template {request['template']} lacks required WASM exception tags: {imports}"
+        )
     publish_exports(module, available)
 
 
@@ -101,9 +110,13 @@ def main(request_path):
     for declaration in request["loader_tags"]:
         namespace, _, name = declaration.partition(":")
         if not namespace or not name:
-            raise ValueError(f"expected web:js-tag:<module>:<name>, got web:js-tag:{declaration}")
+            raise ValueError(
+                f"expected web:js-tag:<module>:<name>, got web:js-tag:{declaration}"
+            )
         if available.setdefault(import_key(namespace, name), TAG) != TAG:
-            raise ValueError(f"{request['template']}: loader tag {declaration} conflicts with a main WASM import")
+            raise ValueError(
+                f"{request['template']}: loader tag {declaration} conflicts with a main WASM import"
+            )
     publish_exports(main_module, available)
     if request["dlink"]:
         load_side_module(root / (executable + ".side.wasm"), request, available)

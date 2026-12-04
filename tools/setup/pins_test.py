@@ -169,6 +169,20 @@ class PinsTest(unittest.TestCase):
         self.assertEqual(1, status)
         self.assertIn("consumer/MODULE.bazel: bazel_dep:rules_android is 0.9.0", output)
 
+    def test_the_ruleset_and_its_fixtures_own_their_dependency_pins(self) -> None:
+        (self.root / ".bazelignore").write_text("examples\ntests\nrules_godot\n")
+        self.write(
+            "rules_godot",
+            MODULE.format(fragment="1.8.5", name="ruleset", android="0.8.1"),
+            "9.3.3",
+        )
+        ruleset = self.root / "rules_godot"
+        (ruleset / ".bazelignore").write_text("examples/consumer\n")
+        consumer = ruleset / "examples/consumer"
+        consumer.mkdir(parents=True)
+        (consumer / "MODULE.bazel").write_text('module(name = "consumer")\n')
+        self.assertEqual((0, ""), self.run_check())
+
     def test_the_ruleset_version_is_no_pin(self) -> None:
         dependency = 'bazel_dep(name = "autoload_rules_godot", version = "{}")\n'
         for module, version in (("examples", "0.0.0"), ("tests", "0.1.1")):

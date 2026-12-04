@@ -22,7 +22,11 @@ def maven_download(coordinate, name, sha256, target):
     if target.exists() and digest(target) == sha256:
         return
     group, artifact, version = coordinate.split(":")
-    root = "https://dl.google.com/dl/android/maven2" if group.startswith("androidx.") else "https://repo.maven.apache.org/maven2"
+    root = (
+        "https://dl.google.com/dl/android/maven2"
+        if group.startswith("androidx.")
+        else "https://repo.maven.apache.org/maven2"
+    )
     url = f"{root}/{group.replace('.', '/')}/{artifact}/{version}/{name}"
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         candidate = Path(work) / name
@@ -37,7 +41,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot-aar", type=Path, required=True)
     parser.add_argument("--gdextension-header", type=Path, required=True)
-    parser.add_argument("--android-home", default=os.environ.get("ANDROID_HOME"), type=Path)
+    parser.add_argument(
+        "--android-home", default=os.environ.get("ANDROID_HOME"), type=Path
+    )
     args = parser.parse_args()
     if args.android_home is None:
         parser.error("set ANDROID_HOME or pass --android-home")
@@ -48,11 +54,16 @@ def main():
     inputs.mkdir(exist_ok=True)
     for dependency in json.loads((root / "dependencies.json").read_text()):
         name = dependency["filename"]
-        maven_download(dependency["coordinate"], name, dependency["sha256"], inputs / name)
+        maven_download(
+            dependency["coordinate"], name, dependency["sha256"], inputs / name
+        )
     for source, name in [
         (args.godot_aar, "godot.aar"),
         (args.gdextension_header, "gdextension_interface.gen.h"),
-        (args.android_home / "platforms" / "android-35" / "android.jar", "android_api_35.jar"),
+        (
+            args.android_home / "platforms" / "android-35" / "android.jar",
+            "android_api_35.jar",
+        ),
     ]:
         dest = inputs / name
         if not dest.exists() or not dest.samefile(source):

@@ -18,18 +18,18 @@ class AlternatePackTest(unittest.TestCase):
         self.assertEqual(INVENTORY["schema"], 1)
         self.assertEqual(PACK[:8], b"GDPC\x04\x00\x00\x00")
         base, position = struct.unpack_from("<QQ", PACK, 24)
-        count = int.from_bytes(PACK[position:position + 4], "little")
+        count = int.from_bytes(PACK[position : position + 4], "little")
         position += 4
         recorded = {entry["path"]: entry for entry in INVENTORY["entries"]}
         found = {}
         for _ in range(count):
-            length = int.from_bytes(PACK[position:position + 4], "little")
+            length = int.from_bytes(PACK[position : position + 4], "little")
             position += 4
-            name = "res://" + PACK[position:position + length].rstrip(b"\0").decode()
+            name = "res://" + PACK[position : position + length].rstrip(b"\0").decode()
             position += length
             offset, size, md5, flags = struct.unpack_from("<QQ16sI", PACK, position)
             position += 36
-            data = PACK[base + offset:base + offset + size]
+            data = PACK[base + offset : base + offset + size]
             self.assertNotIn(name, found)
             self.assertEqual(flags, 0)
             self.assertEqual(hashlib.md5(data).digest(), md5)
@@ -37,7 +37,9 @@ class AlternatePackTest(unittest.TestCase):
             self.assertEqual(len(data), recorded[name]["size"])
             found[name] = data
         self.assertEqual(found.keys(), recorded.keys())
-        self.assertEqual(found["res://driver-proof.txt"], b"alternate engine pack protocol\n")
+        self.assertEqual(
+            found["res://driver-proof.txt"], b"alternate engine pack protocol\n"
+        )
 
 
 if __name__ == "__main__":

@@ -21,10 +21,34 @@ def shared_library(machine, entry=b"entry"):
     symbol = struct.pack("<IBBHQQ", 1, 0x12, 0, 1, 0, 0)
     strings_offset = len(header) + 3 * 64
     symbol_offset = strings_offset + len(strings)
-    sections = bytes(64) + struct.pack(
-        "<IIQQQQIIQQ", 0, 3, 0, 0, strings_offset, len(strings), 0, 0, 1, 0,
-    ) + struct.pack(
-        "<IIQQQQIIQQ", 0, 11, 0, 0, symbol_offset, len(symbol), 1, 0, 8, len(symbol),
+    sections = (
+        bytes(64)
+        + struct.pack(
+            "<IIQQQQIIQQ",
+            0,
+            3,
+            0,
+            0,
+            strings_offset,
+            len(strings),
+            0,
+            0,
+            1,
+            0,
+        )
+        + struct.pack(
+            "<IIQQQQIIQQ",
+            0,
+            11,
+            0,
+            0,
+            symbol_offset,
+            len(symbol),
+            1,
+            0,
+            8,
+            len(symbol),
+        )
     )
     return bytes(header) + sections + strings + symbol
 
@@ -49,7 +73,10 @@ class RuntimeAarTest(unittest.TestCase):
             "path": f"res://{descriptor.name}",
             "entry_symbol": "entry",
             "native": str(binary),
-            "companions": {str(self.root / file): destination for file, destination in companions.items()},
+            "companions": {
+                str(self.root / file): destination
+                for file, destination in companions.items()
+            },
         }
 
     def stage(self, extensions, architecture="arm64", abi="arm64-v8a", machine=183):
@@ -59,51 +86,84 @@ class RuntimeAarTest(unittest.TestCase):
             archive.writestr("AndroidManifest.xml", b"manifest")
             archive.writestr("classes.jar", b"classes")
             archive.writestr(f"jni/{abi}/libgodot_android.so", shared_library(machine))
-            archive.writestr("jni/armeabi-v7a/libgodot_android.so", b"discard unselected ABI")
+            archive.writestr(
+                "jni/armeabi-v7a/libgodot_android.so", b"discard unselected ABI"
+            )
         request = self.root / "runtime.json"
-        request.write_text(json.dumps({
-            "source": str(engine),
-            "output": str(output),
-            "architecture": architecture,
-            "abi": abi,
-            "variant": "template_release",
-            "version": "4.7.2",
-            "version_file": None,
-            "extensions": extensions,
-        }), encoding="utf-8")
+        request.write_text(
+            json.dumps(
+                {
+                    "source": str(engine),
+                    "output": str(output),
+                    "architecture": architecture,
+                    "abi": abi,
+                    "variant": "template_release",
+                    "version": "4.7.2",
+                    "version_file": None,
+                    "extensions": extensions,
+                }
+            ),
+            encoding="utf-8",
+        )
         runtime(request)
         return output
 
     def test_packages_companions_in_the_selected_abi(self):
-        for architecture, abi, machine in (("arm64", "arm64-v8a", 183), ("x86_64", "x86_64", 62)):
+        for architecture, abi, machine in (
+            ("arm64", "arm64-v8a", 183),
+            ("x86_64", "x86_64", 62),
+        ):
             with self.subTest(abi=abi):
                 companion = shared_library(machine, b"support")
                 (self.root / "built_support.so").write_bytes(companion)
-                binding = self.binding("demo", machine, {"built_support.so": "libsupport.so"})
-                with ZipFile(self.stage([binding], architecture, abi, machine)) as archive:
-                    self.assertEqual(set(archive.namelist()), {
-                        "AndroidManifest.xml", "classes.jar", f"jni/{abi}/libgodot_android.so",
-                        f"jni/{abi}/libdemo.so", f"jni/{abi}/libsupport.so",
-                    })
+                binding = self.binding(
+                    "demo", machine, {"built_support.so": "libsupport.so"}
+                )
+                with ZipFile(
+                    self.stage([binding], architecture, abi, machine)
+                ) as archive:
+                    self.assertEqual(
+                        set(archive.namelist()),
+                        {
+                            "AndroidManifest.xml",
+                            "classes.jar",
+                            f"jni/{abi}/libgodot_android.so",
+                            f"jni/{abi}/libdemo.so",
+                            f"jni/{abi}/libsupport.so",
+                        },
+                    )
                     self.assertEqual(archive.read(f"jni/{abi}/libsupport.so"), companion)
 
     def test_preserves_an_extension_without_companions(self):
         binding = self.binding("demo", 183, {})
         with ZipFile(self.stage([binding])) as archive:
-            self.assertEqual(archive.read("jni/arm64-v8a/libdemo.so"), shared_library(183))
+            self.assertEqual(
+                archive.read("jni/arm64-v8a/libdemo.so"), shared_library(183)
+            )
 
     def test_checks_engine_and_extension_abi(self):
-        with self.assertRaisesRegex(ValueError, "libgodot_android.so: expected a shared ELF arm64 library"):
+        with self.assertRaisesRegex(
+            ValueError, "libgodot_android.so: expected a shared ELF arm64 library"
+        ):
             self.stage([], machine=62)
-        with self.assertRaisesRegex(ValueError, "demo.so: expected a shared ELF arm64 library"):
+        with self.assertRaisesRegex(
+            ValueError, "demo.so: expected a shared ELF arm64 library"
+        ):
             self.stage([self.binding("demo", 62, {})])
 
     def test_rejects_non_jni_companion_destinations(self):
-        for destination in ("support.txt", "support.so", "nested/libsupport.so", "libdemo.so\0extra.so"):
+        for destination in (
+            "support.txt",
+            "support.so",
+            "nested/libsupport.so",
+            "libdemo.so\0extra.so",
+        ):
             with self.subTest(destination=destination):
                 (self.root / "built_support.so").write_bytes(shared_library(183))
                 binding = self.binding("demo", 183, {"built_support.so": destination})
-                with self.assertRaisesRegex(ValueError, r"res://demo\.gdextension: .*lib\*\.so"):
+                with self.assertRaisesRegex(
+                    ValueError, r"res://demo\.gdextension: .*lib\*\.so"
+                ):
                     self.stage([binding])
 
     def test_rejects_invalid_or_wrong_abi_companions(self):
@@ -120,13 +180,20 @@ class RuntimeAarTest(unittest.TestCase):
                     self.stage([binding])
 
     def test_rejects_jni_collisions_with_engine_extension_or_another_companion(self):
-        for destination in ("libgodot_android.so", "libdemo.so", "libother.so", "libsupport.so"):
+        for destination in (
+            "libgodot_android.so",
+            "libdemo.so",
+            "libother.so",
+            "libsupport.so",
+        ):
             with self.subTest(destination=destination):
                 for file in ("built_support.so", "other_support.so"):
                     (self.root / file).write_bytes(shared_library(183))
                 demo = self.binding("demo", 183, {"built_support.so": destination})
                 other = self.binding("other", 183, {"other_support.so": "libsupport.so"})
-                with self.assertRaisesRegex(ValueError, f"ambiguous JNI destination: jni/arm64-v8a/{destination}"):
+                with self.assertRaisesRegex(
+                    ValueError, f"ambiguous JNI destination: jni/arm64-v8a/{destination}"
+                ):
                     self.stage([demo, other])
 
 

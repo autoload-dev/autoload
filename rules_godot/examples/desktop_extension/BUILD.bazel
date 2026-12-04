@@ -16,13 +16,13 @@ genrule(
         scratch=$$(mktemp -d "$$root/extension-header.XXXXXX")
         trap 'rm -rf "$$scratch"' EXIT
         cd "$$scratch"
-        HOME="$$scratch" "$$root/$(execpath //examples/stock:editor)" --headless \
+        HOME="$$scratch" "$$root/$(execpath @godot_stock//:editor)" --headless \
           --log-file "$$scratch/log.txt" --dump-gdextension-interface
         cp gdextension_interface.h "$$root/$@"
     """,
     exec_compatible_with = MAC_ARM,
     target_compatible_with = MAC_ARM,
-    tools = ["//examples/stock:editor"],
+    tools = ["@godot_stock//:editor"],
 )
 
 cc_binary(
@@ -109,7 +109,7 @@ cc_binary(
 [
     godot_editor(
         name = "edit" + suffix,
-        editor = "//examples/stock:editor",
+        editor = "@godot_stock//:editor",
         extensions = [":binding" + suffix],
         project = ":game" + suffix,
         tags = tags,
@@ -146,6 +146,7 @@ godot_pack_test(
     app = ":app",
     expect = "product.json",
     pack = ":pack",
+    tags = ["godot_process"],
     target_compatible_with = MAC_ARM,
 )
 

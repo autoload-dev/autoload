@@ -153,8 +153,8 @@ Run the editor target in its normal project configuration. Godot prepares
 the same staged project, including enabled plugins and native bindings.
 
 ```sh
-bazel run //game:edit -- --sidecars write
-bazel run //game:edit -- --sidecars check
+bazel run //path/to:edit -- --sidecars write
+bazel run //path/to:edit -- --sidecars check
 ```
 
 `write` creates missing `.uid` and `.import` files beside their owned
@@ -206,7 +206,9 @@ shards forced by Bazel for adapters that have not opted in.
 The independent GdUnit4 (6.2.3) and GUT (9.7.1) examples download only pinned
 public release sources, verify the SHA-256 on extract, and belong only to
 their respective test closures. Each example accepts its exact suite basename
-as the filter. Typical invocations after preparing the stock editor/template:
+as the filter. Bazel fetches the pinned editor on demand. Prepare the
+[macOS release template](../README.md#build-and-test-the-stock-macos-application)
+before running the product tests.
 
 ```sh
 python3 examples/editor/prepare_frameworks.py

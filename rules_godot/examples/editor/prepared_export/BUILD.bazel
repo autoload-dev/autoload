@@ -41,7 +41,7 @@ godot_import(
     name = "prepared",
     srcs = ["value.prepared"],
     config = "import_project.godot",
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["value.prepared.import"],
     plugins = [":importer"],
     target_compatible_with = _MAC_ARM,
@@ -78,7 +78,7 @@ godot_editor_plugin(
 [
     godot_export_pack(
         name = variant + "_pack",
-        editor = "//examples/stock:editor",
+        editor = "@godot_stock//:editor",
         plugins = [":export_hook"],
         preset = "Portable",
         presets = "presets.cfg",
@@ -108,7 +108,7 @@ godot_editor_plugin(
         app = ":" + variant + "_app",
         expect = "expected.json",
         pack = ":" + variant + "_pack",
-        tags = [] if variant == "prepared" else ["manual"],
+        tags = ["godot_process"] if variant == "prepared" else ["manual"],
         target_compatible_with = _MAC_ARM,
     )
     for variant in [

@@ -4,13 +4,13 @@ load("//godot:defs.bzl", "godot_content_profile", "godot_import", "godot_pack", 
 godot_import(
     name = "portable_image",
     srcs = ["picture.png"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
 )
 
 godot_import(
     name = "vram_image",
     srcs = ["vram.png"],
-    editor = "//examples/stock:editor",
+    editor = "@godot_stock//:editor",
     inputs = ["vram.png.import"],
 )
 
@@ -76,6 +76,7 @@ godot_import(
         args = ["--compressed"] if name == "s3tc" else [],
         expect = name + ".json",
         pack = ":" + name + "_pack",
+        tags = ["godot_process"],
         target_compatible_with = MACOS,
     )
     for name in [

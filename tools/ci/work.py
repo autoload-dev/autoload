@@ -71,19 +71,8 @@ SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
 # The named work. Both CI host jobs run the Android SDK's setup and the self-test
 # (.aspect/develop.axl); the checks are tasks of their own.
 WORK = (
-    # The upstream snapshot's fixture-independent tests. The main host jobs also run
-    # the root's real consumers.
-    Work(
-        "ruleset:fast",
-        RULESET_DIR,
-        (
-            (
-                "bazel test //tests/api:contract_test //tests/pack:pack_test"
-                " //tests/native_symbols:descriptor_test //tools:editor_unit_test"
-                " //tests/editor:editor_lifetime_test"
-            ),
-        ),
-    ),
+    # The ruleset owns the test selection in its own workspace.
+    Work("ruleset:fast", RULESET_DIR, ("bazel test //tests:fast",)),
     # The add-on generator's self-test: a fresh module from the template, whose tests this
     # host's CI config selects (tools/addons/selftest.py). Its declaration changes the root's
     # module graph, which would discard the analysis of the server it runs in.

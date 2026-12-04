@@ -15,7 +15,7 @@ godot_extension_binding(
 )
 
 godot_project(
-    name = "project",
+    name = "native",
     srcs = [
         "main.gd",
         "main.tscn",
@@ -25,7 +25,7 @@ godot_project(
 
 godot_pack(
     name = "pack",
-    project = ":project",
+    project = ":native",
 )
 
 godot_prebuilt_engine(
@@ -47,11 +47,12 @@ godot_pack_test(
     app = ":distribution",
     expect = "expected.json",
     pack = ":pack",
+    tags = ["godot_process"],
 )
 
 godot_pack(
     name = "other_pack",
-    project = ":project",
+    project = ":native",
 )
 
 godot_pack_test(

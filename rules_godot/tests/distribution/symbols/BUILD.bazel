@@ -40,14 +40,14 @@ godot_extension_binding(
 )
 
 godot_project(
-    name = "project",
+    name = "symbols",
     config = "project.godot",
     deps = [":descriptor"],
 )
 
 godot_pack(
     name = "pack",
-    project = ":project",
+    project = ":symbols",
 )
 
 godot_linux_distribution(

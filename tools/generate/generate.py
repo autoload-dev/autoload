@@ -28,7 +28,6 @@ from tools.setup.modules import (
     ADDONS,
     CHECKOUT_RULESETS,
     RULESET,
-    module_paths,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +41,9 @@ RULESET_DIR = RULESET.as_posix()
 def locked_modules(root: Path) -> tuple[str, ...]:
     """The modules whose dependency lock files Autoload generates."""
     return tuple(
-        module for module in module_paths(root) if not module.startswith(f"{ADDONS}/")
+        module
+        for module in (".", RULESET_DIR)
+        if (root / module / "MODULE.bazel").is_file()
     )
 
 
@@ -60,12 +61,10 @@ def is_addon_manifest(path: str) -> bool:
 def locked_modules_shaped_by(paths: list[str]) -> list[str]:
     """
     The locked modules whose lock files the changed files can change: a module through
-    its MODULE.bazel or segments, the root module through the add-on modules it declares,
-    and the root through a ruleset snapshot refresh or changes to its rules.
+    its MODULE.bazel or segments, and the root through the modules it overrides.
     """
     shaped = {str(Path(path).parent) for path in paths if path.endswith("MODULE.bazel")}
-    snapshot_revision = (RULESET / "UPSTREAM_REVISION").as_posix()
-    if snapshot_revision in paths or any(map(is_addon_manifest, paths)):
+    if RULESET_DIR in shaped or any(map(is_addon_manifest, paths)):
         shaped.add(".")
     if any(map(is_ruleset_code, paths)):
         shaped.update((".", RULESET_DIR))

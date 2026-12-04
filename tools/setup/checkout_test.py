@@ -18,12 +18,10 @@ class CheckoutTest(unittest.TestCase):
         overrides = dict(checkout.overrides(self.root))
         self.assertEqual("rules_godot", overrides["autoload_rules_godot"])
         self.assertEqual("addons/gdunit", overrides["autoload_gdunit"])
-        snapshot = self.root / "rules_godot"
-        self.assertTrue((snapshot / "UPSTREAM_REVISION").is_file())
-        self.assertTrue((snapshot / "bcr/smoke/MODULE.bazel").is_file())
+        self.assertIn("rules_godot", module_paths(self.root))
         self.assertIn("addons/gdunit", module_paths(self.root))
+        self.assertIn("rules_godot/bcr/smoke", registry_test_modules(self.root))
         self.assertIn("addons/gdunit/bcr/smoke", registry_test_modules(self.root))
-        self.assertNotIn("rules_godot", module_paths(self.root))
 
     def test_a_file_no_test_declares_is_missing(self) -> None:
         with self.assertRaises(FileNotFoundError):

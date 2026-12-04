@@ -9,7 +9,7 @@ load(":features.bzl", "TARGET_CPU_ATTRS", "target_abi", "template_features")
 
 visibility("//godot/...")
 
-_EngineIdentity = provider(fields = ["version", "version_file"])
+_EngineIdentityInfo = provider("Engine identity carried by a desktop distribution.", fields = ["version", "version_file"])
 _CC_TOOLCHAIN = Label(CC_TOOLCHAIN_TYPE)
 
 def _key(ctx, file):
@@ -99,7 +99,7 @@ def _app(ctx):
         DefaultInfo(executable = run, files = depset([archive]), runfiles = ctx.runfiles(files = [directory])),
         OutputGroupInfo(**groups),
         GodotDesktopInfo(executable = run, pack = pack, runtime_files = depset([directory]), distribution = archive),
-        _EngineIdentity(version = runtime.version, version_file = version_file),
+        _EngineIdentityInfo(version = runtime.version, version_file = version_file),
     ]
 
 def _split_debug_symbols(ctx, stage, directory, abi):
@@ -185,8 +185,8 @@ def _test(ctx):
         inventory = _key(ctx, pack.inventory),
         expectation = _key(ctx, ctx.file.expect),
     )
-    if _EngineIdentity in target:
-        identity = target[_EngineIdentity]
+    if _EngineIdentityInfo in target:
+        identity = target[_EngineIdentityInfo]
         spec["version"] = identity.version
         if identity.version_file:
             files.append(identity.version_file)

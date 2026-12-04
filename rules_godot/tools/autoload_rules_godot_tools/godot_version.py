@@ -20,4 +20,8 @@ def version_matches(actual, expected):
     if release != expected_release or banner["status"] != (pin["status"] or "stable"):
         return False
     expected_build = pin["build"]
-    return not expected_build or banner["build"] == expected_build or banner["build"].startswith(expected_build + ".")
+    return (
+        not expected_build
+        or banner["build"] == expected_build
+        or banner["build"].startswith(expected_build + ".")
+    )

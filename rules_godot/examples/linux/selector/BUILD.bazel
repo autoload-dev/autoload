@@ -46,7 +46,7 @@ godot_gdextension(
 )
 
 godot_project(
-    name = "game",
+    name = "selector",
     srcs = [
         "main.gd",
         "main.tscn",
@@ -61,13 +61,13 @@ godot_content_profile(
 
 godot_pack(
     name = "generic_pack",
-    project = ":game",
+    project = ":selector",
 )
 
 godot_pack(
     name = "specific_pack",
     profile = ":specific_profile",
-    project = ":game",
+    project = ":selector",
 )
 
 [
@@ -121,7 +121,7 @@ godot_pack(
         app = ":" + name,
         exec_compatible_with = _LINUX,
         expect = profile + ".json",
-        tags = [] if name == profile else ["manual"],
+        tags = ["godot_process"] if name == profile else ["manual"],
         target_compatible_with = _LINUX,
     )
     for name, profile in [
@@ -196,6 +196,7 @@ py_test(
         ":specific_archive",
     ],
     main = "archive_test.py",
+    tags = ["godot_process"],
     target_compatible_with = _LINUX,
     deps = ["@rules_python//python/runfiles"],
 )

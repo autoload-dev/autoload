@@ -10,7 +10,7 @@ exports_files(
         "scene_services.tscn",
         "services.gd",
     ],
-    visibility = ["//tools:__pkg__"],
+    visibility = ["//tools/tests:__pkg__"],
 )
 
 godot_content(
@@ -54,7 +54,7 @@ godot_content(
 )
 
 godot_project(
-    name = "game",
+    name = "strict_content",
     srcs = [
         "main.tscn",
         "scene_services.tscn",
@@ -85,7 +85,7 @@ godot_project(
 
 godot_pack(
     name = "strict",
-    project = ":game",
+    project = ":strict_content",
 )
 
 godot_pack(

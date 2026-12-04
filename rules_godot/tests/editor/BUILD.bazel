@@ -16,24 +16,24 @@ godot_prebuilt_engine(
 )
 
 godot_project(
-    name = "project",
+    name = "editor",
     testonly = True,
     config = "project.godot",
 )
 
 godot_editor(
-    name = "editor",
+    name = "edit",
     testonly = True,
     editor = ":engine",
-    project = ":project",
+    project = ":editor",
 )
 
 py_test(
     name = "editor_lifetime_test",
     size = "small",
     srcs = ["editor_lifetime_test.py"],
-    args = ["$(rlocationpath :editor)"],
-    data = [":editor"],
+    args = ["$(rlocationpath :edit)"],
+    data = [":edit"],
     target_compatible_with = select({
         "@platforms//os:linux": [],
         "@platforms//os:macos": [],

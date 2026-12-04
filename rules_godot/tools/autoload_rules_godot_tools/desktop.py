@@ -1,4 +1,5 @@
 """Stage desktop products and evaluate fresh markers from the shipped executable."""
+
 import json
 import os
 import plistlib
@@ -38,12 +39,17 @@ def stage(request):
                 continue
             expected, previous = packaged.setdefault(path, (entry["sha256"], source))
             if entry["sha256"] != expected:
-                raise ValueError(f"{path}: conflicting packed descriptor bytes in {previous} and {source}. "
-                                 "Use the same descriptor in every pack that includes it.")
+                raise ValueError(
+                    f"{path}: conflicting packed descriptor bytes in {previous} and {source}. "
+                    "Use the same descriptor in every pack that includes it."
+                )
 
     root.mkdir(parents=True, exist_ok=True)
     # Compatibility with direct stage requests from the original v1 driver.
-    if "macos" in request["tags"] and executable.relative_to(product).as_posix() == "Contents/MacOS/game":
+    if (
+        "macos" in request["tags"]
+        and executable.relative_to(product).as_posix() == "Contents/MacOS/game"
+    ):
         (product / "Contents/Resources").mkdir()
         info = {
             "CFBundlePackageType": "APPL",
@@ -53,6 +59,7 @@ def stage(request):
             "NSHighResolutionCapable": True,
         }
         (product / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+
     def copy(src, dest):
         target = root / relative(dest)
         if target.exists():
@@ -60,6 +67,7 @@ def stage(request):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
         return target
+
     exe = copy(request["binary"], executable.name)
     exe.chmod(0o755)
     pck = copy(request["pck"], "game.pck")
@@ -76,9 +84,13 @@ def stage(request):
     for binding in bindings:
         expected, source = packaged[binding["path"]]
         if digest(Path(binding["descriptor"]).read_bytes()) != expected:
-            raise ValueError(f"{binding['path']}: binding descriptor differs from the packed bytes in {source}")
+            raise ValueError(
+                f"{binding['path']}: binding descriptor differs from the packed bytes in {source}"
+            )
         if request.get("version_file"):
-            binding["version"] = json.loads(Path(request["version_file"]).read_bytes())["version"]
+            binding["version"] = json.loads(Path(request["version_file"]).read_bytes())[
+                "version"
+            ]
     install_bindings(root, bindings, request["tags"])
 
 
@@ -101,7 +113,9 @@ def unpack_product(archive, kind, root):
         subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, root], check=True)
         apps = list(root.glob("*.app"))
         if len(apps) != 1:
-            raise ValueError(f"expected a single top-level macOS app in {archive}, got {apps}")
+            raise ValueError(
+                f"expected a single top-level macOS app in {archive}, got {apps}"
+            )
         contents = apps[0] / "Contents"
         info = plistlib.loads((contents / "Info.plist").read_bytes())
         name = info["CFBundleExecutable"]
@@ -155,7 +169,9 @@ def read_expectation(path):
 
 def check(spec, args):
     from python.runfiles import runfiles
+
     resolver = runfiles.Create()
+
     def locate(key):
         value = resolver.Rlocation(spec[key])
         if not value:
@@ -165,38 +181,79 @@ def check(spec, args):
     marker, equals, at_least = read_expectation(locate("expectation"))
     with tempfile.TemporaryDirectory(dir=os.environ.get("TEST_TMPDIR")) as temp:
         base = Path(temp)
-        executable, selected = unpack_product(locate("archive"), spec["kind"], base / "installed game")
-        if digest(selected.read_bytes()) != read_inventory(locate("inventory"))["pck_sha256"]:
+        executable, selected = unpack_product(
+            locate("archive"), spec["kind"], base / "installed game"
+        )
+        if (
+            digest(selected.read_bytes())
+            != read_inventory(locate("inventory"))["pck_sha256"]
+        ):
             raise ValueError("archive PCK differs from selected pack")
         home = base / "user home"
         home.mkdir()
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("RUNFILES_", "TEST_"))}
-        env.update(HOME=str(home), XDG_DATA_HOME=str(home / "data"), XDG_CONFIG_HOME=str(home / "config"),
-                   XDG_CACHE_HOME=str(home / "cache"), APPDATA=str(home / "data"), LOCALAPPDATA=str(home / "data"))
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("RUNFILES_", "TEST_"))
+        }
+        env.update(
+            HOME=str(home),
+            XDG_DATA_HOME=str(home / "data"),
+            XDG_CONFIG_HOME=str(home / "config"),
+            XDG_CACHE_HOME=str(home / "cache"),
+            APPDATA=str(home / "data"),
+            LOCALAPPDATA=str(home / "data"),
+        )
         expected_version = spec.get("version")
         if "version_file" in spec:
             expected_version = json.loads(locate("version_file").read_bytes())["version"]
         if expected_version:
-            observed = subprocess.check_output([executable, "--version"], env=env, cwd=home, text=True).strip()
+            observed = subprocess.check_output(
+                [executable, "--version"], env=env, cwd=home, text=True
+            ).strip()
             if not version_matches(observed, expected_version):
-                raise ValueError(f"expected Godot {expected_version}, observed {observed}")
-        result = subprocess.run([executable, "--headless", "--", *args], cwd=home, env=env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                raise ValueError(
+                    f"expected Godot {expected_version}, observed {observed}"
+                )
+        result = subprocess.run(
+            [executable, "--headless", "--", *args],
+            cwd=home,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         print(result.stdout, flush=True)
-        if result.returncode or any("ERROR:" in line for line in result.stdout.splitlines()):
+        if result.returncode or any(
+            "ERROR:" in line for line in result.stdout.splitlines()
+        ):
             raise ValueError(f"runtime failed (status {result.returncode})")
-        candidates = [p for p in home.rglob(Path(marker).name) if p.is_file() and p.as_posix().endswith("/" + marker)]
+        candidates = [
+            p
+            for p in home.rglob(Path(marker).name)
+            if p.is_file() and p.as_posix().endswith("/" + marker)
+        ]
         if len(candidates) != 1:
-            raise ValueError(f"expected exactly one fresh marker {marker}, found {candidates}")
+            raise ValueError(
+                f"expected exactly one fresh marker {marker}, found {candidates}"
+            )
         actual = json.loads(candidates[0].read_bytes())
         if not isinstance(actual, dict):
             raise ValueError("marker must be an object")
         for key, value in equals.items():
-            if key not in actual or type(actual[key]) is not type(value) or actual[key] != value:
-                raise ValueError(f"{key}: expected {value!r}, observed {actual.get(key)!r}")
+            if (
+                key not in actual
+                or type(actual[key]) is not type(value)
+                or actual[key] != value
+            ):
+                raise ValueError(
+                    f"{key}: expected {value!r}, observed {actual.get(key)!r}"
+                )
         for key, floor in at_least.items():
             if type(actual.get(key)) not in (int, float) or not actual[key] >= floor:
-                raise ValueError(f"{key}: expected at least {floor!r}, observed {actual.get(key)!r}")
+                raise ValueError(
+                    f"{key}: expected at least {floor!r}, observed {actual.get(key)!r}"
+                )
         print(json.dumps(actual, sort_keys=True))
 
 

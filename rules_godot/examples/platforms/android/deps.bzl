@@ -49,6 +49,11 @@ _DEPS = {
 }
 
 def godot_java_dependencies():
+    """Declare the pinned Android Java targets.
+
+    Returns:
+        The dependency labels for the Godot AAR.
+    """
     java_import(name = "android_35_compile_api", jars = ["inputs/android_api_35.jar"], neverlink = True, tags = ["manual"])
     for name, (artifact, deps) in _DEPS.items():
         labels = [":" + d for d in deps.split(",")]

@@ -54,20 +54,26 @@ class SourceEngineChangesTest(unittest.TestCase):
             reaching(changed + ["rules_godot/tools/engine/pin.py"], watched(self.root)),
         )
 
-    def test_replacement_source_engine_inputs_reach_the_workflow(self) -> None:
+    def test_driver_dependencies_and_build_configuration_reach_the_workflow(self) -> None:
+        changed = [
+            ".bazelrc",
+            ".bazelversion",
+            "MODULE.bazel",
+            "MODULE.bazel.lock",
+            "buildbuddy.bazelrc",
+            "shared.bazelrc",
+            f"{RULESET}/godot/private/content.bzl",
+            f"{RULESET}/toolchains/BUILD.bazel",
+            f"{RULESET}/toolchains/defs.bzl",
+            f"{RULESET}/tools/BUILD.bazel",
+            f"{RULESET}/tools/autoload_rules_godot_tools/driver.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/driver_guard.py",
+            f"{RULESET}/tools/autoload_rules_godot_tools/godot_version.py",
+        ]
         self.assertEqual(
-            [
-                "rules_godot/godot/private/engine.bzl",
-                "rules_godot/tools/autoload_rules_godot_tools/engine.py",
-                "rules_godot/engine_support/scons.BUILD.bazel",
-            ],
+            changed,
             reaching(
-                [
-                    "rules_godot/godot/private/engine.bzl",
-                    "rules_godot/tools/autoload_rules_godot_tools/engine.py",
-                    "rules_godot/engine_support/scons.BUILD.bazel",
-                    "rules_godot/docs/editor.md",
-                ],
+                changed + [f"{RULESET}/docs/editor.md", f"{RULESET}/.bazelrc"],
                 watched(self.root),
             ),
         )

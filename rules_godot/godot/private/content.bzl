@@ -19,7 +19,7 @@ _EXTRA_CAPABILITY_WHITESPACE = json.decode(
     '"\\u2028","\\u2029","\\u202f","\\u205f","\\u3000"]',
 )
 
-def _inherit(settings, attr):
+def _inherit(_settings, attr):
     return {SETTING: str(_UNSET_PROFILE if attr.profile == PROFILE else attr.profile)}
 
 inherit = transition(implementation = _inherit, inputs = [], outputs = [SETTING])
@@ -41,6 +41,15 @@ def single(target):
     return files[0]
 
 def editor_binding_spec(bindings, file_path):
+    """Describe shared editor bindings and enumerate the files in the request.
+
+    Args:
+        bindings: Configured GodotBindingInfo providers.
+        file_path: Function mapping a declared File to its request path.
+
+    Returns:
+        A pair of binding records and the Files those records name.
+    """
     result = []
     files = []
     for b in bindings:
@@ -60,6 +69,15 @@ def editor_binding_spec(bindings, file_path):
     return result, files
 
 def local(ctx, f):
+    """Find a source file within its owning Bazel package.
+
+    Args:
+        ctx: Context of the rule that owns the file.
+        f: Regular file to locate.
+
+    Returns:
+        The package-relative file path.
+    """
     if f.owner.package != ctx.label.package or f.owner.workspace_name != ctx.label.workspace_name or f.is_directory:
         fail("%s: use remap for foreign files, or godot_asset_set for trees: %s" % (ctx.label, f))
     prefix = f.owner.workspace_root + "/" if f.owner.workspace_root else ""
@@ -70,6 +88,18 @@ def entry(ctx, f, dest):
     return struct(file = f, path = uri(dest), owner = str(ctx.label))
 
 def entries(ctx, files, prefix = "", strip = "", remap = {}):
+    """Map files and explicit remaps to content entries.
+
+    Args:
+        ctx: Context of the target contributing content.
+        files: Files with paths relative to their owning package.
+        prefix: Resource path added before the remaining file path.
+        strip: Package-relative prefix stripped from each file path.
+        remap: Explicit single-file targets mapped to resource URIs.
+
+    Returns:
+        The resulting content entry records.
+    """
     prefix = path(prefix) + "/" if prefix else ""
     strip = path(strip) + "/" if strip else ""
     result = []
@@ -96,6 +126,14 @@ def parts(ctx):
     return [t[GodotContentInfo] for t in ctx.attr.deps + ctx.attr.runtime_deps]
 
 def dependency_node(ctx):
+    """Describe the target's direct, runtime-only and opaque dependency edges.
+
+    Args:
+        ctx: Context of the target whose dependencies are being checked.
+
+    Returns:
+        A dependency graph node with the owner and known edges.
+    """
     direct, runtime, opaque = [], [], []
     for targets, edges in [(ctx.attr.deps, direct), (ctx.attr.runtime_deps, runtime)]:
         for target in targets:
@@ -122,6 +160,14 @@ def profile_json(p):
     return {"script_mode": p.script_mode, "feature_tags": p.feature_tags, "texture_formats": p.texture_formats}
 
 def requirements(ctx):
+    """Read capability requirements and reject blank IDs.
+
+    Args:
+        ctx: Context of the target declaring requirements.
+
+    Returns:
+        The declared capability IDs.
+    """
     values = ctx.attr.requires_capabilities
     for value in values:
         stripped = value
@@ -269,6 +315,15 @@ def inputs(c, authoring = False):
     return depset([e.file for e in c.authoring.to_list()] if authoring else [], transitive = [c.payloads, depset([m.manifest for m in c.manifests.to_list()])])
 
 def validation_spec(ctx, c):
+    """Prepare the content validation request.
+
+    Args:
+        ctx: Context of the target declaring validation modes.
+        c: Content provider describing the inputs and their dependency graph.
+
+    Returns:
+        The validation modes and graph, or None if every check is disabled.
+    """
     modes = dict(gdscript_errors = ctx.attr.gdscript_errors, indirect_deps = ctx.attr.indirect_deps, unused_deps = ctx.attr.unused_deps)
     if all([m == "off" for m in modes.values()]):
         return None
@@ -282,6 +337,17 @@ def driver_command(driver, op, request_file, guard = False):
     return struct(executable = driver.tool, arguments = arguments, tools = [])
 
 def action(ctx, op, request, outputs, files, tools = [], exec_group = None):
+    """Register a build driver action for the supplied operation.
+
+    Args:
+        ctx: Context of the rule that owns the action.
+        op: Build driver operation.
+        request: Operation parameters serialized with the protocol version.
+        outputs: Files the driver writes.
+        files: Depset of declared input files.
+        tools: Extra executable inputs and their runfiles.
+        exec_group: Optional execution group for the selected driver.
+    """
     spec = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
     ctx.actions.write(spec, json.encode(dict(request, schema = 1)))
     toolchains = ctx.exec_groups[exec_group].toolchains if exec_group else ctx.toolchains

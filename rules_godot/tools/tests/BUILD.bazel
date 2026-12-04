@@ -1,0 +1,47 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "editor_unit_test",
+    size = "small",
+    srcs = ["editor_unit_test.py"],
+    deps = ["//tools:driver_lib"],
+)
+
+py_test(
+    name = "engine_unit_test",
+    size = "small",
+    srcs = ["engine_unit_test.py"],
+    deps = ["//tools:driver_lib"],
+)
+
+py_test(
+    name = "gdscript_validation_test",
+    size = "small",
+    srcs = ["gdscript_validation_test.py"],
+    args = [
+        "$(rlocationpath @godot_stock//:editor)",
+        "$(rlocationpath //examples/strict_content:project.godot)",
+    ],
+    data = [
+        "//examples/strict_content:bridge.gd",
+        "//examples/strict_content:broken.gd",
+        "//examples/strict_content:counter.gd",
+        "//examples/strict_content:main.tscn",
+        "//examples/strict_content:project.godot",
+        "//examples/strict_content:scene_services.tscn",
+        "//examples/strict_content:services.gd",
+        "@godot_stock//:editor",
+    ],
+    tags = ["godot_process"],
+    deps = [
+        "//tools:driver_lib",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+py_test(
+    name = "request_validation_test",
+    size = "small",
+    srcs = ["request_validation_test.py"],
+    deps = ["//tools:driver_lib"],
+)

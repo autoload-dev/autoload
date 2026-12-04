@@ -1,11 +1,14 @@
 """Exit successfully and leave a report for the godot_test protocol."""
+
 import argparse
 from pathlib import Path
 
 CASES = {
     "success": "<testsuite><testcase name='ok'/></testsuite>",
-    "setup_error": ("<testsuites><testsuite><testcase name='ok'/></testsuite>"
-                    "<testsuite><error message='setup failed'/></testsuite></testsuites>"),
+    "setup_error": (
+        "<testsuites><testsuite><testcase name='ok'/></testsuite>"
+        "<testsuite><error message='setup failed'/></testsuite></testsuites>"
+    ),
     "case_failure": "<testsuite><testcase name='case'><failure message='assertion failed'/></testcase></testsuite>",
     "skipped": "<testsuite><testcase name='skip'><skipped/></testcase></testsuite>",
 }
