@@ -7,15 +7,27 @@ Press **Space** or tap the playfield to jump; hold briefly to jump higher.
 Avoid gaps and striped pipes. **Esc** or **Pause** pauses the run. After a fall
 or delivery, retry the same route or choose **New route**.
 
-Choose **Options** to mute sound or reduce motion. Options and your best score
-are saved locally. Reduced motion removes shake, particle bursts and bouncing
-animation while keeping the same controls and route.
+Choose **Options** to mute sound or reduce motion. Reduced motion removes shake,
+particle bursts and bouncing animation while keeping the same controls and route.
 
 Run these commands from the repository root on macOS or Linux:
 
-1. `bazel run //examples/lichtpost:edit -- --game` opens the game. Choose **Let's go** to play.
-2. `bazel run //examples/lichtpost:edit` opens the project in Godot for editing.
-   Use `bazel run //examples/lichtpost:test_edit` for the test context with GdUnit and suites.
+1. `bazel run //examples/lichtpost:edit -- --game` previews the game. Choose **Let's go** to play.
+   The preview uses a temporary save directory, so options and best scores reset
+   on the next launch. Run the packaged game in step 6 to keep them between runs.
+2. Open a retained project view to edit in Godot. After closing Godot, apply the edits.
+
+   ```sh
+   bazel run //examples/lichtpost:edit -- --view /tmp/lichtpost-edit
+   bazel run //examples/lichtpost:edit -- --apply-edits /tmp/lichtpost-edit
+   ```
+
+   Choose a new directory for the view. Bare `:edit` opens a temporary view
+   and discards edits on exit. Writeback copies changes to declared workspace
+   sources and new `.uid` files next to tracked scripts or shaders. Copy new
+   scenes and scripts from the retained view and declare their inputs in Bazel.
+   Use `bazel run //examples/lichtpost:test_edit` to inspect GdUnit and the
+   suites. Keep test-only plugin settings out of the shared `project.godot`.
 3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing
    `.uid` and `.import` files. Declare them in the BUILD packages that own
    their sources. `bazel test //examples/lichtpost/tests:sidecars_test` checks the

@@ -256,7 +256,7 @@ stay out of them with a small scope.
 
 | Rule | Statement | Enforcement | Exceptions |
 |---|---|---|---|
-| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/api-index.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
+| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/api.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
 | B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Bazel visibility: `//godot:__subpackages__`, `//tools:__subpackages__` or load visibility | None |
 | B3 | No module but the ruleset loads one of its `private` modules. | There are no such loads: the only private modules with public load visibility are those generated repositories load. Review keeps it so. | None |
 | C1 | No two consumer scenarios make the same claim. A smoke path exists once per platform. | Review. The claim is semantic, so no checker can compare it. | None |

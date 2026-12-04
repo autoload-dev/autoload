@@ -12,12 +12,13 @@ From the repository root, select the example you are changing:
 
 ```sh
 bazel test --config=fast //examples/lichtpost/...
-bazel test --config=fast //examples/petri/...
+bazel test --config=source-engine //examples/petri/...
 bazel test --config=all -- @autoload_sqlite//... //examples/addons/sqlite/... //e2e/addons/sqlite/...  # an add-on module with its example and e2e tests
 ```
 
-These run the chosen example's tests, as CI's host jobs do; an add-on module's example
-runs with the module's tests ([add-on guidance](../addons/AGENTS.md#tests-and-ci)).
+The host jobs run Lichtpost and the SQLite example, and the Source engine workflow
+runs Petri. An add-on module's example runs with the module's tests
+([add-on guidance](../addons/AGENTS.md#tests-and-ci)).
 
 No tool names an application (no-component-names-in-tooling); its own targets and tests are
 what CI runs. For a more focused test, editor or sidecar command, read that example's README.

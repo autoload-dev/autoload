@@ -1,9 +1,10 @@
 # autoload_rules_godot
 
 Autoload's third-party Bazel module builds Godot projects as Bazel targets.
-The [consumer manifest](examples/consumer/MODULE.bazel) declares
-`bazel_dep(name = "autoload_rules_godot", version = "0.2.0")` and resolves
-the module from this checkout.
+In an application's `MODULE.bazel`, use
+`bazel_dep(name = "autoload_rules_godot", version = "<published-version>")`
+for a version available in your Bazel registry. To use a local copy, follow
+one of the local Bzlmod override examples below.
 
 Content producers name resources under `res://`. A base pack, an editor workspace, a framework test and each native
 product can consume the same project. An engine label selects a stock binary
@@ -11,16 +12,41 @@ or a source build with project-specific modules.
 
 ## Build a first pack
 
-The [independent consumer](examples/consumer/README.md) loads the rules with a
-local Bzlmod override. Its pack build needs Bazel 9.3.3 and the module
-dependencies. It exercises a generated asset tree, a cross-package remap,
-and two paths to one resource.
+Use Bazel 9.3.3. Both quickstarts resolve the ruleset from the enclosing
+directory with a local Bzlmod override.
+
+### From a source checkout
+
+From the Autoload repository root, first run `cd rules_godot`. In a
+standalone ruleset checkout, start at its root.
 
 ```sh
-cd examples/consumer
-bazel build //game:base //game:inventory
-python3 check.py bazel-bin/game/base.pck bazel-bin/game/base.inventory.json
+(
+  cd examples/consumer
+  bazel build //game:base //game:inventory
+  python3 check.py bazel-bin/game/base.pck bazel-bin/game/base.inventory.json
+)
 ```
+
+The check inspects the PCK and its inventory. The consumer builds a generated
+asset tree and exercises a cross-package remap and two contributions to one resource.
+
+### From an extracted Autoload module release archive
+
+Start at the top level of the extracted archive and use its small registry
+consumer at `bcr/smoke/`.
+
+```sh
+(
+  cd bcr/smoke
+  bazel test //:pack_smoke_test
+)
+```
+
+Bazel builds `bazel-bin/pack.pck` in the smoke workspace and reports a passing
+test after checking the pack.
+
+### In your own project
 
 A project owns `project.godot`. The default resolves in the calling BUILD
 package. The following two targets produce a standalone PCK and its inventory.
@@ -36,10 +62,18 @@ A normal file dependency on `:base` sees one PCK. A typed consumer can read
 `GodotPackInfo`. A `filegroup(output_group = "inventory")` exposes the release
 inventory to other tools.
 
+## Explore the source checkout
+
+The full examples and tests below are available in a standalone ruleset
+checkout or under `rules_godot/` in the
+[Autoload source repository](https://github.com/autoload-dev/autoload).
+For a module release's full examples, use its matching Autoload source tag.
+Run the following command blocks from the ruleset root.
+
 ## Build and test the stock macOS application
 
-The desktop and editor examples use Godot 4.7.2. From the repository root on
-macOS, point the preparation script at the official macOS universal editor
+The desktop and editor examples use Godot 4.7.2. On macOS, point the
+preparation script at the official macOS universal editor
 ZIP and the export templates TPZ. It verifies the editor archive, preserves
 its signed app bundle and verifies the extracted release executable.
 
@@ -57,19 +91,21 @@ base digest, mounts the download, resolves its UID and global class, and
 checks a resource already loaded from the base. The manual
 `//examples/stock:missing_greeting_test` exercises the missing-resource case.
 
-[Stock macOS signing and Launch Services](examples/stock/README.md) · [Official Godot 4.7.2 artifacts](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) · [Linux x86_64 stock product](examples/linux/README.md)
+See `examples/stock/README.md` for macOS signing and Launch Services and
+`examples/linux/README.md` for the Linux x86_64 stock product.
+[Official Godot 4.7.2 artifacts](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable).
 
 ## Choose an entry point
 
 | Task | Example and contract |
 | --- | --- |
-| Compose content, qualify DLC or consume provider fields | [Public API](docs/api.md), [stock BUILD](examples/stock/BUILD.bazel) |
+| Compose content, qualify DLC or consume provider fields | [Public API](docs/api.md), `examples/stock/BUILD.bazel` |
 | Fetch an official editor without building from source | [Bzlmod setup](docs/stock-editors.md) |
-| Import with a plugin, run an export hook, edit the project or run GdUnit4/GUT | [Editor and test contracts](docs/editor.md), [editor BUILD](examples/editor/BUILD.bazel) |
-| Compile a module into a custom Godot runtime | [Source engines and incremental NativeLink build](examples/engine/README.md) |
-| Bind a desktop GDExtension | [Shared library drawn from a native target](examples/desktop_extension/README.md) |
-| Build an iOS application, Android APK/AAB or Web distribution | [Platform products and installation checks](examples/platforms/README.md) |
-| Use a source template with a native host | [Web, Android and iOS source builds](examples/engine/ports/README.md) |
+| Import with a plugin, run an export hook, edit the project or run GdUnit4/GUT | [Editor and test contracts](docs/editor.md), `examples/editor/BUILD.bazel` |
+| Compile a module into a custom Godot runtime | `examples/engine/README.md` |
+| Bind a desktop GDExtension | `examples/desktop_extension/README.md` |
+| Build an iOS application, Android APK/AAB or Web distribution | `examples/platforms/README.md` |
+| Use a source template with a native host | `examples/engine/ports/README.md` |
 | Supply a build toolchain | [Driver protocol and conformance fixture](docs/driver.md) |
 | Inspect the evidence and its limits | [Acceptance results](docs/verification.md) |
 

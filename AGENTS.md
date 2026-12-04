@@ -7,9 +7,9 @@ and `addons/` the Godot add-on modules. The root module, which is never publishe
 repository's own tooling in `tools/`: the named CI work, add-on scaffolding, setup checks,
 formatting, linting and the conventions check. It also holds the consumers of the components,
 which it reaches through `local_path_override`: the Godot applications of `examples/` and the
-ruleset's consumer scenarios in `e2e/rules_godot/`. A component's builds never load files from
-the root module; the components reach its linters, and the ruleset's tests its artifact test
-rules (`tools/artifact_tests/`), only through a development dependency.
+ruleset's consumer scenarios in `e2e/rules_godot/`. The add-on modules reach the root's
+linters through a development dependency. The ruleset snapshot has its own tests and
+Bazel settings.
 
 The tracked `rules_godot/` snapshot owns the Bazel rules, build driver and standalone
 fixtures. Its `UPSTREAM_REVISION` records the source revision. Autoload consumers in
@@ -43,11 +43,11 @@ From the repository root:
 ./bootstrap.sh                            # once per clone: install bazel and aspect, the Git hooks and Android SDK packages
 aspect doctor                             # check the setup and say what is missing
 aspect check                              # every check and the fast tests, as the pre-push hook runs them (--all as CI)
-aspect tests                              # the fast tests of the root module and the ruleset (--tier=all for every test)
+aspect tests                              # root and add-on fast tests, plus ruleset:fast (--tier=all broadens root and add-on coverage)
 aspect fix                                # format the changed files, regenerate BUILD declarations and what the checks compare
 aspect ci linux                           # what CI's Linux job runs (macos for the macOS job's)
 aspect format                             # format changed files (Python, Starlark, C/C++/ObjC, shell, Markdown) and lint Starlark (--scope=all for the whole tree)
-bazel build --config=lint -- //...        # lint Python, in the root module (with @autoload_<module>//... for the add-ons) and in rules_godot/
+bazel build --config=lint -- //...        # lint root-module Python (add @autoload_<module>//... for an add-on)
 bazel run //tools/lint:files              # lint the changed files without targets: GDScript, Markdown, shell, per-file conventions (-- --scope=all for every file)
 aspect lint --fix                         # apply Ruff's fixes in the current module, an add-on module's in its directory
 aspect generate                           # regenerate MODULE.bazel.lock, the add-on declarations and shared module files

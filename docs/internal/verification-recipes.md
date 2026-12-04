@@ -104,7 +104,7 @@ symlinks. [Bazel's repository cache notes](https://github.com/bazelbuild/bazel/d
 
 ## API documentation
 
-Update the public Starlark definitions and [inventory](../../rules_godot/docs/api-index.md)
+Update the public Starlark definitions and [API reference](../../rules_godot/docs/api.md)
 together. Run `aspect work ruleset:fast` to check the API contract in the ruleset workspace.
 
 ## Generated BUILD declarations
