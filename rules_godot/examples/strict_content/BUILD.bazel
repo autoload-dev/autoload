@@ -1,0 +1,133 @@
+load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
+
+exports_files(
+    [
+        "bridge.gd",
+        "broken.gd",
+        "counter.gd",
+        "main.tscn",
+        "project.godot",
+        "scene_services.tscn",
+        "services.gd",
+    ],
+    visibility = ["//tests/tools:__pkg__"],
+)
+
+godot_content(
+    name = "counter",
+    srcs = ["counter.gd"],
+)
+
+godot_content(
+    name = "bridge",
+    srcs = ["bridge.gd"],
+    deps = [":counter"],
+)
+
+godot_content(
+    name = "unused_resource",
+    srcs = ["unused.tres"],
+)
+
+godot_content(
+    name = "player",
+    srcs = ["player.gd"],
+    deps = [
+        ":bridge",
+        ":counter",
+    ],
+)
+
+godot_content(
+    name = "broken_player",
+    remap = {":broken.gd": "res://player.gd"},
+    deps = [
+        ":bridge",
+        ":unused_resource",
+    ],
+)
+
+godot_content(
+    name = "dynamic_player",
+    remap = {":dynamic.gd": "res://player.gd"},
+    deps = [":unused_resource"],
+)
+
+godot_project(
+    name = "strict_content",
+    srcs = [
+        "main.tscn",
+        "scene_services.tscn",
+        "services.gd",
+    ],
+    deps = [":player"],
+)
+
+godot_project(
+    name = "broken_game",
+    srcs = [
+        "main.tscn",
+        "scene_services.tscn",
+        "services.gd",
+    ],
+    deps = [":broken_player"],
+)
+
+godot_project(
+    name = "dynamic_game",
+    srcs = [
+        "main.tscn",
+        "scene_services.tscn",
+        "services.gd",
+    ],
+    deps = [":dynamic_player"],
+)
+
+godot_pack(
+    name = "strict",
+    project = ":strict_content",
+)
+
+godot_pack(
+    name = "dynamic",
+    project = ":dynamic_game",
+)
+
+godot_pack(
+    name = "broken",
+    project = ":broken_game",
+    tags = ["manual"],
+)
+
+godot_pack(
+    name = "warnings",
+    gdscript_errors = "warn",
+    indirect_deps = "warn",
+    project = ":broken_game",
+    tags = ["manual"],
+    unused_deps = "warn",
+)
+
+godot_pack(
+    name = "type_only",
+    indirect_deps = "off",
+    project = ":broken_game",
+    tags = ["manual"],
+    unused_deps = "off",
+)
+
+godot_pack(
+    name = "deps_only",
+    gdscript_errors = "off",
+    project = ":broken_game",
+    tags = ["manual"],
+)
+
+godot_pack(
+    name = "off",
+    gdscript_errors = "off",
+    indirect_deps = "off",
+    project = ":broken_game",
+    tags = ["manual"],
+    unused_deps = "off",
+)

@@ -1,16 +1,59 @@
-load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_engine")
 
-# The engine simulation: Godot with the reaction_diffusion module, which Petri uses.
-# MODULE.bazel registers it with this module and this lock file, which the pin targets of
-# the engine's generated hub name.
-exports_files(
-    ["simulation.lock.json"],
-    visibility = ["//visibility:public"],
+_DESKTOP = {
+    "@platforms//os:linux": [],
+    "@platforms//os:osx": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+}
+
+_SIMULATION_OPTIONS = {
+    "module_freetype_enabled": "yes",
+    "module_gdscript_enabled": "yes",
+    "module_reaction_diffusion_enabled": "yes",
+    "module_text_server_fb_enabled": "yes",
+    "module_zip_enabled": "yes",
+    "modules_enabled_by_default": "no",
+    "opengl3": "yes",
+    "vulkan": "no",
+}
+
+# The editor adds the font, regular expression and SVG support used by its UI and tools.
+godot_engine(
+    name = "editor",
+    build_options = dict(
+        _SIMULATION_OPTIONS,
+        accesskit = "no",
+        angle = "no",
+        module_regex_enabled = "yes",
+        module_svg_enabled = "yes",
+        module_webp_enabled = "yes",
+    ),
+    capabilities = ["class:GrayScottField"],
+    modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
+    source = "@godot_stock_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = select(_DESKTOP),
+    variant = "editor",
+    visibility = ["//examples/petri:__subpackages__"],
 )
 
-# Fails while the lock file has no current pin for one of the engine's recipes, naming the
-# pin command, as after a change of its modules, options or rules_godot's code.
-build_test(
-    name = "pinned_test",
-    targets = ["@simulation//:pinned"],
+godot_engine(
+    name = "runtime",
+    build_options = select({
+        "@platforms//os:ios": dict(
+            _SIMULATION_OPTIONS,
+            metal = "no",
+        ),
+        "//conditions:default": _SIMULATION_OPTIONS,
+    }),
+    capabilities = ["class:GrayScottField"],
+    modules = ["//examples/engines/simulation/modules/reaction_diffusion"],
+    source = "@godot_stock_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = select(_DESKTOP | {
+        "@platforms//os:android": [],
+        "@platforms//os:ios": [],
+    }),
+    variant = "template_release",
+    visibility = ["//examples/petri:__subpackages__"],
 )

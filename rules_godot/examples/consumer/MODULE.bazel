@@ -1,0 +1,7 @@
+module(name = "pack_consumer")
+
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0")
+local_path_override(
+    module_name = "autoload_rules_godot",
+    path = "../..",
+)

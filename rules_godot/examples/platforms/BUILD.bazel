@@ -1,0 +1,40 @@
+load("//godot:defs.bzl", "godot_content", "godot_gdextension", "godot_pack", "godot_project")
+
+package(default_visibility = ["//examples/platforms:__subpackages__"])
+
+godot_gdextension(
+    name = "extension",
+    descriptor = "probe.gdextension",
+    entry_symbol = "lab_entry",
+    path = "res://probe.gdextension",
+)
+
+godot_project(
+    name = "platforms",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+    deps = [":extension"],
+)
+
+godot_pack(
+    name = "base",
+    project = ":platforms",
+)
+
+godot_content(
+    name = "winter_content",
+    srcs = ["winter.txt"],
+)
+
+godot_pack(
+    name = "winter",
+    against = ":base",
+    deps = [":winter_content"],
+)
+
+exports_files(
+    ["extension.c"],
+    visibility = ["//visibility:public"],
+)

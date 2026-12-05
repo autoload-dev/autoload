@@ -1,0 +1,19 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+
+py_binary(
+    name = "assemble",
+    srcs = ["assemble.py"],
+    deps = [":assemble_lib"],
+)
+
+py_library(
+    name = "assemble_lib",
+    srcs = ["assemble.py"],
+    visibility = ["//web/tests:__pkg__"],
+    deps = ["//tools:bindings"],
+)
+
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//tests/api:__pkg__"],
+)

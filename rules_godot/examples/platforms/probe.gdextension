@@ -1,0 +1,17 @@
+[configuration]
+entry_symbol = "lab_entry"
+compatibility_minimum = 4.1
+
+[libraries]
+android = "res://lib/not_selected.so"
+android.template_release.arm64-v8a.single.mobile = "res://lib/liblab.so"
+android.template_release.x86_64.single.mobile = "res://lib/liblab.so"
+ios = "res://lib/not_selected.dylib"
+ios.template_release.single.mobile = "res://lib/liblab.a"
+ios.template_release.single.mobile.simulator = "res://lib/liblab.a"
+web = "res://lib/liblab.wasm"
+
+[dependencies]
+windows = {
+    "res://lib/fixture.dll": ""
+}

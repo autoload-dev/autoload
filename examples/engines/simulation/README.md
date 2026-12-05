@@ -1,16 +1,17 @@
 # simulation
 
-The engine `simulation`: Godot 4.7.2 from its release sources with the
-`reaction_diffusion` module, whose `GrayScottField` class steps a Gray-Scott
-reaction-diffusion field. [Petri](../../petri/README.md) runs on it; any application in
-the repository can name it with `engine = "simulation"`.
+Petri uses Godot 4.7.2 built with the `reaction_diffusion` module, which adds
+`GrayScottField`. The module has Godot's usual `config.py`, `SCsub` and
+`register_types` files. [Petri](../../petri/README.md) uses that class to step
+its reaction-diffusion field.
 
-| Part | Where | Role |
-| --- | --- | --- |
-| Module | [`modules/reaction_diffusion/`](modules/reaction_diffusion) | Godot's usual module layout: `config.py`, `SCsub`, `register_types` and the class |
-| Engine | `godot_engines.engine(name = "simulation")` and its `build` tag in [`MODULE.bazel`](../../../MODULE.bazel) | Every slot built from the release sources, with `gdscript`, `text_server_fb`, `freetype`, `zip` and the module, Compatibility renderer only |
-| Lock file | [`simulation.lock.json`](simulation.lock.json) | The build graph of every recipe; on a Mac, `bazel run @simulation//:pin --config=buildbuddy` rewrites them, configuring the Linux recipes on BuildBuddy's executors and the others on the Mac |
+Build the desktop editor and release runtime from the repository root on macOS
+or Linux with [Bazelisk and a host C/C++ toolchain](../../README.md#getting-started):
 
-A change to the module other than to its C++ code, such as to `SCsub`, `config.py` or its
-documentation, or an added or removed file, needs those repins; until then the engine's
-recipes fail with the command.
+```sh
+bazel build //examples/engines/simulation:editor //examples/engines/simulation:runtime
+```
+
+The editor opens Petri and validates its GDScript. The runtime supplies the
+engine for each native product. See the [engine targets](BUILD.bazel) and the
+[Godot source pin](../../../engines.MODULE.bazel).

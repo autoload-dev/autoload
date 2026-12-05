@@ -25,16 +25,33 @@ class ReleaseArchiveTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 test_module("addons/widget", root)
 
-    def test_an_add_on_module_uses_the_checkout_s_ruleset(self) -> None:
-        root, base = Path("/repo"), Path("/tmp/base")
-        self.assertEqual(
-            command("rules_godot", base, root),
-            ["bazel", "--output_base=/tmp/base", "test", "//..."],
-        )
-        self.assertIn(
-            "--override_module=autoload_rules_godot=/repo/rules_godot",
-            command("addons/widget", base, root),
-        )
+    def test_archive_uses_only_the_rulesets_declared_by_its_consumer(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            presubmit = root / ".bcr/addons/widget/presubmit.yml"
+            presubmit.parent.mkdir(parents=True)
+            presubmit.write_text('bcr_test_module:\n  module_path: "bcr/smoke"\n')
+            ruleset = root / "rules_godot"
+            ruleset.mkdir()
+            (ruleset / "MODULE.bazel").write_text('module(name = "autoload_rules_godot")')
+            archive_dir = root / "archive-test"
+            addon = archive_dir / "archive/release"
+            smoke = addon / "bcr/smoke"
+            smoke.mkdir(parents=True)
+            override = f"--override_module=autoload_rules_godot={ruleset}"
+            regular = 'bazel_dep(name = "autoload_rules_godot")'
+            test_only = 'bazel_dep(name = "autoload_rules_godot", dev_dependency = True)'
+            unrelated = 'bazel_dep(name = "other_module")'
+            for addon_dependency, smoke_dependency, expected in (
+                (regular, unrelated, [override]),
+                (test_only, unrelated, []),
+                (test_only, regular, [override]),
+            ):
+                with self.subTest(addon=addon_dependency, smoke=smoke_dependency):
+                    (addon / "MODULE.bazel").write_text(addon_dependency)
+                    (smoke / "MODULE.bazel").write_text(smoke_dependency)
+                    argv = command("addons/widget", archive_dir, root)
+                    self.assertEqual(expected, argv[3:-1])
 
     def test_the_archive_is_the_release_archive(self) -> None:
         # The arguments of .github/workflows/release_prep.sh.

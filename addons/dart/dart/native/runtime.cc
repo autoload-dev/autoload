@@ -19,13 +19,22 @@
 
 using namespace godot;
 
+#ifdef GODOT_DART_LINKED_SNAPSHOT
+extern "C" {
+extern const uint8_t kDartSnapshotData[];
+extern const uint8_t kDartSnapshotText[];
+}
+#endif
+
 namespace dart_godot {
 
 namespace {
 
+#ifndef GODOT_DART_LINKED_SNAPSHOT
 // The snapshot of a project's scripts, beside the extension library. Android applications
 // deliver only lib*.so files beside it, so every platform uses that name.
 constexpr const char *SNAPSHOT_NAME = "libdart_scripts.so";
+#endif
 
 // ==== Dart helpers ===========================================================
 
@@ -293,17 +302,25 @@ bool Runtime::ensure_started() {
 }
 
 bool Runtime::start_isolate() {
-	const String snapshot = library_path.get_base_dir().path_join(SNAPSHOT_NAME);
 	char *error = nullptr;
 	if (!DartEngine_Init(&error)) {
 		UtilityFunctions::push_error("Dart: cannot initialize the VM: ", error);
 		return false;
 	}
+#ifdef GODOT_DART_LINKED_SNAPSHOT
+	DartEngine_SnapshotData data{};
+	data.script_uri = "res://dart_scripts";
+	data.kind = DartEngine_SnapshotKind_AOT;
+	data.snapshot_data = kDartSnapshotData;
+	data.snapshot_text = kDartSnapshotText;
+#else
+	const String snapshot = library_path.get_base_dir().path_join(SNAPSHOT_NAME);
 	DartEngine_SnapshotData data = DartEngine_AotSnapshotFromFile(snapshot.utf8().get_data(), &error);
 	if (error != nullptr) {
 		UtilityFunctions::push_error("Dart: cannot load the scripts' snapshot ", snapshot, ": ", error);
 		return false;
 	}
+#endif
 	isolate = DartEngine_CreateIsolate(data, &error);
 	if (isolate == nullptr) {
 		UtilityFunctions::push_error("Dart: cannot start the scripts' isolate: ", error);

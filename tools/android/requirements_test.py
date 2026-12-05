@@ -5,10 +5,8 @@ import unittest
 from pathlib import Path
 
 from tools.android.requirements import (
-    LINUX_TOOLCHAINS,
     PINS,
     api_level,
-    application_modules,
     configuration_errors,
 )
 from tools.setup import checkout
@@ -35,12 +33,20 @@ class RequirementsTest(unittest.TestCase):
         self.replace("MODULE.bazel", "api_level = 35", "api_level = 36")
         self.assertEqual(api_level(self.root), "36")
 
-    def test_detects_an_unprovisioned_development_api_of_the_root(self) -> None:
-        self.replace("rules_godot/MODULE.bazel", "api_level = 35", "api_level = 999")
-        errors = configuration_errors(self.root)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("rules_godot/MODULE.bazel: Android api_level 999", errors[0])
-        self.assertFalse(errors[0].startswith("MODULE.bazel"))
+    def test_root_requires_an_explicit_native_ndk_api(self) -> None:
+        self.replace("MODULE.bazel", "android_ndk.configure(api_level = 24)", "")
+        self.assertEqual(
+            configuration_errors(self.root),
+            ["MODULE.bazel: expected one native Android NDK configure tag"],
+        )
+
+    def test_detects_an_ndk_api_bump(self) -> None:
+        self.replace(
+            "MODULE.bazel",
+            "android_ndk.configure(api_level = 24)",
+            "android_ndk.configure(api_level = 28)",
+        )
+        self.assertIn("Android NDK api_level 28", configuration_errors(self.root)[0])
 
     def test_detects_an_unprovisioned_module_api(self) -> None:
         self.replace("MODULE.bazel", "api_level = 35", "api_level = 999")
@@ -55,36 +61,8 @@ class RequirementsTest(unittest.TestCase):
             '"build_tools": "99.0.0"',
         )
         errors = configuration_errors(self.root)
-        # Every module that builds applications, then the Linux toolchains.
-        self.assertEqual(len(errors), len(application_modules(self.root)) + 1)
-        self.assertTrue(all("build_tools_version '35.0.0'" in error for error in errors))
-        self.assertTrue(errors[-1].startswith(f"{LINUX_TOOLCHAINS}: "))
-
-    def test_detects_an_ndk_bump_missing_from_the_linux_toolchains(self) -> None:
-        self.replace(
-            PINS,
-            '"ndk": "29.0.14206865"',
-            '"ndk": "30.0.1"',
-        )
-        errors = configuration_errors(self.root)
         self.assertEqual(len(errors), 1)
-        self.assertIn(f"{LINUX_TOOLCHAINS}: Linux NDK '29.0.14206865'", errors[0])
-
-    def test_detects_an_api_level_missing_from_the_linux_sdk(self) -> None:
-        self.replace(
-            PINS, '"api_levels": ["35", "36"]', '"api_levels": ["35", "36", "37"]'
-        )
-        errors = configuration_errors(self.root)
-        self.assertEqual(len(errors), 1)
-        self.assertIn(f"{LINUX_TOOLCHAINS}: Linux api levels ['35', '36']", errors[0])
-
-    def test_detects_a_linux_ndk_that_differs_from_the_provisioned_one(self) -> None:
-        self.replace(
-            LINUX_TOOLCHAINS, '"version": "29.0.14206865"', '"version": "30.0.1"'
-        )
-        errors = configuration_errors(self.root)
-        self.assertEqual(len(errors), 1)
-        self.assertIn(f"{LINUX_TOOLCHAINS}: Linux NDK '30.0.1'", errors[0])
+        self.assertIn("build_tools_version '35.0.0'", errors[0])
 
     def test_detects_an_unprovisioned_config_override(self) -> None:
         with (self.root / ".bazelrc").open("a") as bazelrc:

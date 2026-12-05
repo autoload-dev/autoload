@@ -8,12 +8,13 @@ in its own directory and is released on its own:
 
 | Component | What it is |
 | --- | --- |
-| [rules_godot](rules_godot/README.md) | Bazel rules for building, testing and packaging Godot games, `autoload_rules_godot` |
+| [autoload_rules_godot](rules_godot/README.md) | Bazel rules for building, testing and packaging Godot games, `autoload_rules_godot` |
 | [Add-ons](addons/README.md) | Godot add-ons with their native SDKs, one Bazel module each, `autoload_<module>` |
 
 The repository root holds only what the components share: the tooling in `tools/`, the CI in
 `.github/`, the task configuration in `.aspect/` and the pinned tools, and the maintainer
-documentation in `docs/`.
+documentation in `docs/`. The [examples](examples/README.md) show how to open, test and
+package an application using the rules and add-ons.
 
 ## Contributing
 

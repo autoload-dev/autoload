@@ -1,0 +1,8 @@
+[gd_resource type="GDScript" format=3]
+
+[resource]
+script/source = "extends Resource
+
+func value() -> Array[int]:
+    return false
+"

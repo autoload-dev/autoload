@@ -8,4 +8,5 @@ cc_library(
     name = "unsupported",
     srcs = ["unsupported_backend.cc"],
     deps = ["//app_auth/native:backend_api"],
+    alwayslink = True,
 )

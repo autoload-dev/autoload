@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Godot exit smoke</title>
+  <script src="godot.js"></script>
+</head>
+<body>
+  <canvas id="canvas" width="320" height="240"></canvas>
+  <script>
+    // The stock audio cleanup waits for the pending node even if an early game exit
+    // has already closed the context. Give that cleanup a silent node in that case.
+    const NativeAudioNode = window.AudioWorkletNode;
+    if (NativeAudioNode) {
+      window.AudioWorkletNode = function(context, ...args) {
+        if (context instanceof BaseAudioContext && context.state !== "closed") {
+          return new NativeAudioNode(context, ...args);
+        }
+        return {
+          connect() {}, disconnect() {},
+          port: {postMessage() {}, onmessage: null, close() {}},
+        };
+      };
+      window.AudioWorkletNode.prototype = NativeAudioNode.prototype;
+    }
+    const logs = [];
+    const report = result => fetch("/_result", {method: "POST", body: JSON.stringify(result)});
+    const args = new URLSearchParams(location.search).getAll("arg");
+    const engine = new Engine({
+      ...globalThis.GODOT_CONFIG,
+      canvas: document.getElementById("canvas"),
+      canvasResizePolicy: 0,
+      onPrint: line => logs.push(line),
+      onPrintError: line => logs.push(line),
+      onExit: code => report({code, logs}),
+    });
+    engine.startGame({args}).catch(error => report({error: String(error), logs}));
+  </script>
+</body>
+</html>

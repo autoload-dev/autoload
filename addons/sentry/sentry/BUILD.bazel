@@ -1,60 +1,117 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension")
 
 package(default_visibility = ["//visibility:private"])
 
-# Sentry for Godot (github.com/getsentry/sentry-godot), its prebuilt release: crash and error
-# reporting configured by the project settings sentry/*, with the class SentrySDK. The
-# add-on holds the release's GDScript user-feedback UI; the release's descriptor stays out,
-# since the extension writes its own.
-godot_addon(
+_PUBLIC = ["//visibility:public"]
+
+_VARIANTS = [
+    "debug",
+    "release",
+]
+
+godot_gdextension(
     name = "sentry",
-    srcs = ["@sentry_godot//:user_feedback"],
-    directory = "addons/sentry",
-    visibility = ["//visibility:public"],
-    deps = [":sentry_extension"],
+    descriptor = "@sentry_godot//:sentry.gdextension",
+    entry_symbol = "sentry_gdextension_init",
+    path = "res://addons/sentry/sentry.gdextension",
+    visibility = _PUBLIC,
 )
 
-# Release builds take Sentry's release libraries; debug builds, source runs and the editor
-# its debug libraries, as Sentry's own descriptor maps them. The editor loads the library of
-# its host, macOS or Linux.
-godot_extension(
-    name = "sentry_extension",
-    data = select({
-        "@platforms//os:linux": ["@sentry_godot//:linux_crashpad_handler"],
-        "//conditions:default": [],
-    }),
-    entry_symbol = "sentry_gdextension_init",
-    # Sentry for Godot ships Android, iOS, Linux and macOS libraries; elsewhere, such as the
-    # web, the extension has none, which the application reports as a missing library.
-    library = select({
-        "@platforms//os:android": ":android",
-        "@platforms//os:ios": ":ios",
-        "@platforms//os:linux": ":linux",
-        "@platforms//os:macos": ":macos",
-        "//conditions:default": None,
-    }),
-    platform_deps = select({
-        "@platforms//os:android": [":android_plugin"],
-        "@platforms//os:ios": ["@sentry_godot//:sentry_cocoa_ios"],
-        "//conditions:default": [],
-    }),
-    resource_path = "addons/sentry/sentry.gdextension",
+# Projects that use the feedback UI import feedback_logo at its original res:// path.
+godot_content(
+    name = "user_feedback",
+    remap = {
+        "@sentry_godot//:user_feedback/" + file: "res://addons/sentry/user_feedback/" + file
+        for file in [
+            "sentry_theme.tres",
+            "user_feedback_form.gd",
+            "user_feedback_form.gd.uid",
+            "user_feedback_form.tscn",
+            "user_feedback_gui.gd",
+            "user_feedback_gui.gd.uid",
+            "user_feedback_gui.tscn",
+        ]
+    },
+    visibility = _PUBLIC,
+    deps = [":sentry"],
+)
+
+filegroup(
+    name = "feedback_logo",
+    srcs = ["@sentry_godot//:user_feedback/logo.svg"],
+    visibility = _PUBLIC,
 )
 
 [
-    alias(
-        name = name,
-        actual = select({
-            "@autoload_rules_godot//godot:release": "@sentry_godot//:%s_release" % name,
-            "//conditions:default": "@sentry_godot//:%s_debug" % name,
-        }),
+    config_setting(
+        name = "linux_" + cpu,
+        constraint_values = [
+            "@platforms//cpu:" + cpu,
+            "@platforms//os:linux",
+        ],
     )
-    for name in [
-        "android",
-        "android_plugin",
-        "ios",
-        "linux",
-        "macos",
+    for cpu in [
+        "arm64",
+        "x86_64",
     ]
 ]
+
+[
+    godot_extension_binding(
+        name = variant + "_binding",
+        companions = select({
+            ":linux_arm64": {
+                "@sentry_godot//:linux_crashpad_handler": "addons/sentry/bin/linux/arm64/crashpad_handler",
+            },
+            ":linux_x86_64": {
+                "@sentry_godot//:linux_crashpad_handler": "addons/sentry/bin/linux/x86_64/crashpad_handler",
+            },
+            "@platforms//os:macos": {
+                "@sentry_godot//:sentry_cocoa_macos": "addons/sentry/bin/macos/libSentry.dylib",
+            },
+            "//conditions:default": {},
+        }),
+        extension = ":sentry",
+        mode = "shared",
+        native = select({
+            "@platforms//os:android": "@sentry_godot//:android_" + variant,
+            "@platforms//os:linux": "@sentry_godot//:linux_" + variant,
+            "@platforms//os:macos": "@sentry_godot//:macos_" + variant,
+        }),
+        tags = ["manual"],
+        target_compatible_with = select({
+            "@platforms//os:android": [],
+            "@platforms//os:linux": [],
+            "@platforms//os:macos": [],
+            "//conditions:default": ["@platforms//:incompatible"],
+        }),
+        visibility = _PUBLIC,
+    )
+    for variant in _VARIANTS
+]
+
+[
+    alias(
+        name = target + "_" + variant,
+        actual = "@sentry_godot//:" + target + "_" + variant,
+        visibility = _PUBLIC,
+    )
+    for target in [
+        "android_plugin",
+        "ios",
+        "macos",
+    ]
+    for variant in _VARIANTS
+]
+
+alias(
+    name = "ios_sdk",
+    actual = "@sentry_godot//:sentry_cocoa_ios",
+    visibility = _PUBLIC,
+)
+
+alias(
+    name = "macos_sdk",
+    actual = "@sentry_godot//:sentry_cocoa_macos",
+    visibility = _PUBLIC,
+)

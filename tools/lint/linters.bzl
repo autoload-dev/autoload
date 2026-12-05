@@ -17,7 +17,12 @@ _PYPROJECT = Label("//:pyproject.toml")
 ruff = lint_ruff_aspect(
     binary = Label("@aspect_rules_lint//lint:ruff_bin"),
     configs = [_PYPROJECT],
-    args = ["--config", "/".join([p for p in [_PYPROJECT.workspace_root, _PYPROJECT.name] if p])],
+    args = [
+        "--config",
+        "/".join([p for p in [_PYPROJECT.workspace_root, _PYPROJECT.name] if p]),
+        # Bazel remote FileNodes mark source inputs executable, so Ruff cannot check their modes.
+        "--ignore=EXE001,EXE002",
+    ],
 )
 
 ty = lint_ty_aspect(

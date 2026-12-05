@@ -4,6 +4,9 @@
 # their GitHub URLs, as Bazel's own repository does; the registry's hashes verify them.
 common --module_mirrors=https://bcr.cloudflaremirrors.com
 
+# Share extracted reproducible repositories when an action cache is configured.
+startup --experimental_remote_repo_contents_cache
+
 # Collect unused entries of the repo contents cache after two days instead of 14. It holds
 # extracted repositories, among them a full Godot source tree per engine recipe, and grew
 # to about 1 TiB with the default.
@@ -62,11 +65,9 @@ common:ci --lockfile_mode=error
 # Print the logs of failing tests, which CI does not keep.
 test --test_output=errors
 
-# Source-built editors for a debugger: --config=editor-debug compiles them in Bazel's dbg mode,
-# as rules_godot's docs/public/engine.md describes. Editors build in the execution
-# configuration, which keeps a custom flag only when it is propagated.
-common:editor-debug --@autoload_rules_godot//godot:editor_debug
-common:editor-debug --experimental_propagate_custom_flag=@autoload_rules_godot//godot:editor_debug
+# Build a source editor and its exec-configured dependencies with debugging information.
+build:editor-debug --compilation_mode=dbg
+build:editor-debug --host_compilation_mode=dbg
 
 # The lint check of Python, which fails a build or test on Ruff's and ty's findings
 # (tools/lint/check.bzl); builds without it ignore them. Only modules that depend on the root
@@ -85,6 +86,8 @@ build:lint --norun_validations
 test --test_tag_filters=-source_engine
 test:source-engine --build_tests_only
 test:source-engine --test_tag_filters=source_engine
+test:source-engine-main --build_tests_only
+test:source-engine-main --test_tag_filters=source_engine,-source_engine_extended
 
 # The test tiers of `aspect tests` (.aspect/develop.axl). fast: every test but those that
 # start a Godot process (godot-process-tests-tagged), need a mobile operating system's

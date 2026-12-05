@@ -1,9 +1,9 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
+godot_content(
     name = "suites",
     srcs = [
         "PlatformPathsTest.gd",
@@ -11,21 +11,20 @@ godot_resources(
     ],
     prefix = "locations",
     visibility = ["//e2e/addons/platform_paths:__pkg__"],
-    runtime_deps = [":fixtures"],
-    deps = [
-        "@autoload_gdunit//gdunit",
-        "@autoload_platform_paths//platform_paths",
-    ],
+    deps = [":fixtures"],
 )
 
 gdunit_test(
     name = "locations",
     size = "small",
+    editor = "@godot_stock//:editor",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
     project = "//e2e/addons/platform_paths",
+    suite_paths = ["res://locations/PlatformPathsTest.gd"],
     suites = [":suites"],
 )
 
-godot_resources(
+godot_content(
     name = "fixtures",
     srcs = [
         "fixtures/documents-only-user-dirs.dirs.tpl",

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rules Godot Web Probe</title>
+  <script src="godot.js"></script>
+</head>
+<body>
+  <canvas id="canvas" width="320" height="240"></canvas>
+  <script>
+    const PREFIX = "RULES_GODOT_PLATFORM ";
+    const report = result => fetch("/_probe", {method: "POST", body: result});
+    const engine = new Engine({
+      ...globalThis.GODOT_CONFIG,
+      canvas: document.getElementById("canvas"),
+      canvasResizePolicy: 0,
+      onPrint: (line) => {
+        if (line.startsWith(PREFIX)) report(line.slice(PREFIX.length));
+        console.log(line);
+      },
+    });
+    engine.preloadFile(globalThis.GODOT_DOWNLOADS[0], "/winter.pck")
+      .then(() => engine.startGame())
+      .catch(error => {
+        report(JSON.stringify({error: String(error)}));
+      });
+  </script>
+</body>
+</html>

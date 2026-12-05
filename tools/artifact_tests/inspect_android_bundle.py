@@ -125,12 +125,21 @@ def check_symbols(apk: zipfile.ZipFile, args: argparse.Namespace) -> list[str]:
     return names
 
 
+_PACK_LAYOUT = {
+    "export": ("assets/main.pck", {"assets/_cl_"}),
+    "native": ("assets/assets.sparsepck", set()),
+}
+
+
 def inspect(args: argparse.Namespace, work: Path) -> dict:
     """Return the evidence for one bundle; raise on any unexpected content."""
     bundletool = [args.java, "-jar", args.bundletool]
     run([*bundletool, "validate", f"--bundle={args.bundle}"], work)
     manifest = run([*bundletool, "dump", "manifest", f"--bundle={args.bundle}"], work)
-    if f'package="{args.application_id}"' not in manifest or _ACTIVITY not in manifest:
+    if (
+        f'package="{args.application_id}"' not in manifest
+        or args.activity not in manifest
+    ):
         raise ValueError(f"Unexpected base manifest:\n{manifest}")
     absent = [entry for entry in args.manifest_entry if entry not in manifest]
     if absent:
@@ -149,11 +158,12 @@ def inspect(args: argparse.Namespace, work: Path) -> dict:
     with zipfile.ZipFile(apks) as archive:
         archive.extract("universal.apk", work)
     with zipfile.ZipFile(work / "universal.apk") as apk:
-        pck = apk.getinfo("assets/main.pck")
+        path, launch_assets = _PACK_LAYOUT[args.pack_layout]
+        pck = apk.getinfo(path)
         if pck.compress_type != zipfile.ZIP_STORED:
-            raise ValueError("assets/main.pck must be stored uncompressed")
+            raise ValueError(f"{path} must be stored uncompressed")
         names = set(apk.namelist())
-        if "assets/_cl_" not in names:
+        if launch_assets - names:
             raise ValueError("assets/_cl_, the export's command line, is missing")
         missing = sorted(set(args.library) - names)
         if missing:
@@ -162,7 +172,7 @@ def inspect(args: argparse.Namespace, work: Path) -> dict:
         classes = [name for name in args.java_class if name not in definitions]
         if classes:
             raise ValueError("Missing Java classes: " + ", ".join(classes))
-        contents = pck_contents(apk.read("assets/main.pck"))
+        contents = pck_contents(apk.read(pck))
         missing_resources = sorted(set(args.pck_file) - set(contents["paths"]))
         if missing_resources:
             raise ValueError(f"PCK lacks resources: {missing_resources}")
@@ -182,6 +192,8 @@ def main() -> None:
     parser.add_argument("--bundletool", type=Path, required=True)
     parser.add_argument("--java", type=Path, required=True)
     parser.add_argument("--application-id", required=True)
+    parser.add_argument("--activity", default=_ACTIVITY)
+    parser.add_argument("--pack-layout", choices=_PACK_LAYOUT, default="export")
     parser.add_argument(
         "--debug-symbols",
         type=Path,

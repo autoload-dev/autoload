@@ -1,5 +1,5 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
@@ -12,7 +12,7 @@ filegroup(
     visibility = ["//e2e/addons/dart:__pkg__"],
 )
 
-godot_resources(
+godot_content(
     name = "suites",
     srcs = [
         "ScriptTest.gd",
@@ -24,15 +24,14 @@ godot_resources(
     ],
     prefix = "scripts",
     visibility = ["//e2e/addons/dart:__pkg__"],
-    deps = [
-        "//e2e/addons/dart:dart_extension",
-        "@autoload_gdunit//gdunit",
-    ],
 )
 
 gdunit_test(
     name = "scripts",
     size = "small",
+    editor = "@godot_stock//:editor",
+    extensions = ["//e2e/addons/dart:dart_extension_binding"],
     project = "//e2e/addons/dart",
+    suite_paths = ["res://scripts/ScriptTest.gd"],
     suites = [":suites"],
 )

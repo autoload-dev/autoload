@@ -21,17 +21,29 @@ exports_files(
 py_library(
     name = "native_symbols",
     srcs = ["native_symbols.py"],
-    visibility = ["//tools/artifact_tests/tests:__pkg__"],
+    visibility = [
+        "//examples:__subpackages__",
+        "//tools/artifact_tests/tests:__pkg__",
+    ],
+)
+
+py_library(
+    name = "pck",
+    srcs = ["pck.py"],
+    visibility = [
+        "//e2e/addons/gdunit:__pkg__",
+        "//tools/artifact_tests/tests:__pkg__",
+    ],
 )
 
 py_library(
     name = "inspect_android_bundle_lib",
-    srcs = [
-        "inspect_android_bundle.py",
-        "pck.py",
-    ],
+    srcs = ["inspect_android_bundle.py"],
     visibility = ["//tools/artifact_tests/tests:__pkg__"],
-    deps = [":native_symbols"],
+    deps = [
+        ":native_symbols",
+        ":pck",
+    ],
 )
 
 py_binary(

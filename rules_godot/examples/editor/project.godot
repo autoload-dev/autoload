@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+config/name="Rules Godot Editor Example"
+run/main_scene="res://project/main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+
+[editor]
+export/convert_text_resources_to_binary=false

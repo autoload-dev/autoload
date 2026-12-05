@@ -35,7 +35,10 @@ class FilesTest(unittest.TestCase):
         script = self.write("rules_godot/tools/a.py", "# ---- Section ----\nx = 1\n")
         code, output = self.check("--rule", "region-headers-named-in-head", script)
         self.assertEqual(1, code)
-        self.assertIn("rules_godot/tools/a.py:1: region-headers-named-in-head", output)
+        self.assertIn(
+            "rules_godot/tools/a.py:1: region-headers-named-in-head",
+            output,
+        )
 
     def test_judges_documents_by_their_place(self) -> None:
         guide = self.write(

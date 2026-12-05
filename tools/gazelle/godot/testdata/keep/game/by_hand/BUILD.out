@@ -1,15 +1,15 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
+godot_content(
     name = "passing",
     srcs = ["PassingTest.gd"],
     prefix = "by_hand",
 )
 
-godot_resources(
+godot_content(
     name = "failing",
     srcs = ["FailingTest.gd"],
     prefix = "by_hand",
@@ -18,6 +18,8 @@ godot_resources(
 # A test of the passing suites alone: the failing ones run nowhere by design.
 gdunit_test(
     name = "passing_test",
+    editor = "@stock//:editor",
     project = "//game:app",
+    suite_paths = ["res://by_hand/PassingTest.gd"],
     suites = [":passing"],
 )

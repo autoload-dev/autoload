@@ -16,6 +16,7 @@ from tools.setup.modules import (
 
 # The ruleset's module and documentation; the root and the ruleset are no consumer modules.
 RULESET_MODULE = RULESET
+RULESET_EXAMPLE = RULESET_MODULE / "examples/consumer"
 DOCS = ("docs/", f"{RULESET_MODULE}/docs/")
 NON_CONSUMER_MODULES = frozenset({Path("."), RULESET_MODULE})
 # The consumers in the root module: its examples, each application a project directly in
@@ -57,9 +58,13 @@ def root_consumer(path: Path, modules: tuple[Path, ...]) -> Path | None:
 def is_flat(root: Path) -> bool:
     """
     Whether a consumer is flat, one project or one per directory: an add-on module's
-    examples or end-to-end tests, or a registry test module.
+    examples or end-to-end tests, the standalone ruleset example, or a registry test module.
     """
-    return root.parent in (ADDON_EXAMPLES, ADDON_E2E) or is_registry_test_module(root)
+    return (
+        root.parent in (ADDON_EXAMPLES, ADDON_E2E)
+        or root == RULESET_EXAMPLE
+        or is_registry_test_module(root)
+    )
 
 
 def is_application(project: Path) -> bool:

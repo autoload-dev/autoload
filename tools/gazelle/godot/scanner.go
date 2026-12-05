@@ -41,12 +41,13 @@ type reference struct {
 // declares, or a C++ source registers, the class it extends by name, the references it makes
 // at load time, the res:// paths it reads at runtime and the files its importer reads.
 type scanned struct {
-	UIDs    []string    `json:"uids"`
-	Classes []string    `json:"classes"`
-	Extends string      `json:"extends"`
-	Refs    []reference `json:"refs"`
-	Runtime []string    `json:"runtime"`
-	Members []string    `json:"members"`
+	UIDs     []string    `json:"uids"`
+	Classes  []string    `json:"classes"`
+	Extends  string      `json:"extends"`
+	Refs     []reference `json:"refs"`
+	Runtime  []string    `json:"runtime"`
+	Members  []string    `json:"members"`
+	Importer string      `json:"importer"`
 }
 
 // A file to scan: its path on disk and its res:// path.

@@ -399,6 +399,39 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//tools/emscripten:sdk.bzl%toolchains": {
+      "general": {
+        "bzlTransitiveDigest": "wBV5kBvZGv6BOuwnqmrF3X07iVkJxDi9vAEfimWXsfY=",
+        "usagesDigest": "zVrYif82aPZeHubPXoczSmMmabGq4YwL5Ge/MnY46EE=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "godot_web_emscripten_linux_x86_64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "linux_x86_64"
+            }
+          },
+          "godot_web_emscripten_linux_arm64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "linux_arm64"
+            }
+          },
+          "godot_web_emscripten_macos_x86_64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "macos_x86_64"
+            }
+          },
+          "godot_web_emscripten_macos_arm64": {
+            "repoRuleId": "@@//tools/emscripten:sdk.bzl%_sdk",
+            "attributes": {
+              "host": "macos_arm64"
+            }
+          }
+        }
+      }
+    },
     "@@aspect_rules_js+//npm:extensions.bzl%pnpm": {
       "general": {
         "bzlTransitiveDigest": "a2EgmrzrK9Z9+vbBRP2ht3yijsTzPvfsbDEF4gpVd2c=",
@@ -500,6 +533,22 @@
             "repoRuleId": "@@protobuf+//python/dist:system_python.bzl%system_python",
             "attributes": {
               "minimum_python_version": "3.9"
+            }
+          }
+        }
+      }
+    },
+    "@@rules_android_ndk+//:extension.bzl%android_ndk_repository_extension": {
+      "general": {
+        "bzlTransitiveDigest": "j+NMXk5/a1vnDypModKL+ToEo/4o7DJeXSFhTfbJ7rI=",
+        "usagesDigest": "tBwMYOc8obtGDM1qClLf6ZmmEsz3eLBLAMtRkFXbl1Q=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "androidndk": {
+            "repoRuleId": "@@rules_android_ndk+//:rules.bzl%android_ndk_repository",
+            "attributes": {
+              "api_level": 24,
+              "path": ""
             }
           }
         }
@@ -801,7 +850,7 @@
     "@@supply_chain_tools+//sbom:extensions.bzl%sbom_validators": {
       "general": {
         "bzlTransitiveDigest": "w/PtToN8Y8FtaZdD9aAYQiXnjdkJ1mHouh0mexqOXFQ=",
-        "usagesDigest": "pxCsLcLmcgJjdalJ/lEc+XMdLeE3HFQ1IIxwPu3SHC8=",
+        "usagesDigest": "9zzuvyegE/nIrh+F/6qu4OPKk/mZW3c+vrYB88Iru64=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "cyclonedx_cli_linux_arm": {
@@ -812,7 +861,7 @@
                 "@platforms//os:linux",
                 "@platforms//cpu:armv7"
               ],
-              "sha256": "",
+              "sha256": "9be17c77aa70c85d82184195b9e06ad621693ebf90c22e0080c35b27629c707a",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -825,7 +874,7 @@
                 "@platforms//os:linux",
                 "@platforms//cpu:aarch64"
               ],
-              "sha256": "",
+              "sha256": "b2e9fdf9665ef49868a2ec012171c6e785dcd69745bc5869e53e4f4bfb096a5f",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -838,7 +887,7 @@
                 "@platforms//os:linux",
                 "@platforms//cpu:x86_64"
               ],
-              "sha256": "",
+              "sha256": "bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -851,7 +900,7 @@
                 "@platforms//os:macos",
                 "@platforms//cpu:aarch64"
               ],
-              "sha256": "",
+              "sha256": "750c148780154833f6401f9067d08c5a4c31567b6ee3c26c062c3a95c62d741c",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -864,7 +913,7 @@
                 "@platforms//os:macos",
                 "@platforms//cpu:x86_64"
               ],
-              "sha256": "",
+              "sha256": "0ea92306fc7d7c30ed112a7463781a200585a3bf1cdaf77229181c5aabd1d4b6",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -877,7 +926,7 @@
                 "@platforms//os:windows",
                 "@platforms//cpu:aarch64"
               ],
-              "sha256": "",
+              "sha256": "49e169fe8dd579e16dc5d31b32cb5c832cebbd1e6d4d317df9d363985fb907a2",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -890,7 +939,7 @@
                 "@platforms//os:windows",
                 "@platforms//cpu:x86_64"
               ],
-              "sha256": "",
+              "sha256": "9b360974c41a5d612eb026fb5e3bb1fa28e08865f7a4f915665b8bc94bd3bc31",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -903,7 +952,7 @@
                 "@platforms//os:windows",
                 "@platforms//cpu:x86_32"
               ],
-              "sha256": "",
+              "sha256": "a9fee1f946b4d6b200b898ce16715274444e88a7b6ab5ebff4fd1aa2ec6eaeb5",
               "url_template": "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}",
               "version": "v0.33.1"
             }
@@ -911,7 +960,7 @@
           "spdx_tools_java": {
             "repoRuleId": "@@supply_chain_tools+//sbom:extensions.bzl%spdx_tools_java_repository",
             "attributes": {
-              "sha256": "",
+              "sha256": "2dc63c3399c5178058b1be8a3de6f13b9f24981cd86c4292ef98f4a7e90de36d",
               "url": "",
               "version": "v2.0.7"
             }

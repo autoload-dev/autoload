@@ -24,7 +24,11 @@ import sys
 from pathlib import Path
 
 from tools.addons import declarations, new
-from tools.setup.modules import ADDONS, RULESET, module_paths
+from tools.setup.modules import (
+    ADDONS,
+    CHECKOUT_RULESETS,
+    RULESET,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,11 +36,15 @@ ROOT = Path(__file__).resolve().parents[2]
 # ==== Lock files ==============================================================
 
 RULESET_DIR = RULESET.as_posix()
-# The add-on modules keep no lock file (their .gitignore): the root module, which builds their
-# examples, pins their dependencies.
-LOCKED_MODULES = tuple(
-    module for module in map(str, module_paths(ROOT)) if not module.startswith("addons")
-)
+
+
+def locked_modules(root: Path) -> tuple[str, ...]:
+    """The modules whose dependency lock files Autoload generates."""
+    return tuple(
+        module
+        for module in (".", RULESET_DIR)
+        if (root / module / "MODULE.bazel").is_file()
+    )
 
 
 def is_ruleset_code(path: str) -> bool:
@@ -53,15 +61,14 @@ def is_addon_manifest(path: str) -> bool:
 def locked_modules_shaped_by(paths: list[str]) -> list[str]:
     """
     The locked modules whose lock files the changed files can change: a module through
-    its MODULE.bazel or segments, the root module through the add-on modules it declares,
-    and the ruleset and the root module, which consumes it, through the ruleset's code.
+    its MODULE.bazel or segments, and the root through the modules it overrides.
     """
     shaped = {str(Path(path).parent) for path in paths if path.endswith("MODULE.bazel")}
-    if any(map(is_addon_manifest, paths)):
+    if RULESET_DIR in shaped or any(map(is_addon_manifest, paths)):
         shaped.add(".")
     if any(map(is_ruleset_code, paths)):
         shaped.update((".", RULESET_DIR))
-    return [module for module in LOCKED_MODULES if module in shaped]
+    return [module for module in locked_modules(ROOT) if module in shaped]
 
 
 def bazel(module: str, *args: str) -> int:
@@ -90,13 +97,17 @@ def unstaged_files() -> list[str]:
     return output.splitlines()
 
 
-def stale_ruleset_license(root: Path) -> dict[Path, str]:
-    """
-    The ruleset's copy of the repository's license if it differs, by path relative to root.
-    Its release archive holds it and its package metadata names it, as the add-on modules'
-    do theirs.
-    """
-    return new.stale(root, {RULESET / new.LICENSE: (root / new.LICENSE).read_text()})
+def stale_ruleset_licenses(root: Path) -> dict[Path, str]:
+    """Copies of the Autoload license carried by the ruleset archives in this repository."""
+    text = (root / new.LICENSE).read_text()
+    return new.stale(
+        root,
+        {
+            module / new.LICENSE: text
+            for module in CHECKOUT_RULESETS.values()
+            if (root / module / "MODULE.bazel").is_file()
+        },
+    )
 
 
 def shared_files(paths: list[str]) -> int:
@@ -106,7 +117,7 @@ def shared_files(paths: list[str]) -> int:
     shared file that holds edits, staged among the paths or unstaged, is not overwritten:
     the run fails instead.
     """
-    stale = new.stale_shared_files(ROOT) | stale_ruleset_license(ROOT)
+    stale = new.stale_shared_files(ROOT) | stale_ruleset_licenses(ROOT)
     edited = set(paths) | set(unstaged_files()) if paths else set()
     if overwritten := sorted(p.as_posix() for p in stale if p.as_posix() in edited):
         print(
@@ -131,7 +142,9 @@ def regenerate(paths: list[str]) -> int:
     if shared_files(paths) != 0:
         return 1
     everything = not paths
-    modules = list(LOCKED_MODULES) if everything else locked_modules_shaped_by(paths)
+    modules = (
+        list(locked_modules(ROOT)) if everything else locked_modules_shaped_by(paths)
+    )
     return lock_files(modules)
 
 

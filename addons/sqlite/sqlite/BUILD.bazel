@@ -1,7 +1,14 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
+
+_ENTRY_SYMBOL = "sqlite_addon_init"
+
+_PUBLIC = ["//visibility:public"]
+
+_MANUAL = ["manual"]
 
 # The extension's code; its entry symbol registers SQLiteDatabase, so the link keeps it all.
 cc_library(
@@ -9,24 +16,103 @@ cc_library(
     srcs = ["database.cc"],
     # Built through the extension, in its configuration, not by wildcard builds.
     tags = ["manual"],
+    # The existing Web consumer composes its own side module until its native product is ported.
+    visibility = ["//visibility:public"],
     deps = [
         "@godot_cpp",
         "@sqlite3",
     ],
 )
 
-godot_extension_library(
-    name = "sqlite_library",
-    entry_symbol = "sqlite_addon_init",
-    library_name = "sqlite",
-    # Built through the extension, in its configuration, not by wildcard builds.
-    tags = ["manual"],
+godot_gdextension(
+    name = "content",
+    descriptor = "sqlite.gdextension",
+    entry_symbol = _ENTRY_SYMBOL,
+    path = "res://addons/sqlite/sqlite.gdextension",
+    visibility = _PUBLIC,
+)
+
+cc_binary(
+    name = "libsqlite.so",
+    additional_linker_inputs = ["exports.lds"],
+    linkopts = [
+        "-Wl,--undefined=" + _ENTRY_SYMBOL,
+        "-Wl,--version-script,$(execpath exports.lds)",
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
     deps = [":sqlite_code"],
 )
 
-# A library on every platform, the web included.
-godot_extension(
-    name = "sqlite",
-    library = ":sqlite_library",
-    visibility = ["//visibility:public"],
+cc_binary(
+    name = "libsqlite.dylib",
+    linkopts = [
+        "-Wl,-u,_" + _ENTRY_SYMBOL,
+        "-Wl,-exported_symbol,_" + _ENTRY_SYMBOL,
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = _PUBLIC,
+    deps = [":sqlite_code"],
+)
+
+godot_extension_binding(
+    name = "shared_binding",
+    extension = ":content",
+    mode = "shared",
+    native = select({
+        "@platforms//os:macos": ":libsqlite.dylib",
+        "//conditions:default": ":libsqlite.so",
+    }),
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = _PUBLIC,
+)
+
+godot_extension_binding(
+    name = "ios_binding",
+    extension = ":content",
+    mode = "static",
+    native = ":sqlite_code",
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:ios"],
+    visibility = _PUBLIC,
+)
+
+cc_binary(
+    name = "libsqlite.wasm",
+    linkopts = [
+        "-sSIDE_MODULE=2",
+        "-sSUPPORT_LONGJMP=wasm",
+        "-sWASM_BIGINT",
+        "-sEXPORTED_FUNCTIONS=_" + _ENTRY_SYMBOL,
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:emscripten"],
+    deps = [":sqlite_code"],
+)
+
+godot_extension_binding(
+    name = "web_binding",
+    extension = ":content",
+    mode = "wasm_side_module",
+    native = ":libsqlite.wasm",
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:emscripten"],
+    visibility = _PUBLIC,
 )

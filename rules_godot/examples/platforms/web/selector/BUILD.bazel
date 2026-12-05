@@ -1,0 +1,71 @@
+load(
+    "//godot:defs.bzl",
+    "godot_content_profile",
+    "godot_extension_binding",
+    "godot_gdextension",
+    "godot_pack",
+    "godot_project",
+    "godot_web_distribution",
+)
+
+godot_gdextension(
+    name = "descriptor",
+    descriptor = "selector.gdextension",
+    entry_symbol = "selector_entry",
+)
+
+godot_project(
+    name = "selector",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+    deps = [":descriptor"],
+)
+
+godot_content_profile(
+    name = "tagged_profile",
+    feature_tags = ["rules_selector_specific"],
+)
+
+godot_pack(
+    name = "generic_pack",
+    project = ":selector",
+)
+
+godot_pack(
+    name = "specific_pack",
+    profile = ":tagged_profile",
+    project = ":selector",
+)
+
+[
+    godot_extension_binding(
+        name = variant + "_extension",
+        extension = ":descriptor",
+        mode = "wasm_side_module",
+        native = "inputs/" + variant + ".wasm",
+        tags = ["manual"],
+    )
+    for variant in [
+        "generic",
+        "specific",
+    ]
+]
+
+[
+    godot_web_distribution(
+        name = name,
+        extensions = [":" + variant + "_extension"],
+        pack = ":" + profile + "_pack",
+        shell = "shell.html",
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//cpu:wasm32"],
+        template = "//examples/platforms/web:web_template",
+    )
+    for name, profile, variant in [
+        ("generic", "generic", "generic"),
+        ("specific", "specific", "specific"),
+        ("wrong_native", "specific", "generic"),
+    ]
+]

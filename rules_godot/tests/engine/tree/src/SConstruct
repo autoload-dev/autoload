@@ -1,0 +1,13 @@
+import os
+from pathlib import Path
+from SCons.Script import Environment
+
+# Model SCons generated helpers and a modification of an existing source file.
+assert Path("main.sh").stat().st_mode & 0o100, "source executable permission was lost"
+with Path("platform/macos/SCsub").open("a") as source:
+    source.write("# staged source was writable\n")
+Path("generated").mkdir()
+env = Environment(ENV=os.environ)
+env.Command(
+    "bin/godot.macos.editor.arm64", "main.sh", "cp $SOURCE $TARGET && chmod +x $TARGET"
+)

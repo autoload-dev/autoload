@@ -1,4 +1,3 @@
-load("@rules_android//rules:rules.bzl", "android_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//firestore:__subpackages__"])
@@ -13,18 +12,11 @@ cc_library(
     ],
 )
 
-android_library(
-    name = "plugin",
-    srcs = ["dev/autoload/firebase/firestore/FirebaseFirestorePlugin.java"],
-    custom_package = "dev.autoload.firebase.firestore",
-    exports_manifest = 1,
-    manifest = "AndroidManifest.xml",
-    proguard_specs = ["consumer-rules.pro"],
-    target_compatible_with = ["@platforms//os:android"],
-    deps = [
-        "@autoload_rules_godot//godot/platforms:android_plugin_api",
-        "@maven//:com_google_android_gms_play_services_tasks",
-        "@maven//:com_google_firebase_firebase_common",
-        "@maven//:com_google_firebase_firebase_firestore",
+exports_files(
+    [
+        "AndroidManifest.xml",
+        "consumer-rules.pro",
+        "dev/autoload/firebase/firestore/FirebaseFirestorePlugin.java",
     ],
+    visibility = ["//visibility:private"],
 )

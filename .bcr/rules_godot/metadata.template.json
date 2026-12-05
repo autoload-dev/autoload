@@ -7,7 +7,10 @@
       "github_user_id": 5929595
     }
   ],
-  "repository": ["github:autoload-dev/autoload", "github:autoload-dev/rules_godot"],
+  "repository": [
+    "github:autoload-dev/autoload",
+    "github:autoload-dev/rules_godot"
+  ],
   "versions": [],
   "yanked_versions": {}
 }

@@ -1,0 +1,230 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_engine", "godot_prebuilt_engine")
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
+
+exports_files(
+    [
+        "ios_templates.BUILD.bazel",
+        "source.BUILD.bazel",
+        "templates.BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+godot_prebuilt_engine(
+    name = "linux_template",
+    artifact = select({
+        "@platforms//cpu:aarch64": "@godot_stock_templates//:linux_release.arm64",
+        "@platforms//cpu:arm": "@godot_stock_templates//:linux_release.arm32",
+        "@platforms//cpu:armv7": "@godot_stock_templates//:linux_release.arm32",
+        "@platforms//cpu:x86_32": "@godot_stock_templates//:linux_release.x86_32",
+        "@platforms//cpu:x86_64": "@godot_stock_templates//:linux_release.x86_64",
+    }),
+    data = ["@godot_stock_licenses//:packages"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "macos_engine_archive",
+    srcs = [
+        "@godot_stock_licenses//:packages",
+        "@godot_stock_templates//:macos.zip",
+    ],
+)
+
+# rules_apple signs the final app after the packaging hook installs this binary. The
+# hook checks that the payload and the packaging executable have the same architecture.
+genrule(
+    name = "macos_payload",
+    srcs = [":macos_engine_archive"],
+    outs = ["engine.payload"],
+    cmd = """
+      set -eu
+      universal=$$(mktemp)
+      trap 'rm -f "$$universal"' EXIT
+      /usr/bin/unzip -p "$<" macos_template.app/Contents/MacOS/godot_macos_release.universal > "$$universal"
+      /usr/bin/xcrun lipo "$$universal" -thin """ + select({
+        "@platforms//cpu:aarch64": "arm64",
+        "@platforms//cpu:x86_64": "x86_64",
+    }) + ' -output "$@"',
+    exec_compatible_with = ["@platforms//os:osx"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    visibility = ["//visibility:public"],
+)
+
+godot_prebuilt_engine(
+    name = "android_template",
+    artifact = "@godot_stock_android//file",
+    data = ["@godot_stock_licenses//:packages"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+_IOS_SIMULATOR_X86_64 = select({
+    "@rules_apple//apple:ios_x86_64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+cc_import(
+    name = "ios_simulator_vulkan",
+    static_library = "@godot_stock_ios//:MoltenVK.xcframework/ios-arm64_x86_64-simulator/libMoltenVK.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+)
+
+cc_import(
+    name = "ios_simulator_camera",
+    static_library = "@godot_stock_ios//:libgodot_camera.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot_camera.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+)
+
+cc_import(
+    name = "ios_simulator_engine",
+    static_library = "@godot_stock_ios//:libgodot.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+    deps = [
+        ":ios_simulator_camera",
+        ":ios_simulator_vulkan",
+    ],
+)
+
+# The shipped Godot 4.7.2 simulator engine contains only the x86_64 slice.
+godot_prebuilt_engine(
+    name = "ios_simulator_template",
+    artifact = ":ios_simulator_engine",
+    data = ["@godot_stock_licenses//:packages"],
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR_X86_64,
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+_IOS_DEVICE = select({
+    "@rules_apple//apple:ios_arm64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+cc_import(
+    name = "ios_device_vulkan",
+    static_library = "@godot_stock_ios//:MoltenVK.xcframework/ios-arm64/libMoltenVK.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_DEVICE,
+)
+
+cc_import(
+    name = "ios_device_camera",
+    static_library = "@godot_stock_ios//:libgodot_camera.ios.release.xcframework/ios-arm64/libgodot_camera.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_DEVICE,
+)
+
+cc_import(
+    name = "ios_device_engine",
+    static_library = "@godot_stock_ios//:libgodot.ios.release.xcframework/ios-arm64/libgodot.a",
+    tags = ["manual"],
+    target_compatible_with = _IOS_DEVICE,
+    deps = [
+        ":ios_device_camera",
+        ":ios_device_vulkan",
+    ],
+)
+
+godot_prebuilt_engine(
+    name = "ios_device_template",
+    artifact = ":ios_device_engine",
+    data = ["@godot_stock_licenses//:packages"],
+    tags = ["manual"],
+    target_compatible_with = _IOS_DEVICE,
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//visibility:public"],
+)
+
+# The pinned export archive has no arm64 Simulator slice. These examples use OpenGL ES.
+godot_engine(
+    name = "ios_arm64_simulator_template",
+    build_options = {
+        "accesskit": "no",
+        "metal": "no",
+        "opengl3": "yes",
+        "vulkan": "no",
+    },
+    source = "@godot_stock_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = select({
+        "@rules_apple//apple:ios_sim_arm64": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    variant = "template_release",
+    visibility = [
+        "//examples/addons/dart:__pkg__",
+        "//examples/lichtpost/mobile/ios:__pkg__",
+    ],
+)
+
+# The native browser smoke serves these upstream loader files directly.
+_WEB_FILES = [
+    "godot.js",
+    "godot.wasm",
+    "godot.audio.position.worklet.js",
+    "godot.audio.worklet.js",
+]
+
+[
+    genrule(
+        name = flavor + "_files",
+        srcs = ["@godot_stock_templates//:%s.zip" % archive],
+        outs = [flavor + "/" + file for file in files],
+        cmd = """
+          set -eu
+          out="$(RULEDIR)/%s"
+          mkdir -p "$$out"
+          for member in %s; do
+            unzip -p "$<" "$$member" > "$$out/$$member"
+          done
+        """ % (
+            flavor,
+            " ".join(files),
+        ),
+        tags = ["manual"],
+    )
+    for flavor, archive, files in [
+        ("web", "web_nothreads_release", _WEB_FILES),
+        (
+            "web_dlink",
+            "web_dlink_nothreads_release",
+            _WEB_FILES + ["godot.side.wasm"],
+        ),
+    ]
+]
+
+[
+    godot_prebuilt_engine(
+        name = flavor + "_template",
+        artifact = ":" + flavor + "/godot.js",
+        capabilities = capabilities,
+        data = [":" + flavor + "/" + file for file in files if file != "godot.js"],
+        tags = ["manual"],
+        variant = "template_release",
+        version = "4.7.2",
+        visibility = ["//visibility:public"],
+    )
+    for flavor, capabilities, files in [
+        ("web", [], _WEB_FILES),
+        (
+            "web_dlink",
+            ["web:dlink"],
+            _WEB_FILES + ["godot.side.wasm"],
+        ),
+    ]
+]

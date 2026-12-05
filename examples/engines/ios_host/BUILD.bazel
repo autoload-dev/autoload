@@ -1,0 +1,55 @@
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+
+exports_files(
+    ["Info.plist"],
+    visibility = ["//examples/addons:__subpackages__"],
+)
+
+# The Godot archive contains Swift code. Select the matching Xcode compatibility libraries.
+_SWIFT_LIBRARIES = "-L__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/"
+
+objc_library(
+    name = "host",
+    srcs = ["host.mm"],
+    linkopts = select({
+        "@rules_apple//apple:ios_sim_arm64": [_SWIFT_LIBRARIES + "iphonesimulator"],
+        "@rules_apple//apple:ios_x86_64": [_SWIFT_LIBRARIES + "iphonesimulator"],
+        "//conditions:default": [_SWIFT_LIBRARIES + "iphoneos"],
+    }),
+    sdk_dylibs = [
+        "libc++",
+        "libiconv",
+        "libz",
+    ],
+    sdk_frameworks = [
+        "AVFoundation",
+        "AudioToolbox",
+        "CoreAudio",
+        "CoreBluetooth",
+        "CoreGraphics",
+        "CoreHaptics",
+        "CoreMedia",
+        "CoreMotion",
+        "CoreText",
+        "CoreVideo",
+        "Foundation",
+        "GameController",
+        "GameKit",
+        "ImageIO",
+        "IOSurface",
+        "Metal",
+        "OpenGLES",
+        "QuartzCore",
+        "Security",
+        "StoreKit",
+        "SystemConfiguration",
+        "UIKit",
+    ],
+    tags = ["manual"],
+    visibility = [
+        "//e2e/rules_godot/smoke/ios:__pkg__",
+        "//examples/addons:__subpackages__",
+        "//examples/lichtpost/mobile/ios:__pkg__",
+        "//examples/petri/mobile/ios:__pkg__",
+    ],
+)

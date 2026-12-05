@@ -1,4 +1,5 @@
 # The settings all add-on modules share: builds here use the rules of this repository.
 import %workspace%/../module.bazelrc
+try-import %workspace%/../module.autoload_rules_godot.bazelrc
 
 build:buildbuddy --build_metadata=TAGS=autoload_sqlite

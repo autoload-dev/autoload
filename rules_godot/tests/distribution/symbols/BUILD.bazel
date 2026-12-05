@@ -1,0 +1,60 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_prebuilt_engine", "godot_project")
+
+_LINUX = ["@platforms//os:linux"]
+
+cc_binary(
+    name = "probe",
+    srcs = ["probe.c"],
+    copts = ["-g"],
+    target_compatible_with = _LINUX,
+)
+
+cc_binary(
+    name = "libprobe.so",
+    srcs = ["probe.c"],
+    copts = ["-g"],
+    linkshared = True,
+    target_compatible_with = _LINUX,
+)
+
+godot_prebuilt_engine(
+    name = "template",
+    artifact = ":probe",
+    target_compatible_with = _LINUX,
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+godot_gdextension(
+    name = "descriptor",
+    descriptor = "probe.gdextension",
+    entry_symbol = "probe_entry",
+)
+
+godot_extension_binding(
+    name = "extension",
+    extension = ":descriptor",
+    mode = "shared",
+    native = ":libprobe.so",
+)
+
+godot_project(
+    name = "symbols",
+    config = "project.godot",
+    deps = [":descriptor"],
+)
+
+godot_pack(
+    name = "pack",
+    project = ":symbols",
+)
+
+godot_linux_distribution(
+    name = "release",
+    extensions = [":extension"],
+    pack = ":pack",
+    split_debug_symbols = True,
+    target_compatible_with = _LINUX,
+    template = ":template",
+)

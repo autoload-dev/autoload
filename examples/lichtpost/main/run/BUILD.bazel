@@ -1,9 +1,9 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "definitions",
+godot_content(
+    name = "definitions_content",
     srcs = [
         "level_definition.gd",
         "level_definition.gd.uid",
@@ -11,11 +11,11 @@ godot_resources(
         "section_pattern.gd.uid",
     ],
     prefix = "main/run",
-    deps = ["//examples/lichtpost/main/shared/palette"],
+    deps = ["//examples/lichtpost/main/shared/palette:palette_content"],
 )
 
-godot_resources(
-    name = "run",
+godot_content(
+    name = "run_content",
     srcs = [
         "run.gd",
         "run.gd.uid",
@@ -23,10 +23,10 @@ godot_resources(
     ],
     prefix = "main/run",
     deps = [
-        ":definitions",
-        "//examples/lichtpost/main/components:sound",
-        "//examples/lichtpost/main/rules:replay",
-        "//examples/lichtpost/main/rules:route",
-        "//examples/lichtpost/main/run/view",
+        ":definitions_content",
+        "//examples/lichtpost/main/components:sound_content",
+        "//examples/lichtpost/main/rules:replay_content",
+        "//examples/lichtpost/main/rules:route_content",
+        "//examples/lichtpost/main/run/view:view_content",
     ],
 )

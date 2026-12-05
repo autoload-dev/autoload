@@ -1,0 +1,132 @@
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_pack_test", "godot_prebuilt_engine", "godot_project")
+
+package(default_visibility = ["//visibility:public"])
+
+godot_prebuilt_engine(
+    name = "template",
+    artifact = "//examples/stock/upstream:template",
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+godot_project(
+    name = "stock",
+    srcs = [
+        "main.gd",
+        "main.gd.uid",
+        "main.tscn",
+        "mount.gd",
+    ],
+    deps = ["//examples/stock/assets:message"],
+)
+
+godot_pack(
+    name = "base",
+    project = ":stock",
+)
+
+godot_content(
+    name = "winter_files",
+    srcs = [
+        "snow.gd",
+        "snow.gd.uid",
+        "winter.txt",
+    ],
+    prefix = "dlc",
+)
+
+godot_pack(
+    name = "winter",
+    against = ":base",
+    deps = [":winter_files"],
+)
+
+filegroup(
+    name = "released_inventory",
+    srcs = [":base"],
+    output_group = "inventory",
+)
+
+godot_pack(
+    name = "winter_release",
+    against = ":released_inventory",
+    validation_base = ":base",
+    deps = [":winter_files"],
+)
+
+stock_macos_product(
+    name = "desktop",
+    downloads = {":winter": "packs/winter.pck"},
+    pack = ":base",
+)
+
+godot_pack_test(
+    name = "startup_test",
+    app = ":desktop",
+    expect = "startup.json",
+    pack = ":base",
+    tags = ["godot_process"],
+    target_compatible_with = MACOS,
+)
+
+godot_project(
+    name = "broken_game",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+        "mount.gd",
+    ],
+)
+
+godot_pack(
+    name = "broken_pack",
+    project = ":broken_game",
+)
+
+stock_macos_product(
+    name = "broken_app",
+    pack = ":broken_pack",
+)
+
+godot_pack_test(
+    name = "missing_greeting_test",
+    app = ":broken_app",
+    expect = "startup.json",
+    pack = ":broken_pack",
+    tags = ["manual"],
+    target_compatible_with = MACOS,
+)
+
+filegroup(
+    name = "winter_inventory",
+    srcs = [":winter"],
+    output_group = "inventory",
+)
+
+stock_macos_product(
+    name = "dlc_app",
+    downloads = {
+        ":released_inventory": "base.inventory.json",
+        ":winter": "packs/winter.pck",
+        ":winter_inventory": "winter.inventory.json",
+    },
+    pack = ":base",
+)
+
+godot_pack_test(
+    name = "dlc_test",
+    app = ":dlc_app",
+    args = ["--check-dlc"],
+    expect = "dlc.json",
+    pack = ":base",
+    tags = ["godot_process"],
+    target_compatible_with = MACOS,
+)
+
+stock_macos_product(
+    name = "universal",
+    pack = ":base",
+    payload = "//examples/stock/upstream:universal_payload",
+    tags = ["manual"],
+)

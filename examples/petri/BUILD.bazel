@@ -1,96 +1,112 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
+# gazelle:godot_import_editor @godot_stock//:editor
+
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
     "@autoload_rules_godot//godot:defs.bzl",
     "godot_editor",
-    "godot_metadata_sync",
+    "godot_linux_distribution",
     "godot_pack",
     "godot_project",
-    "godot_run",
 )
+load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
 
-# Every target that runs Godot names the engine simulation (examples/engines/simulation),
-# Godot with the reaction_diffusion module whose class Petri's scripts use.
+_SIMULATION_EDITOR = "//examples/engines/simulation:editor"
+
+_SIMULATION_RUNTIME = "//examples/engines/simulation:runtime"
+
+_MACOS = ["@platforms//os:osx"]
+
+_LINUX = ["@platforms//os:linux"]
 
 godot_project(
     name = "petri",
-    main_scene = "main/petri.tscn",
-    project_file = "project.godot",
+    config = "project.godot",
+    requires_capabilities = ["class:GrayScottField"],
+    runtime_deps = ["//examples/petri/main/hud/fonts:licenses"],
+    deps = ["//examples/petri/main:content"],
 )
 
 godot_editor(
     name = "edit",
-    engine = "simulation",
+    editor = _SIMULATION_EDITOR,
     project = ":petri",
-    deps = ["//examples/petri/main"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    engine = "simulation",
-    project = ":petri",
-    tags = [
-        "godot_process",
-        # Its editor and engine are built from source: the Source engine workflow runs it.
-        "source_engine",
-    ],
-    deps = ["//examples/petri/main"],
+    tags = ["manual"],
 )
 
 godot_pack(
     name = "pack",
-    engine = "simulation",
+    editor = _SIMULATION_EDITOR,
     project = ":petri",
-    deps = ["//examples/petri/main"],
+    tags = ["source_engine"],
 )
 
-godot_run(
-    name = "run",
-    engine = "simulation",
-    headless = False,
+godot_linux_distribution(
+    name = "linux_app",
     pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    template = _SIMULATION_RUNTIME,
 )
 
-godot_app(
-    name = "app",
-    application_id = "org.example.rulesgodot.petri",
-    engine = "simulation",
-    pack = ":pack",
-    # The engine simulation builds no web runtime.
-    target_compatible_with = select({
-        "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],
-        "//conditions:default": [],
+godot_apple_link(
+    name = "macos_engine_link",
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    template = _SIMULATION_RUNTIME,
+    visibility = ["//visibility:private"],
+)
+
+genrule(
+    name = "macos_pack_resource",
+    srcs = [":pack"],
+    outs = ["macos_app_contents/game.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    visibility = ["//visibility:private"],
+)
+
+macos_application(
+    name = "macos_app",
+    bundle_id = "org.example.rulesgodot.petri",
+    executable_name = "game",
+    minimum_os_version = "12.0",
+    resources = [":macos_pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
+    deps = [":macos_engine_link"],
+)
+
+alias(
+    name = "desktop_app",
+    actual = select({
+        "@platforms//os:osx": ":macos_app",
+        "//conditions:default": ":linux_app",
     }),
+    tags = ["manual"],
 )
 
+# keep
 godot_project(
     name = "test_project",
-    project_file = "project.godot",
-    visibility = ["//visibility:private"],
-)
-
-godot_metadata_sync(
-    name = "test_update",
-    size = "small",
     testonly = True,
-    engine = "simulation",
-    project = ":test_project",
-    tags = [
-        "godot_process",
-        # Its editor and engine are built from source: the Source engine workflow runs it.
-        "source_engine",
-    ],
+    config = "project.godot",
+    requires_capabilities = ["class:GrayScottField"],
     visibility = ["//visibility:private"],
-    deps = ["//examples/petri/tests:suites"],
+    deps = [
+        "//examples/petri/main:content",
+        "//examples/petri/tests:suites",
+        "@autoload_gdunit//gdunit",
+    ],
 )
 
 godot_editor(
     name = "test_edit",
     testonly = True,
-    engine = "simulation",
+    editor = _SIMULATION_EDITOR,
+    plugins = ["@autoload_gdunit//gdunit:editor_plugin"],
     project = ":test_project",
-    visibility = ["//visibility:private"],
-    deps = ["//examples/petri/tests:suites"],
+    tags = ["manual"],
 )

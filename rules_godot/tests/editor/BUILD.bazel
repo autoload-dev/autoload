@@ -1,0 +1,43 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("//godot:defs.bzl", "godot_editor", "godot_prebuilt_engine", "godot_project")
+
+py_binary(
+    name = "fake_editor",
+    testonly = True,
+    srcs = ["fake_editor.py"],
+)
+
+godot_prebuilt_engine(
+    name = "engine",
+    testonly = True,
+    artifact = ":fake_editor",
+    variant = "editor",
+    version = "4.7.2",
+)
+
+godot_project(
+    name = "editor",
+    testonly = True,
+    config = "project.godot",
+)
+
+godot_editor(
+    name = "edit",
+    testonly = True,
+    editor = ":engine",
+    project = ":editor",
+)
+
+py_test(
+    name = "editor_lifetime_test",
+    size = "small",
+    srcs = ["editor_lifetime_test.py"],
+    args = ["$(rlocationpath :edit)"],
+    data = [":edit"],
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["@rules_python//python/runfiles"],
+)

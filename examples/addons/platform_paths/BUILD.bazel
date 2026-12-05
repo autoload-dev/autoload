@@ -1,60 +1,71 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+# gazelle:godot_extension disabled
+load("@autoload_platform_paths//platform_paths/native/backends/android:plugin.bzl", "platform_paths_android_plugin")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:ios_app.bzl", "stock_ios_simulator_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
 godot_project(
     name = "platform_paths",
-    main_scene = "main/paths_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/platform_paths/main"],
 )
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
     project = ":platform_paths",
-    deps = ["//examples/addons/platform_paths/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_platform_paths//platform_paths:shared_binding",
+    ],
     project = ":platform_paths",
-    deps = ["//examples/addons/platform_paths/main"],
 )
 
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":platform_paths",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/platform_paths/main"],
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_platform_paths//platform_paths:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-godot_app(
-    name = "app",
-    application_id = "org.example.platformpaths",
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        "@autoload_platform_paths//platform_paths:libplatform_paths.dylib": "Frameworks",
+    },
+    bundle_id = "org.example.platformpaths",
     pack = ":pack",
 )
 
-android_release(
-    name = "android_release",
-    app = ":app",
+platform_paths_android_plugin(
+    name = "platform_paths_plugin",
+    godot_api = ":android_runtime",
+    tags = ["manual"],
 )
 
-ios_release(
-    name = "ios_release",
-    app = ":app",
+stock_android_app(
+    name = "android",
+    application_id = "org.example.platformpaths",
+    display_name = "Platform Paths",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
+    pack = ":pack",
+    plugins = [":platform_paths_plugin"],
+)
+
+stock_ios_simulator_app(
+    name = "ios_simulator",
+    bundle_id = "org.example.platformpaths",
+    bundle_name = "PlatformPathsDemo",
+    extension = "@autoload_platform_paths//platform_paths:ios_binding",
+    pack = ":pack",
 )

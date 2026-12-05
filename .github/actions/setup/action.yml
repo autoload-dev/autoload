@@ -4,9 +4,8 @@ description: >-
   repository caching and cleanup. A fresh Linux runner keeps its repository
   cache on a sticky disk and its missing SDK components in the cache service. A
   persistent runner keeps its tools, SDK components and repository cache on its
-  own disk between jobs, shares a Bazel cache server with its host, and its
-  machine configures Bazel, so the cache and ~/.bazelrc steps are left out
-  there.
+  own disk between jobs. Its machine configures Bazel, including remote
+  execution and caching, so the cache and ~/.bazelrc steps are left out there.
 
 runs:
   using: composite
@@ -15,8 +14,8 @@ runs:
     # sticky disk and Bazel settings go into ~/.bazelrc. A persistent runner, such as
     # the macos-ci runners, keeps its disk between jobs and runs jobs side by side; its
     # machine sets PERSISTENT_RUNNER and BAZEL_REPOSITORY_CACHE in the runner's
-    # environment and configures Bazel in /etc/bazel.bazelrc, whose remote cache is the
-    # Bazel cache server on the VM's host (autoload-dev/macos-ci). Blacksmith's
+    # environment and configures Bazel in /etc/bazel.bazelrc to reach the build fabric
+    # on the VM's host (autoload-dev/macos-ci). Blacksmith's
     # runners count as self-hosted to GitHub, so runner.environment cannot tell the
     # two kinds apart.
     - name: Classify runner

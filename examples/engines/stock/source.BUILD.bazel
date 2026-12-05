@@ -1,0 +1,16 @@
+exports_files([
+    "COPYRIGHT.txt",
+    "LICENSE.txt",
+])
+
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            ".github/**",
+            "bin/**",
+        ],
+    ),
+    visibility = ["//visibility:public"],
+)

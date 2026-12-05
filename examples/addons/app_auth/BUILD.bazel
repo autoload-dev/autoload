@@ -1,66 +1,72 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+# gazelle:godot_extension disabled
+load("@autoload_app_auth//app_auth/native/backends/android:plugin.bzl", "app_auth_android_plugin")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:ios_app.bzl", "stock_ios_simulator_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
-# The application ID is also the redirect scheme AppAuth's Android redirect activity claims.
-_APPLICATION_ID = "org.example.appauth"
-
 godot_project(
     name = "app_auth",
-    main_scene = "main/login_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/app_auth/main"],
 )
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_app_auth//app_auth:editor_binding"],
     project = ":app_auth",
-    deps = ["//examples/addons/app_auth/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_app_auth//app_auth:editor_binding",
+    ],
     project = ":app_auth",
-    deps = ["//examples/addons/app_auth/main"],
 )
 
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":app_auth",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/app_auth/main"],
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_app_auth//app_auth:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-godot_app(
-    name = "app",
-    android_manifest_values = {"appAuthRedirectScheme": _APPLICATION_ID},
-    application_id = _APPLICATION_ID,
-    # AppAuth's Swift package needs macOS 12.
-    macos_minimum_os_version = "12.0",
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        "@autoload_app_auth//app_auth:libapp_auth.dylib": "Frameworks",
+    },
+    bundle_id = "org.example.appauth",
     pack = ":pack",
 )
 
-android_release(
-    name = "android_release",
-    app = ":app",
+app_auth_android_plugin(
+    name = "app_auth_plugin",
+    godot_api = ":android_runtime",
+    tags = ["manual"],
 )
 
-ios_release(
-    name = "ios_release",
-    app = ":app",
+stock_android_app(
+    name = "android",
+    application_id = "org.example.appauth",
+    display_name = "App Auth",
+    extensions = ["@autoload_app_auth//app_auth:shared_binding"],
+    manifest_values = {"appAuthRedirectScheme": "org.example.appauth"},
+    pack = ":pack",
+    plugins = [":app_auth_plugin"],
+)
+
+stock_ios_simulator_app(
+    name = "ios_simulator",
+    bundle_id = "org.example.appauth",
+    bundle_name = "AppAuthDemo",
+    extension = "@autoload_app_auth//app_auth:ios_binding",
+    pack = ":pack",
 )

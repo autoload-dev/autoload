@@ -17,7 +17,17 @@ func _ready() -> void:
 		push_error("The engine source patch was not applied")
 		get_tree().quit(1)
 		return
-	print("rules_godot: Tree registered %s" % ClassDB.class_exists("Tree"))
-	print("rules_godot: CodeEdit registered %s" % ClassDB.class_exists("CodeEdit"))
-	print("rules_godot: source-built engine custom module OK")
+	var marker := FileAccess.open("user://probe.json", FileAccess.WRITE)
+	if marker == null:
+		push_error("Could not write the source-engine probe")
+		get_tree().quit(1)
+		return
+	marker.store_string(JSON.stringify({
+		"answer": probe.call("answer"),
+		"code_edit": ClassDB.class_exists("CodeEdit"),
+		"engine_name": probe.call("engine_name"),
+		"minor": Engine.get_version_info()["minor"],
+		"tree": ClassDB.class_exists("Tree"),
+	}))
+	marker.close()
 	get_tree().quit(0)

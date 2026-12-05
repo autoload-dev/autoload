@@ -1,102 +1,108 @@
-load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_addon",
-    "godot_pack",
-    "godot_project",
-    "godot_resources",
-)
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_python//python:defs.bzl", "py_test")
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
 
-# The Linux smoke path: build, inspect and boot a Linux application whose C ABI and
-# godot-cpp extensions load and whose imported texture is usable, with an add-on of the
-# project's own. Linux hosts only.
+# gazelle:exclude native/counter.gdextension
+
+load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension", "godot_import", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_project")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
 _LINUX = ["@platforms//os:linux"]
 
-# The extensions build their editor libraries for the host too, where the host constraint
-# would fail them; they are manual instead, and the project carries the constraint.
-cc_library(
-    name = "hello_code",
-    srcs = ["native/hello.cc"],
-    tags = ["manual"],
-)
-
-godot_extension_library(
-    name = "hello_library",
-    entry_symbol = "rules_godot_library_init",
-    library_name = "hello",
-    tags = ["manual"],
-    deps = [":hello_code"],
-)
-
-godot_extension(
+godot_gdextension(
     name = "hello",
-    library = ":hello_library",
-    resource_path = "native/hello.gdextension",
-    tags = ["manual"],
+    descriptor = "native/hello.gdextension",
+    entry_symbol = "rules_godot_library_init",
 )
 
-cc_library(
-    name = "cpp_example_code",
-    srcs = ["native/cpp_example.cc"],
+cc_binary(
+    name = "libhello.so",
+    srcs = ["native/hello.cc"],
+    additional_linker_inputs = ["native/hello.lds"],
+    copts = ["-g"],
+    linkopts = ["-Wl,--version-script,$(execpath native/hello.lds)"],
+    linkshared = True,
+    linkstatic = True,
     tags = ["manual"],
-    deps = ["@godot_cpp"],
+    target_compatible_with = _LINUX,
 )
 
-godot_extension_library(
-    name = "cpp_example_library",
-    entry_symbol = "example_library_init",
-    library_name = "cpp_example",
-    tags = ["manual"],
-    deps = [":cpp_example_code"],
+godot_extension_binding(
+    name = "hello_binding",
+    extension = ":hello",
+    mode = "shared",
+    native = ":libhello.so",
 )
 
-godot_extension(
+godot_gdextension(
     name = "cpp_example",
-    library = ":cpp_example_library",
-    resource_path = "native/cpp_example.gdextension",
-    tags = ["manual"],
+    descriptor = "native/cpp_example.gdextension",
+    entry_symbol = "example_library_init",
 )
 
-cc_library(
-    name = "counter_code",
-    srcs = ["native/counter.cc"],
+cc_binary(
+    name = "libcpp_example.so",
+    srcs = ["native/cpp_example.cc"],
+    additional_linker_inputs = ["native/cpp_example.lds"],
+    copts = ["-g"],
+    linkopts = ["-Wl,--version-script,$(execpath native/cpp_example.lds)"],
+    linkshared = True,
+    linkstatic = True,
     tags = ["manual"],
+    target_compatible_with = _LINUX,
     deps = ["@godot_cpp"],
 )
 
-godot_extension_library(
-    name = "counter_library",
+godot_extension_binding(
+    name = "cpp_example_binding",
+    extension = ":cpp_example",
+    mode = "shared",
+    native = ":libcpp_example.so",
+)
+
+# This suite runs the project's own GDScript wrapper against the real native class.
+godot_gdextension(
+    name = "test_counter",
+    descriptor = "native/counter.gdextension",
     entry_symbol = "native_counter_init",
-    library_name = "counter",
-    tags = ["manual"],
-    deps = [":counter_code"],
+    path = "res://addons/native_counter/counter.gdextension",
 )
 
-godot_extension(
-    name = "counter",
-    library = ":counter_library",
-    resource_path = "addons/native_counter/counter.gdextension",
-    tags = ["manual"],
+cc_binary(
+    name = "libcounter_test.so",
+    srcs = ["native/counter.cc"],
+    additional_linker_inputs = ["native/counter.lds"],
+    copts = ["-g"],
+    linkopts = ["-Wl,--version-script,$(execpath native/counter.lds)"],
+    linkshared = True,
+    linkstatic = True,
+    target_compatible_with = _LINUX,
+    deps = ["@godot_cpp"],
 )
 
-# An add-on of the project's own, as a consumer keeps one beside its content: a GDScript
-# wrapper at res://addons/native_counter over a godot-cpp extension class.
-godot_addon(
-    name = "native_counter",
+godot_extension_binding(
+    name = "test_counter_binding",
+    extension = ":test_counter",
+    mode = "shared",
+    native = ":libcounter_test.so",
+)
+
+godot_content(
+    name = "test_wrapper",
     srcs = [
         "main/addons/native_counter/counter.gd",
         "main/addons/native_counter/counter.gd.uid",
     ],
-    strip_prefix = "main/addons/native_counter",
-    target_compatible_with = _LINUX,
-    deps = [":counter"],
+    strip_prefix = "main",
+    deps = [":test_counter"],
 )
 
-godot_resources(
+godot_project(
+    name = "counter_test_project",
+    deps = [":test_wrapper"],
+)
+
+godot_content(
     name = "suites",
     testonly = True,
     srcs = [
@@ -104,84 +110,78 @@ godot_resources(
         "tests/CounterTest.gd.uid",
     ],
     target_compatible_with = _LINUX,
-    deps = [
-        ":native_counter",
-        "@autoload_gdunit//gdunit",
-    ],
 )
 
 gdunit_test(
     name = "project_addon_counts_test",
     size = "small",
-    project = ":linux",
+    editor = "@godot_stock//:editor",
+    exec_compatible_with = _LINUX,
+    extensions = [":test_counter_binding"],
+    project = ":counter_test_project",
+    suite_paths = ["res://tests/CounterTest.gd"],
     suites = [":suites"],
     target_compatible_with = _LINUX,
 )
 
-godot_resources(
+godot_import(
+    name = "icon",
+    srcs = ["main/icon.svg"],
+    editor = "@godot_stock//:editor",
+    target_compatible_with = _LINUX,
+)
+
+godot_content(
     name = "main",
     srcs = [
-        "main/icon.svg",
         "main/main.gd",
         "main/main.tscn",
     ],
-    target_compatible_with = _LINUX,
+    deps = [
+        ":cpp_example",
+        ":hello",
+        ":icon",
+        ":test_wrapper",
+    ],
 )
 
 godot_project(
     name = "linux",
-    project_file = "project.godot",
     target_compatible_with = _LINUX,
+    deps = [":main"],
 )
 
 godot_pack(
     name = "pack",
-    preset_settings = {"script_export_mode": "0"},
+    exec_group_compatible_with = {"editor_build": _LINUX},
+    extensions = [
+        ":cpp_example_binding",
+        ":hello_binding",
+        ":test_counter_binding",
+    ],
     project = ":linux",
     target_compatible_with = _LINUX,
-    deps = [
-        ":cpp_example",
-        ":hello",
-        ":main",
-        ":native_counter",
-    ],
 )
 
-# debug_symbols/ shows that the application's debug symbols target is visible to another
-# package.
-godot_app(
+godot_linux_distribution(
     name = "app",
-    application_id = "org.example.smoke.linux",
+    extensions = [
+        ":cpp_example_binding",
+        ":hello_binding",
+        ":test_counter_binding",
+    ],
     pack = ":pack",
+    split_debug_symbols = True,
+    tags = ["manual"],
     target_compatible_with = _LINUX,
-    visibility = ["//e2e/rules_godot/smoke/linux:__subpackages__"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-[
-    filegroup(
-        name = "app_" + group,
-        srcs = [":app"],
-        output_group = group,
-        target_compatible_with = _LINUX,
-    )
-    for group in [
-        "archive",
-        "bundle",
-    ]
-]
-
-py_test(
+godot_pack_test(
     name = "app_boots_with_extensions_test",
     size = "small",
-    srcs = ["app_boots_with_extensions_test.py"],
-    args = [
-        "$(rlocationpath :app_bundle)",
-        "$(rlocationpath :app_archive)",
-    ],
-    data = [
-        ":app_archive",
-        ":app_bundle",
-    ],
+    app = ":app",
+    expect = "startup.json",
     tags = ["godot_process"],
     target_compatible_with = _LINUX,
 )

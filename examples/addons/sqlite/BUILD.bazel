@@ -1,60 +1,73 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
 
-package(default_visibility = ["//visibility:public"])
+# gazelle:godot_extension disabled
+load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:ios_app.bzl", "stock_ios_simulator_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
+
+package(
+    default_package_metadata = [":package_metadata"],
+    default_visibility = ["//visibility:public"],
+)
+
+package_metadata(
+    name = "package_metadata",
+    purl = "pkg:generic/autoload-sqlite-demo",
+)
 
 godot_project(
     name = "sqlite",
-    main_scene = "main/database_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/sqlite/main"],
 )
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_sqlite//sqlite:shared_binding"],
     project = ":sqlite",
-    deps = ["//examples/addons/sqlite/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_sqlite//sqlite:shared_binding",
+    ],
     project = ":sqlite",
-    deps = ["//examples/addons/sqlite/main"],
 )
 
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":sqlite",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/sqlite/main"],
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_sqlite//sqlite:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-godot_app(
-    name = "app",
-    application_id = "org.example.sqlite",
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        "@autoload_sqlite//sqlite:libsqlite.dylib": "Frameworks",
+    },
+    bundle_id = "org.example.sqlite",
     pack = ":pack",
 )
 
-android_release(
-    name = "android_release",
-    app = ":app",
+stock_android_app(
+    name = "android",
+    application_id = "org.example.sqlite",
+    display_name = "SQLite",
+    extensions = ["@autoload_sqlite//sqlite:shared_binding"],
+    pack = ":pack",
 )
 
-ios_release(
-    name = "ios_release",
-    app = ":app",
+stock_ios_simulator_app(
+    name = "ios_simulator",
+    bundle_id = "org.example.sqlite",
+    bundle_name = "SQLiteDemo",
+    extension = "@autoload_sqlite//sqlite:ios_binding",
+    pack = ":pack",
 )

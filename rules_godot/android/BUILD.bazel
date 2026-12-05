@@ -1,0 +1,22 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "stage",
+    srcs = ["stage.py"],
+    deps = [":stage_lib"],
+)
+
+py_library(
+    name = "stage_lib",
+    srcs = ["stage.py"],
+    visibility = ["//android/tests:__pkg__"],
+    deps = [
+        "//tools:bindings",
+        "//tools:mobile_pack",
+    ],
+)

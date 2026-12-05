@@ -1,9 +1,8 @@
 """
-Require the pins that the root module and its consumer modules share to agree.
+Require the shared pins of the root module and its add-on workspaces to agree.
 
-Each module declares its own dependencies, as a consumer of rules_godot does, so Bazel
-cannot see that they drift apart. This check reads every MODULE.bazel with Python's
-ast and compares each pin that two or more modules declare.
+Each consumer declares its own dependencies, so Bazel cannot see when these pins drift.
+The independently released ruleset and its standalone workspaces select their own pins.
 """
 
 import hashlib
@@ -13,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.setup.modules import (
+    RULESET,
     declarations,
     label_path,
     literals,
@@ -113,6 +113,8 @@ def drifts(root: Path) -> list[str]:
     """One line per module whose shared pin differs from the most common value."""
     declared: dict[str, dict[str, tuple[str, Any]]] = {}
     for module in (*module_paths(root), *registry_test_modules(root)):
+        if Path(module).is_relative_to(RULESET):
+            continue
         for key, location, value in _shared_pins(root, module):
             declared.setdefault(key, {})[module] = (location, value)
     lines = []

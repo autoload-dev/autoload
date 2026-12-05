@@ -1,9 +1,9 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "route",
+godot_content(
+    name = "route_content",
     srcs = [
         "route_model.gd",
         "route_model.gd.uid",
@@ -11,8 +11,8 @@ godot_resources(
     prefix = "main/rules",
 )
 
-godot_resources(
-    name = "replay",
+godot_content(
+    name = "replay_content",
     srcs = [
         "replay.gd",
         "replay.gd.uid",

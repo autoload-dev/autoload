@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.example.rulesgodot.platform"
+    android:versionCode="${versionCode}">
+    <uses-sdk android:minSdkVersion="${minSdkVersion}" android:targetSdkVersion="${targetSdkVersion}" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application android:label="Rules Godot Platform Probe" android:extractNativeLibs="true">
+        <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

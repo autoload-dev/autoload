@@ -1,19 +1,13 @@
+# gazelle:godot_extension disabled
 load("@autoload_dart//dart:defs.bzl", "godot_dart_extension")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-
-# Godot runs the Dart scripts with the Dart language extension, which also compiles them.
-# gazelle:godot_format_dep .dart //examples/addons/dart:dart_extension
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
-# The Dart language, with the demo's scripts compiled in.
 godot_dart_extension(
     name = "dart_extension",
     srcs = ["//examples/addons/dart/main:scripts"],
@@ -21,32 +15,100 @@ godot_dart_extension(
 
 godot_project(
     name = "dart",
-    main_scene = "main/dart_demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/dart/main"],
 )
 
 godot_pack(
     name = "pack",
     project = ":dart",
-    deps = ["//examples/addons/dart/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        ":dart_extension_binding",
+    ],
     project = ":dart",
-    deps = ["//examples/addons/dart/main"],
 )
 
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":dart",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/dart/main"],
+# Dart opens its snapshot through the extension's own library path.
+genrule(
+    name = "dart_macos_libraries",
+    srcs = [
+        ":dart_extension_native/libdart_extension.dylib",
+        ":dart_extension_snapshot",
+    ],
+    outs = [
+        "libdart_extension.dylib",
+        "libdart_scripts.so",
+    ],
+    cmd = """
+      cp "$(execpath :dart_extension_native/libdart_extension.dylib)" "$(RULEDIR)/libdart_extension.dylib"
+      cp "$(execpath :dart_extension_snapshot)" "$(RULEDIR)/libdart_scripts.so"
+    """,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        ":dart_extension_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        ":dart_macos_libraries": "Frameworks",
+    },
+    bundle_id = "org.example.dart",
+    pack = ":pack",
+)
+
+stock_android_app(
+    name = "android",
+    application_id = "org.example.dart",
+    display_name = "Dart Scripts",
+    extensions = [":dart_extension_binding"],
+    pack = ":pack",
+)
+
+_IOS_SIMULATOR = select({
+    "@rules_apple//apple:ios_sim_arm64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+godot_apple_link(
+    name = "ios_runtime",
+    bundle_name = "DartDemo",
+    extensions = [":dart_extension_ios_binding"],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR,
+    template = "//examples/engines/stock:ios_arm64_simulator_template",
+)
+
+ios_application(
+    name = "ios_simulator",
+    bundle_id = "org.example.dart",
+    bundle_name = "DartDemo",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["//examples/engines/ios_host:Info.plist"],
+    minimum_os_version = "16.0",
+    resources = ["@godot_stock_ios//:PrivacyInfo.xcprivacy"],
+    tags = ["manual"],
+    target_compatible_with = _IOS_SIMULATOR,
+    deps = [
+        ":ios_runtime",
+        "//examples/engines/ios_host:host",
+    ],
 )

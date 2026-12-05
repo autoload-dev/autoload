@@ -1,0 +1,43 @@
+import os
+import runpy
+import sys
+from pathlib import Path
+from SCons.Script import ARGUMENTS, Environment
+from SCons.Variables.BoolVariable import _text2bool
+
+
+class AfterCompilerSelection(Exception):
+    pass
+
+
+class Selection(dict):
+    extra_suffix = ""
+
+    def __getitem__(self, key):
+        # The next phase uses host graphics/linker APIs outside this probe.
+        if key == "linker":
+            raise AfterCompilerSelection
+        return super().__getitem__(key)
+
+
+sys.path.insert(0, str(Path.cwd()))
+detect = runpy.run_path("platform/linuxbsd/detect.py")
+selected = Selection(
+    arch=ARGUMENTS["arch"],
+    CC=ARGUMENTS["CC"],
+    CXX=ARGUMENTS["CXX"],
+    use_llvm=_text2bool(ARGUMENTS["use_llvm"]),
+)
+try:
+    detect["configure"](selected)
+except AfterCompilerSelection:
+    pass
+else:
+    raise AssertionError("upstream Linux detector did not reach compiler selection")
+
+assert selected["CC"] == ARGUMENTS["CC"] and selected["CXX"] == ARGUMENTS["CXX"], selected
+assert selected.extra_suffix == ".llvm"
+env = Environment(
+    CC=selected["CC"], CXX=selected["CXX"], LINK=ARGUMENTS["LINK"], ENV=os.environ
+)
+env.Program("bin/godot.linuxbsd.template_release.x86_64", ["probe.c", "use_probe.cpp"])

@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+sysroot=
+found_object=
+for arg in "$@"; do
+	case "$arg" in
+	--sysroot=*) sysroot=${arg#--sysroot=} ;;
+	*.o) found_object=yes ;;
+	-Wl,--defsym,ordered_link_probe=1)
+		if [ -z "$found_object" ]; then
+			echo 'expected link objects before toolchain libraries' >&2
+			exit 95
+		fi
+		;;
+	esac
+done
+test -n "$sysroot" && test -f "$sysroot/include/probe.h" || exit 94
+exec /usr/bin/g++ -DPROBE_CXX "$@"

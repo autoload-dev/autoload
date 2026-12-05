@@ -1,0 +1,10 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_project")
+
+# gazelle:godot_import_editor @stock//:editor
+
+godot_project(
+    name = "game",
+    config = "project.godot",
+    visibility = ["//game:__subpackages__"],
+    deps = ["//game/world"],
+)

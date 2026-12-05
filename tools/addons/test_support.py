@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tools.addons.modules import ROOT
+from tools.addons.registry import RULESET_METADATA
 
 
 class RepositoryTestCase(unittest.TestCase):
@@ -18,7 +19,7 @@ class RepositoryTestCase(unittest.TestCase):
         for name in (
             ".bazelversion",
             "LICENSE",
-            ".bcr/rules_godot/metadata.template.json",
+            RULESET_METADATA,
         ):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.root / name)

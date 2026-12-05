@@ -1,23 +1,43 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_metadata_sync", "godot_project")
+# gazelle:godot_extension disabled
+
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_project")
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary", "native_test")
 
 package(default_testonly = True)
 
 godot_project(
     name = "app_auth",
-    project_file = "project.godot",
     visibility = ["//e2e/addons/app_auth:__subpackages__"],
+    deps = [
+        "//e2e/addons/app_auth/login:suites",
+        "@autoload_app_auth//app_auth:content",
+        "@autoload_gdunit//gdunit",
+    ],
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = ["@autoload_app_auth//app_auth:editor_binding"],
     project = ":app_auth",
-    deps = ["//e2e/addons/app_auth/login:suites"],
 )
 
-godot_metadata_sync(
+native_binary(
     name = "update",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "write",
+    ],
+)
+
+native_test(
+    name = "update_test",
     size = "small",
-    project = ":app_auth",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
     tags = ["godot_process"],
-    deps = ["//e2e/addons/app_auth/login:suites"],
 )

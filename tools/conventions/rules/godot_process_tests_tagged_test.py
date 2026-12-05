@@ -47,26 +47,29 @@ class GodotProcessTestsTest(RepositoryTest):
             [f"1: //tests:exports_test starts a Godot process: tag it {TAG}"],
         )
 
-    def test_the_tag_on_a_test_without_godot_is_reported(self) -> None:
+    def test_explicit_tags_cover_processes_outside_the_known_graph(self) -> None:
         self.assertEqual(
             self.findings(test("unit_test", TAG), godot=frozenset()),
-            [f"1: //tests:unit_test starts no Godot process: remove {TAG}"],
+            [],
         )
 
-    def test_godot_test_tags_its_tests_itself(self) -> None:
-        # godot_test adds the tag unless the test is a smoke test; the rule leaves it out.
-        godot_test = test("exports_test") | {"kind": "_godot_test"}
-        self.assertEqual(self.findings(godot_test, godot=frozenset({GODOT})), [])
+    def test_godot_test_and_pack_test_require_the_tag_by_kind(self) -> None:
+        for kind in ("godot_test", "godot_pack_test"):
+            with self.subTest(kind=kind):
+                godot_test = test("exports_test") | {"kind": kind}
+                self.assertEqual(
+                    self.findings(godot_test, godot=frozenset()),
+                    [f"1: //tests:exports_test starts a Godot process: tag it {TAG}"],
+                )
 
-    def test_targets_a_macro_tags_beside_its_test_are_not_tests(self) -> None:
+    def test_building_an_editor_launcher_is_not_a_test(self) -> None:
         view: Record = {
             "name": "//tests:exports_test.view",
             "path": "tests/BUILD.bazel",
-            "kind": "godot_view",
-            "string_lists": {"tags": [TAG]},
+            "kind": "godot_editor",
         }
         self.assertEqual(
-            self.findings(test("exports_test", TAG), view, godot=frozenset({GODOT})),
+            self.findings(view, godot=frozenset()),
             [],
         )
 

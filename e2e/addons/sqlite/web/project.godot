@@ -6,3 +6,6 @@ config_version=5
 
 config/name="SQLite Web Smoke"
 run/main_scene="res://main/main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

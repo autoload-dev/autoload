@@ -1,0 +1,18 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
+
+package(default_visibility = ["//game:__subpackages__"])
+
+godot_content(
+    name = "world",
+    srcs = [
+        "world.gd",
+        "world.tscn",
+    ],
+    prefix = "world",
+    deps = [
+        "//game/assets:tile",
+        "//game/data:guide",
+        "//game/payload:dynamic",  # keep: loaded by name at runtime
+        "//game/scripts",
+    ],
+)

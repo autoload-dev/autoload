@@ -1,0 +1,661 @@
+{
+  "rules": {
+    "godot_android_assets": {
+      "module": "@autoload_rules_godot//android:defs.bzl",
+      "returns": "Files",
+      "attributes": {
+        "assets_dir": [
+          "string",
+          "\"assets\""
+        ],
+        "pack": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_android_runtime": {
+      "kind": "macro",
+      "inherit_attrs": "aar_import",
+      "excluded_inherited_attrs": ["aar", "data"],
+      "nonconfigurable": ["pack"],
+      "module": "@autoload_rules_godot//android:defs.bzl",
+      "returns": "AndroidLibrary",
+      "attributes": {
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "pack": [
+          "label",
+          "None"
+        ],
+        "staging_exec_properties": [
+          "string_dict",
+          "None"
+        ],
+        "template": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_apple_link": {
+      "kind": "macro",
+      "nonconfigurable": ["bundle_name", "pack"],
+      "module": "@autoload_rules_godot//apple:defs.bzl",
+      "returns": "CcInfo",
+      "attributes": {
+        "bundle_name": [
+          "string",
+          "\"\""
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "pack": [
+          "label",
+          "None"
+        ],
+        "template": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_asset_set": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotContentInfo",
+      "attributes": {
+        "directory": [
+          "label",
+          "Pflicht"
+        ],
+        "manifest": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_content": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotContentInfo",
+      "attributes": {
+        "deps": [
+          "label_list",
+          "[]"
+        ],
+        "prefix": [
+          "string",
+          "\"\""
+        ],
+        "remap": [
+          "label_keyed_string_dict",
+          "{}"
+        ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
+        "srcs": [
+          "label_list",
+          "[]"
+        ],
+        "strip_prefix": [
+          "string",
+          "\"\""
+        ]
+      }
+    },
+    "godot_content_profile": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotProfileInfo",
+      "attributes": {
+        "feature_tags": [
+          "string_list",
+          "[]"
+        ],
+        "script_mode": [
+          "enum",
+          "\"text\""
+        ],
+        "texture_formats": [
+          "string_list",
+          "[]"
+        ]
+      }
+    },
+    "godot_editor": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "DefaultInfo",
+      "attributes": {
+        "editor": [
+          "label",
+          "Pflicht"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "plugins": [
+          "label_list",
+          "[]"
+        ],
+        "project": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_editor_plugin": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotEditorPluginInfo",
+      "attributes": {
+        "config": [
+          "label",
+          "Pflicht"
+        ],
+        "deps": [
+          "label_list",
+          "[]"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "root": [
+          "string",
+          "Pflicht"
+        ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
+        "srcs": [
+          "label_list",
+          "[]"
+        ]
+      }
+    },
+    "godot_engine": {
+      "kind": "macro",
+      "nonconfigurable": ["variant"],
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotEditorInfo | GodotTemplateInfo",
+      "attributes": {
+        "args": [
+          "string_list",
+          "—"
+        ],
+        "build_options": [
+          "string_dict",
+          "{}"
+        ],
+        "build_profile": [
+          "label",
+          "—"
+        ],
+        "capabilities": [
+          "string_list",
+          "[]"
+        ],
+        "modules": [
+          "label_list",
+          "[]"
+        ],
+        "source": [
+          "label",
+          "Pflicht"
+        ],
+        "variant": [
+          "enum",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_export_pack": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotPackInfo",
+      "attributes": {
+        "editor": [
+          "label",
+          "Pflicht"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "gdscript_errors": [
+          "string",
+          "\"error\""
+        ],
+        "indirect_deps": [
+          "string",
+          "\"error\""
+        ],
+        "inputs": [
+          "label_list",
+          "[]"
+        ],
+        "plugins": [
+          "label_list",
+          "[]"
+        ],
+        "preset": [
+          "string",
+          "Pflicht"
+        ],
+        "presets": [
+          "label",
+          "Pflicht"
+        ],
+        "profile": [
+          "label",
+          "@autoload_rules_godot//profiles:portable"
+        ],
+        "project": [
+          "label",
+          "Pflicht"
+        ],
+        "unused_deps": [
+          "string",
+          "\"error\""
+        ]
+      }
+    },
+    "godot_extension_binding": {
+      "kind": "macro",
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotBindingInfo",
+      "attributes": {
+        "companions": [
+          "label_keyed_string_dict",
+          "{}"
+        ],
+        "extension": [
+          "label",
+          "Pflicht"
+        ],
+        "mode": [
+          "enum",
+          "Pflicht"
+        ],
+        "native": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_gdextension": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotContentInfo + GodotExtensionInfo",
+      "attributes": {
+        "descriptor": [
+          "label",
+          "Pflicht"
+        ],
+        "entry_symbol": [
+          "string",
+          "Pflicht"
+        ],
+        "path": [
+          "string",
+          "aus lokalem Descriptor"
+        ]
+      }
+    },
+    "godot_import": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotContentInfo",
+      "attributes": {
+        "config": [
+          "label",
+          "—"
+        ],
+        "deps": [
+          "label_list",
+          "[]"
+        ],
+        "editor": [
+          "label",
+          "Pflicht"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "inputs": [
+          "label_list",
+          "[]"
+        ],
+        "plugins": [
+          "label_list",
+          "[]"
+        ],
+        "prefix": [
+          "string",
+          "\"\""
+        ],
+        "profile": [
+          "label",
+          "vom Pack, direkt portable"
+        ],
+        "remap": [
+          "label_keyed_string_dict",
+          "{}"
+        ],
+        "requires_capabilities": [
+          "string_list",
+          "[]"
+        ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
+        "srcs": [
+          "label_list",
+          "Pflicht, ≥1"
+        ],
+        "strip_prefix": [
+          "string",
+          "\"\""
+        ]
+      }
+    },
+    "godot_linux_distribution": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotDesktopInfo",
+      "attributes": {
+        "downloads": [
+          "label_keyed_string_dict",
+          "{}"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "pack": [
+          "label",
+          "Pflicht"
+        ],
+        "split_debug_symbols": [
+          "bool",
+          "False"
+        ],
+        "template": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_pack": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotPackInfo",
+      "attributes": {
+        "against": [
+          "label",
+          "—"
+        ],
+        "deps": [
+          "label_list",
+          "[]"
+        ],
+        "editor": [
+          "label",
+          "—"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "gdscript_errors": [
+          "string",
+          "\"error\""
+        ],
+        "indirect_deps": [
+          "string",
+          "\"error\""
+        ],
+        "profile": [
+          "label",
+          "@autoload_rules_godot//profiles:portable"
+        ],
+        "project": [
+          "label",
+          "—"
+        ],
+        "requires_capabilities": [
+          "string_list",
+          "[]"
+        ],
+        "unused_deps": [
+          "string",
+          "\"error\""
+        ],
+        "validation_base": [
+          "label",
+          "—"
+        ]
+      }
+    },
+    "godot_pack_test": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "TestResult",
+      "attributes": {
+        "app": [
+          "label",
+          "Pflicht"
+        ],
+        "expect": [
+          "label",
+          "Pflicht"
+        ],
+        "pack": [
+          "label",
+          "—"
+        ]
+      }
+    },
+    "godot_prebuilt_engine": {
+      "kind": "macro",
+      "nonconfigurable": ["variant"],
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotEditorInfo | GodotTemplateInfo",
+      "attributes": {
+        "args": [
+          "string_list",
+          "—"
+        ],
+        "artifact": [
+          "label",
+          "Pflicht"
+        ],
+        "capabilities": [
+          "string_list",
+          "[]"
+        ],
+        "data": [
+          "label_list",
+          "[]"
+        ],
+        "variant": [
+          "enum",
+          "Pflicht"
+        ],
+        "version": [
+          "string",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_project": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "GodotProjectInfo",
+      "attributes": {
+        "config": [
+          "label",
+          ":project.godot"
+        ],
+        "deps": [
+          "label_list",
+          "[]"
+        ],
+        "requires_capabilities": [
+          "string_list",
+          "[]"
+        ],
+        "runtime_deps": [
+          "label_list",
+          "[]"
+        ],
+        "srcs": [
+          "label_list",
+          "[]"
+        ]
+      }
+    },
+    "godot_test": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "TestResult",
+      "attributes": {
+        "adapter": [
+          "label",
+          "Pflicht"
+        ],
+        "adapter_manages_selection": [
+          "bool",
+          "False"
+        ],
+        "editor": [
+          "label",
+          "Pflicht"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "project": [
+          "label",
+          "Pflicht"
+        ],
+        "suites": [
+          "label_list",
+          "Pflicht, ≥1"
+        ]
+      }
+    },
+    "godot_tools_toolchain": {
+      "module": "@autoload_rules_godot//toolchains:defs.bzl",
+      "returns": "ToolchainInfo",
+      "attributes": {
+        "api_version": [
+          "int",
+          "1"
+        ],
+        "tool": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    },
+    "godot_web_distribution": {
+      "module": "@autoload_rules_godot//godot:defs.bzl",
+      "returns": "DefaultInfo",
+      "attributes": {
+        "downloads": [
+          "label_keyed_string_dict",
+          "{}"
+        ],
+        "extensions": [
+          "label_list",
+          "[]"
+        ],
+        "pack": [
+          "label",
+          "Pflicht"
+        ],
+        "shell": [
+          "label",
+          "aus Template, falls vorhanden"
+        ],
+        "template": [
+          "label",
+          "Pflicht"
+        ]
+      }
+    }
+  },
+  "providers": {
+    "GodotBindingInfo": [
+      "extension",
+      "mode",
+      "native",
+      "target_abi",
+      "companions"
+    ],
+    "GodotContentInfo": [
+      "entries",
+      "manifests",
+      "payloads",
+      "authoring",
+      "requirements",
+      "profiles",
+      "dependency_node",
+      "dependency_nodes"
+    ],
+    "GodotDesktopInfo": [
+      "executable",
+      "pack",
+      "runtime_files",
+      "distribution"
+    ],
+    "GodotEditorInfo": [
+      "version",
+      "capabilities",
+      "tool",
+      "api_digest"
+    ],
+    "GodotEditorPluginInfo": [
+      "root",
+      "config",
+      "content",
+      "extensions"
+    ],
+    "GodotExtensionInfo": [
+      "descriptor",
+      "path",
+      "entry_symbol"
+    ],
+    "GodotPackInfo": [
+      "pck",
+      "inventory",
+      "profile",
+      "requirements"
+    ],
+    "GodotProfileInfo": [
+      "script_mode",
+      "feature_tags",
+      "texture_formats"
+    ],
+    "GodotProjectInfo": [
+      "config",
+      "content"
+    ],
+    "GodotTemplateInfo": [
+      "version",
+      "variant",
+      "platform",
+      "capabilities",
+      "abi",
+      "artifacts",
+      "link_info"
+    ]
+  },
+  "support": {
+    "@autoload_rules_godot//apple:install_prebuilt_engine": "Executable",
+    "@autoload_rules_godot//apple:packaging_main": "CcInfo",
+    "@autoload_rules_godot//profiles:portable": "GodotProfileInfo",
+    "@autoload_rules_godot//toolchains:tools_type": "ToolchainType"
+  }
+}

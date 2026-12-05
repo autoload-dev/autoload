@@ -1,6 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
-godot_resources(
+godot_content(
     name = "shared",
     srcs = [
         "body.gd",
@@ -8,4 +8,5 @@ godot_resources(
         "palette.tres",
     ],
     prefix = "main/shared",
+    visibility = ["//game:__subpackages__"],
 )

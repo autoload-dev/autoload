@@ -1,4 +1,4 @@
-"""unique-extension-names: no two add-on modules' extension libraries share a name."""
+"""Entry symbols are unique across the add-on modules' GDExtensions."""
 
 import unittest
 
@@ -22,39 +22,44 @@ class UniqueExtensionNamesTest(AddonModuleTest):
         self.assertNotEqual(changed, self.text)
         self.write(_GADGET, changed)
 
-    def test_library_names_are_unique_across_modules(self) -> None:
+    def test_entry_symbols_are_unique_across_modules(self) -> None:
         self.replaced(
-            'library_name = "gadget_extension"', 'library_name = "widget_extension"'
+            '_ENTRY_SYMBOL = "gadget_extension_init"',
+            '_ENTRY_SYMBOL = "widget_extension_init"',
+        )
+        self.assertEqual(
+            [
+                (
+                    "violation",
+                    f"extension entry symbol widget_extension_init is taken by {_GADGET}",
+                ),
+            ],
+            self.findings(),
+        )
+
+    def test_a_literal_entry_symbol_is_checked(self) -> None:
+        self.replaced(
+            "entry_symbol = _ENTRY_SYMBOL", 'entry_symbol = "widget_extension_init"'
         )
         findings = self.messages()
         self.assertEqual(len(findings), 1)
-        self.assertIn("widget_extension is taken by", findings[0])
+        self.assertIn("widget_extension_init is taken by", findings[0])
 
-    def test_a_library_without_library_name_is_named_after_its_target(self) -> None:
-        changed = self.text.replace(
-            '    library_name = "gadget_extension",\n', ""
-        ).replace('name = "gadget_extension_library"', 'name = "widget_extension"')
-        self.assertNotEqual(changed, self.text)
-        self.write(_GADGET, changed)
-        findings = self.messages()
-        self.assertEqual(len(findings), 1)
-        self.assertIn("widget_extension is taken by", findings[0])
-
-    def test_library_names_are_read_from_calls_not_text(self) -> None:
-        # A comment declares no library.
+    def test_entry_symbols_are_read_from_calls_not_text(self) -> None:
         self.write(
             _GADGET,
             self.text
-            + '# godot_extension_library(name = "x", library_name = "widget_extension")\n',
+            + '# godot_gdextension(name = "x", entry_symbol = "widget_extension_init")\n',
         )
-        self.assertEqual([], self.messages())
+        self.assertEqual([], self.findings())
         self.replaced(
-            'library_name = "gadget_extension"',
-            'library_name = "widget" + "_extension"',
+            '_ENTRY_SYMBOL = "gadget_extension_init"',
+            '_ENTRY_SYMBOL = "widget" + "_extension_init"',
         )
-        findings = self.messages()
-        self.assertEqual(len(findings), 1)
-        self.assertIn("cannot read the library name", findings[0])
+        self.assertEqual(
+            [("not_checked", "cannot read the entry_symbol of this godot_gdextension")],
+            self.findings(),
+        )
 
 
 if __name__ == "__main__":

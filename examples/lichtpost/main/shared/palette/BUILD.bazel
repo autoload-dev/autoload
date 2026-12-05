@@ -1,9 +1,9 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "palette",
+godot_content(
+    name = "palette_content",
     srcs = [
         "coral.tres",
         "earth.tres",

@@ -1,0 +1,8 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "exception_tags_test",
+    size = "small",
+    srcs = ["exception_tags_test.py"],
+    deps = ["//web:assemble_lib"],
+)

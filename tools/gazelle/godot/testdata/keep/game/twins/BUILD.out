@@ -1,6 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//:fixture_rules.bzl", "godot_extension", "godot_extension_library")
 
 cc_library(
     name = "twin_code",
@@ -33,7 +33,7 @@ godot_extension(
     }),
 )
 
-godot_resources(
+godot_content(
     name = "both",
     srcs = ["both/both.gd"],
     prefix = "twins",
@@ -43,7 +43,7 @@ godot_resources(
     ],
 )
 
-godot_resources(
+godot_content(
     name = "twins",
     srcs = ["twins.gd"],
     prefix = "twins",
@@ -51,8 +51,9 @@ godot_resources(
     deps = [":twin"],
 )
 
-godot_resources(
+godot_content(
     name = "static",
     srcs = ["static/twins_static.gd"],
     prefix = "twins",
+    visibility = ["//game:__subpackages__"],
 )

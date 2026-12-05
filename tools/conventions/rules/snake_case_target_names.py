@@ -13,54 +13,7 @@ from tools.conventions.naming import LOWER_SNAKE_CASE
 # Computed macro roots a maintainer reviewed, by BUILD file. Each entry lists the
 # authored roots of one computed call, such as a comprehension. The roots are the
 # emitted names without a dotted role, so a changed root set needs a new review.
-REVIEWED: Mapping[str, tuple[tuple[str, ...], ...]] = {
-    "rules_godot/godot/platforms/private/tests/app_platform_selection/BUILD.bazel": (
-        (
-            "linux_app_contains_selected_platform_libraries_test",
-            "macos_app_contains_selected_platform_libraries_test",
-        ),
-        (
-            "android_apk_contains_selected_platform_libraries_test",
-            "android_dual_abi_bundle_contains_selected_platform_libraries_test",
-        ),
-        (
-            "ios_dual_simulator_app_contains_selected_platform_libraries_test",
-            "ios_simulator_app_contains_selected_platform_libraries_test",
-            "ios_simulator_debug_app_contains_selected_platform_libraries_test",
-            "ios_source_simulator_app_contains_selected_platform_libraries_test",
-        ),
-    ),
-    "rules_godot/godot/engine/private/tests/fixtures/release_override/BUILD.bazel": (
-        (
-            "runtime_linux_arm64_release",
-            "runtime_linux_x86_64_release",
-            "runtime_macos_arm64_release",
-            "runtime_macos_x86_64_release",
-        ),
-    ),
-    "rules_godot/godot/platforms/private/tests/platform_libraries/fixtures/extension_library_declarations/BUILD.bazel": (
-        ("collision_a", "collision_b"),
-    ),
-    "rules_godot/godot/private/config/tests/fixtures/desktop_runtimes_only/BUILD.bazel": (
-        (
-            "runtime_linux_arm64",
-            "runtime_linux_x86_64",
-            "runtime_macos_arm64",
-            "runtime_macos_x86_64",
-        ),
-    ),
-    "rules_godot/godot/private/tests/validation/BUILD.bazel": (
-        (
-            "validation_runs_no_project_code_authored_autoload_project_test",
-            "validation_runs_no_project_code_autoload_project_test",
-        ),
-        (
-            "validation_follows_warning_settings_addon_warnings_project_test",
-            "validation_follows_warning_settings_project_test",
-            "validation_follows_warning_settings_warnings_project_test",
-        ),
-    ),
-}
+REVIEWED: Mapping[str, tuple[tuple[str, ...], ...]] = {}
 
 
 def computed_roots(declaration: Declaration) -> tuple[str, ...]:
@@ -94,7 +47,7 @@ def _shared_library(kind: str, targets: Iterable[Target], name: str) -> bool:
         kind == "cc_binary"
         and all(target.booleans.get("linkshared", False) for target in targets)
         and "/" not in name
-        and name.endswith((".so", ".dylib", ".dll"))
+        and name.endswith((".so", ".dylib", ".dll", ".wasm"))
     )
 
 
@@ -173,10 +126,8 @@ class TargetNames:
 
     @staticmethod
     def _owns_namespace(owner: str | None) -> bool:
-        # Evaluated source ownership covers every ruleset module, including a newly
-        # inventoried producer; function spelling alone never grants ownership. Test
-        # suites in a tests package are no producers: rules_testing names each test
-        # after its function, as the verification architecture's naming rules expect.
+        # Apply the dotted namespace to monorepo-owned Godot macros. Their test suites
+        # and macros from upstream repositories have naming conventions of their own.
         if owner is None:
             return False
         package = owner.split("%", 1)[0].split(":", 1)[0]

@@ -1,48 +1,25 @@
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
-# The extension's code; its entry symbol registers every class, so the link keeps it all.
-# The editor registers the API with the unsupported backend: logins belong to running
-# games, so the tool configuration builds neither AppAuth for Android nor for Apple. Source
-# runs and applications load the library with the platform's backend.
+_ENTRY_SYMBOL = "app_auth_addon_init"
+
+_PUBLIC = ["//visibility:public"]
+
+_MANUAL = ["manual"]
+
+# The product binds App Auth to its native platform backend.
 cc_library(
     name = "app_auth_code",
     srcs = ["//app_auth/native:registration"],
     # Built through the extension, in its configuration, not by wildcard builds.
     tags = ["manual"],
-    deps = ["//app_auth/native"] + select({
-        "@autoload_rules_godot//godot:tool": ["//app_auth/native/backends/unsupported"],
-        "//conditions:default": [":platform_backend"],
-    }),
-)
-
-godot_extension_library(
-    name = "app_auth_library",
-    entry_symbol = "app_auth_addon_init",
-    library_name = "app_auth",
-    # Built through the extension, in its configuration, not by wildcard builds.
-    tags = ["manual"],
-    deps = [":app_auth_code"],
-)
-
-godot_extension(
-    name = "app_auth",
-    library = select({
-        "@platforms//os:android": ":app_auth_library",
-        "@platforms//os:ios": ":app_auth_library",
-        "@platforms//os:linux": ":app_auth_library",
-        "@platforms//os:osx": ":app_auth_library",
-        # Elsewhere, such as on the web, the extension has no library, which applications
-        # report.
-        "//conditions:default": None,
-    }),
-    platform_deps = select({
-        "@platforms//os:android": ["//app_auth/native/backends/android:plugin"],
-        "//conditions:default": [],
-    }),
-    visibility = ["//visibility:public"],
+    deps = [
+        ":platform_backend",
+        "//app_auth/native",
+    ],
 )
 
 alias(
@@ -53,4 +30,110 @@ alias(
         "@platforms//os:android": "//app_auth/native/backends/android",
         "//conditions:default": "//app_auth/native/backends/unsupported",
     }),
+)
+
+godot_gdextension(
+    name = "content",
+    descriptor = "app_auth.gdextension",
+    entry_symbol = _ENTRY_SYMBOL,
+    path = "res://addons/app_auth/app_auth.gdextension",
+    visibility = _PUBLIC,
+)
+
+cc_binary(
+    name = "libapp_auth.so",
+    additional_linker_inputs = ["exports.lds"],
+    linkopts = [
+        "-Wl,--undefined=" + _ENTRY_SYMBOL,
+        "-Wl,--version-script,$(execpath exports.lds)",
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = [":app_auth_code"],
+)
+
+cc_library(
+    name = "editor_code",
+    srcs = ["//app_auth/native:registration"],
+    tags = _MANUAL,
+    deps = [
+        "//app_auth/native",
+        "//app_auth/native/backends/unsupported",
+    ],
+)
+
+[
+    cc_binary(
+        name = directory + "libapp_auth.dylib",
+        linkopts = [
+            "-Wl,-u,_" + _ENTRY_SYMBOL,
+            "-Wl,-exported_symbol,_" + _ENTRY_SYMBOL,
+        ],
+        linkshared = True,
+        linkstatic = True,
+        tags = _MANUAL,
+        target_compatible_with = ["@platforms//os:macos"],
+        visibility = visibility,
+        deps = [code],
+    )
+    for directory, code, visibility in [
+        ("", ":app_auth_code", _PUBLIC),
+        (
+            "editor/",
+            ":editor_code",
+            ["//visibility:private"],
+        ),
+    ]
+]
+
+godot_extension_binding(
+    name = "shared_binding",
+    extension = ":content",
+    mode = "shared",
+    native = select({
+        "@platforms//os:macos": ":libapp_auth.dylib",
+        "//conditions:default": ":libapp_auth.so",
+    }),
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = _PUBLIC,
+)
+
+godot_extension_binding(
+    name = "ios_binding",
+    extension = ":content",
+    mode = "static",
+    native = ":app_auth_code",
+    tags = _MANUAL,
+    target_compatible_with = ["@platforms//os:ios"],
+    visibility = _PUBLIC,
+)
+
+# The editor registers App Auth's classes without linking to a mobile SDK.
+godot_extension_binding(
+    name = "editor_binding",
+    extension = ":content",
+    mode = "shared",
+    native = select({
+        "@platforms//os:macos": ":editor/libapp_auth.dylib",
+        "//conditions:default": ":libapp_auth.so",
+    }),
+    tags = _MANUAL,
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = _PUBLIC,
 )

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+[ -f "${1#--sysroot=}/include/probe.h" ] || {
+	for arg in "$@"; do case "$arg" in --sysroot=*) test -f "${arg#--sysroot=}/include/probe.h" && exec /usr/bin/gcc -DPROBE_C "$@" ;; esac done
+	exit 93
+}
+exec /usr/bin/gcc -DPROBE_C "$@"

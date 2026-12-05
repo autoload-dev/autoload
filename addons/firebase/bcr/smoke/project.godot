@@ -5,3 +5,6 @@ config/name="autoload_firebase BCR smoke"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
+
+[autoload]
+Firebase="*res://addons/firebase_core/firebase.gd"

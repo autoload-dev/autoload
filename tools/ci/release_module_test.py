@@ -56,7 +56,12 @@ class ReleaseModuleTest(unittest.TestCase):
         self.assertEqual(describe("autoload_gadget-v0.1.0", self.root)["bcr"], "false")
 
     def test_unknown_modules_and_malformed_tags_are_refused(self) -> None:
-        for tag in ("autoload_other-v0.1.0", "v0.1.1", "autoload_widget-0.1.0"):
+        for tag in (
+            "autoload_other-v0.1.0",
+            "autoload_widget-0.1.0",
+            "rules_godot-v0.2.0",
+            "v0.1.1",
+        ):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 describe(tag, self.root)
 

@@ -9,10 +9,10 @@ from unittest import mock
 
 from tools.ci.source_engine_changes import (
     ENGINE_PATHS,
-    changes_registrations,
     reaching,
     watched,
 )
+from tools.setup.modules import RULESET
 
 # A Git that reads no user or system configuration, such as signing or hooks.
 GIT_ENVIRONMENT = {
@@ -38,18 +38,52 @@ class SourceEngineChangesTest(unittest.TestCase):
         (self.root / path).write_text(text)
         subprocess.run(["git", "add", path], cwd=self.root, check=True)
 
-    def test_engine_recipes_repositories_and_their_tools_reach_the_tests(self) -> None:
+    def test_current_engine_sources_and_pins_reach_the_tests(self) -> None:
+        changed = [
+            f"{RULESET}/godot/private/engine.bzl",
+            f"{RULESET}/godot/private/engine_runtime.bzl",
+            f"{RULESET}/godot/private/engine_source.bzl",
+            f"{RULESET}/tools/engine.py",
+            f"{RULESET}/tools/engine_artifacts.py",
+            f"{RULESET}/tools/engine_linux.py",
+            f"{RULESET}/tools/engine_source.py",
+            f"{RULESET}/engine_support/scons.BUILD.bazel",
+            "examples/engines/simulation/BUILD.bazel",
+            "engines.MODULE.bazel",
+            "tools/ci/work.py",
+        ]
+        for path in changed:
+            self.write(path)
         self.assertEqual(
-            [
-                "rules_godot/tools/engine/pin.py",
-                "examples/engines/simulation/a.lock.json",
-            ],
+            changed,
             reaching(
-                [
-                    "rules_godot/tools/engine/pin.py",
-                    "examples/engines/simulation/a.lock.json",
-                    "rules_godot/godot/app.bzl",
-                ],
+                changed + [f"{RULESET}/tests/tools/engine_unit_test.py"],
+                watched(self.root),
+            ),
+        )
+
+    def test_driver_dependencies_and_build_configuration_reach_the_workflow(self) -> None:
+        changed = [
+            ".bazelrc",
+            ".bazelversion",
+            "MODULE.bazel",
+            "MODULE.bazel.lock",
+            "buildbuddy.bazelrc",
+            "shared.bazelrc",
+            f"{RULESET}/godot/private/content.bzl",
+            f"{RULESET}/toolchains/BUILD.bazel",
+            f"{RULESET}/toolchains/defs.bzl",
+            f"{RULESET}/tools/BUILD.bazel",
+            f"{RULESET}/tools/driver.py",
+            f"{RULESET}/tools/driver_guard.py",
+            f"{RULESET}/tools/elf.py",
+            f"{RULESET}/tools/pack_inventory.py",
+            f"{RULESET}/tools/godot_version.py",
+        ]
+        self.assertEqual(
+            changed,
+            reaching(
+                changed + [f"{RULESET}/docs/editor.md", f"{RULESET}/.bazelrc"],
                 watched(self.root),
             ),
         )
@@ -76,73 +110,6 @@ class SourceEngineChangesTest(unittest.TestCase):
                 ],
                 watched(self.root),
             ),
-        )
-
-    def test_a_module_file_reaches_them_where_it_registers_engines(self) -> None:
-        def diff(*lines: str) -> str:
-            return "\n".join(
-                (
-                    "diff --git a/MODULE.bazel b/MODULE.bazel",
-                    "--- a/MODULE.bazel",
-                    "+++ b/MODULE.bazel",
-                    *lines,
-                )
-            )
-
-        self.assertFalse(
-            changes_registrations(
-                diff(
-                    "@@ -20 +20 @@ module(",
-                    '-bazel_dep(name = "a", version = "1")',
-                    '+bazel_dep(name = "a", version = "2")',
-                )
-            )
-        )
-        self.assertTrue(
-            changes_registrations(
-                diff(
-                    "@@ -244 +245 @@ godot_engines.build(",
-                    '-    enabled_modules = ["a"],',
-                    '+    enabled_modules = ["b"],',
-                )
-            )
-        )
-        self.assertTrue(
-            changes_registrations(
-                diff("@@ -266 +266 @@ _REDUCED_RUNTIME = {", '-    "vulkan": "no",')
-            )
-        )
-        self.assertTrue(
-            changes_registrations(
-                diff(
-                    "@@ -300,0 +301,3 @@ use_repo(",
-                    "+godot_engine_build(",
-                    '+    name = "probe",',
-                    "+)",
-                )
-            )
-        )
-
-    def test_a_comment_of_a_module_file_reaches_nothing(self) -> None:
-        def diff(*lines: str) -> str:
-            return "\n".join(("--- a/MODULE.bazel", "+++ b/MODULE.bazel", *lines))
-
-        self.assertFalse(
-            changes_registrations(
-                diff(
-                    "@@ -228 +228 @@ godot_engines.engine(",
-                    "-# The engine simulation, with a typo.",
-                    "+# The engine simulation.",
-                )
-            )
-        )
-        self.assertFalse(
-            changes_registrations(
-                diff(
-                    "@@ -99 +99 @@ godot_engines = use_extension(",
-                    '+bazel_dep(name = "a")',
-                )
-            )
         )
 
     def test_a_watched_path_that_no_longer_exists_fails(self) -> None:

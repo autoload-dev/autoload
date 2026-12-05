@@ -1,0 +1,234 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_import.bzl", "cc_import")
+load("@rules_python//python:defs.bzl", "py_test")
+load("//godot:defs.bzl", "godot_content_profile", "godot_engine", "godot_extension_binding", "godot_gdextension", "godot_linux_distribution", "godot_pack", "godot_pack_test", "godot_prebuilt_engine", "godot_project")
+load(":audit.bzl", "inspect_features", "runtime_runfiles", "wrong_abi")
+
+_LINUX = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+]
+
+cc_binary(
+    name = "libselector_value.so",
+    srcs = ["companion.c"],
+    linkopts = ["-Wl,-soname,libselector_value.so"],
+    linkshared = True,
+    target_compatible_with = _LINUX,
+)
+
+cc_import(
+    name = "values",
+    shared_library = ":libselector_value.so",
+    target_compatible_with = _LINUX,
+)
+
+[
+    cc_binary(
+        name = "lib" + variant + ".so",
+        srcs = ["extension.c"],
+        linkopts = ["-Wl,-rpath,\\$$ORIGIN"],
+        linkshared = True,
+        local_defines = ["SELECTOR_MARKER=" + variant],
+        target_compatible_with = _LINUX,
+        deps = [":values"],
+    )
+    for variant in [
+        "generic",
+        "specific",
+    ]
+]
+
+godot_gdextension(
+    name = "descriptor",
+    descriptor = "selector.gdextension",
+    entry_symbol = "selector_entry",
+)
+
+godot_project(
+    name = "selector",
+    srcs = [
+        "main.gd",
+        "main.tscn",
+    ],
+    deps = [":descriptor"],
+)
+
+godot_content_profile(
+    name = "specific_profile",
+    feature_tags = ["rules_linux_specific"],
+)
+
+godot_pack(
+    name = "generic_pack",
+    project = ":selector",
+)
+
+godot_pack(
+    name = "specific_pack",
+    profile = ":specific_profile",
+    project = ":selector",
+)
+
+[
+    godot_extension_binding(
+        name = name + "_binding",
+        companions = companions,
+        extension = ":descriptor",
+        mode = "shared",
+        native = ":lib" + native + ".so",
+        target_compatible_with = _LINUX,
+    )
+    for name, native, companions in [
+        (
+            "generic",
+            "generic",
+            {":libselector_value.so": "native/libselector_value.so"},
+        ),
+        (
+            "specific",
+            "specific",
+            {":libselector_value.so": "native/libselector_value.so"},
+        ),
+        ("missing_companion", "specific", {}),
+        (
+            "wrong_native",
+            "generic",
+            {":libselector_value.so": "native/libselector_value.so"},
+        ),
+    ]
+]
+
+[
+    godot_linux_distribution(
+        name = name,
+        extensions = [":" + name + "_binding"],
+        pack = ":" + profile + "_pack",
+        target_compatible_with = _LINUX,
+        template = "//examples/linux:stock_template",
+    )
+    for name, profile in [
+        ("generic", "generic"),
+        ("specific", "specific"),
+        ("missing_companion", "specific"),
+        ("wrong_native", "specific"),
+    ]
+]
+
+[
+    godot_pack_test(
+        name = name + "_test",
+        app = ":" + name,
+        exec_compatible_with = _LINUX,
+        expect = profile + ".json",
+        tags = ["godot_process"] if name == profile else ["manual"],
+        target_compatible_with = _LINUX,
+    )
+    for name, profile in [
+        ("generic", "generic"),
+        ("specific", "specific"),
+        ("missing_companion", "specific"),
+        ("wrong_native", "specific"),
+    ]
+]
+
+alias(
+    name = "companion_alias",
+    actual = ":libselector_value.so",
+)
+
+godot_extension_binding(
+    name = "duplicate_companion",
+    companions = {
+        ":companion_alias": "native/libselector_value.so",
+        ":libselector_value.so": "native/libselector_value.so",
+    },
+    extension = ":descriptor",
+    mode = "shared",
+    native = ":libgeneric.so",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+)
+
+runtime_runfiles(
+    name = "artifact_with_runfiles",
+    file = "runfile_only.txt",
+    template = "//examples/linux:stock_template",
+)
+
+godot_prebuilt_engine(
+    name = "explicit_data_template",
+    artifact = ":artifact_with_runfiles",
+    data = ["runtime_data.txt"],
+    target_compatible_with = _LINUX,
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+godot_linux_distribution(
+    name = "explicit_data",
+    pack = "//examples/stock:base",
+    target_compatible_with = _LINUX,
+    template = ":explicit_data_template",
+)
+
+[
+    filegroup(
+        name = name + "_archive",
+        srcs = [":" + name],
+        output_group = "distribution",
+    )
+    for name in [
+        "explicit_data",
+        "specific",
+    ]
+]
+
+py_test(
+    name = "release_contents_test",
+    srcs = ["archive_test.py"],
+    args = [
+        "$(rlocationpath :explicit_data_archive)",
+        "$(rlocationpath :specific_archive)",
+    ],
+    data = [
+        ":explicit_data_archive",
+        ":specific_archive",
+    ],
+    main = "archive_test.py",
+    tags = ["godot_process"],
+    target_compatible_with = _LINUX,
+    deps = ["@rules_python//python/runfiles"],
+)
+
+wrong_abi(
+    name = "misdeclared_template",
+    template = "//examples/linux:stock_template",
+)
+
+godot_linux_distribution(
+    name = "abi_disagrees",
+    pack = "//examples/stock:base",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    template = ":misdeclared_template",
+)
+
+godot_engine(
+    name = "double_no_threads",
+    build_options = {
+        "precision": "double",
+        "threads": "no",
+    },
+    source = "@godot_src//:sources",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    variant = "template_release",
+)
+
+inspect_features(
+    name = "source_engine_features",
+    tags = ["manual"],
+    target_compatible_with = _LINUX,
+    template = ":double_no_threads",
+)

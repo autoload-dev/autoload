@@ -1,0 +1,29 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "validate",
+    srcs = ["validate.py"],
+    deps = [
+        "//tools:bindings",
+        "//tools:mobile_pack",
+    ],
+)
+
+cc_library(
+    name = "packaging_main",
+    srcs = ["packaging_main.c"],
+    visibility = ["//visibility:public"],
+)
+
+sh_binary(
+    name = "install_prebuilt_engine",
+    srcs = ["install_prebuilt_engine.sh"],
+    visibility = ["//visibility:public"],
+)

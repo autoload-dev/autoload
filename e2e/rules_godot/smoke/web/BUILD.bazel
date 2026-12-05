@@ -1,51 +1,73 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_web_distribution")
 load("@rules_python//python:defs.bzl", "py_test")
+load(":configure.bzl", "configured_web")
 
-# The web smoke path: build a web application and start it in this host's headless Chromium
-# browser, which reports its log and its exit code.
-godot_resources(
-    name = "main",
-    srcs = [
-        "main/main.gd",
-        "main/main.tscn",
+exports_files(
+    [
+        "browser_exit_test.py",
+        "shell.html",
+    ],
+    visibility = [
+        "//e2e/addons/sqlite/web:__pkg__",
+        "//e2e/rules_godot/smoke/web/early_quit:__pkg__",
+    ],
+)
+
+platform(
+    name = "wasm32",
+    constraint_values = [
+        "@platforms//cpu:wasm32",
+        "@platforms//os:emscripten",
+    ],
+    visibility = [
+        "//e2e/addons/sqlite/web:__pkg__",
+        "//e2e/rules_godot/smoke/web:__subpackages__",
     ],
 )
 
 godot_project(
     name = "web",
-    project_file = "project.godot",
+    srcs = [
+        "main/main.gd",
+        "main/main.tscn",
+    ],
+    config = "project.godot",
 )
 
 godot_pack(
     name = "pack",
     project = ":web",
-    deps = [":main"],
 )
 
-godot_app(
-    name = "app",
+godot_web_distribution(
+    name = "distribution",
     pack = ":pack",
+    shell = ":shell.html",
     tags = ["manual"],
+    template = "//examples/engines/stock:web_template",
 )
 
-godot_configured_app(
+configured_web(
     name = "web_app",
-    app = ":app",
-    debug_symbols = ":app.debug_symbols",
-    platform = "@autoload_rules_godot//godot/platforms:web_wasm32",
+    product = ":distribution",
     tags = ["manual"],
 )
 
 py_test(
     name = "app_exits_in_the_headless_browser_test",
     size = "medium",
-    srcs = ["app_exits_in_the_headless_browser_test.py"],
-    args = ["$(rlocationpath :web_app.launcher)"],
-    data = [":web_app.launcher"],
+    srcs = [":browser_exit_test.py"],
+    args = [
+        "$(rootpath :web_app)",
+        "--code=7",
+        "'--log=web smoke started on Web'",
+        "'--log=web smoke quits'",
+    ],
+    data = [":web_app"],
+    main = "browser_exit_test.py",
     tags = [
         "godot_process",
+        "local",
         "web",
     ],
-    deps = ["@rules_python//python/runfiles"],
 )

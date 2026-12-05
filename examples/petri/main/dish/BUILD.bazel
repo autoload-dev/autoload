@@ -1,10 +1,10 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/petri:__subpackages__"])
 
 # The simulation view: the only resources that use the reaction_diffusion module's class.
-godot_resources(
-    name = "dish",
+godot_content(
+    name = "content",
     srcs = [
         "dish.gd",
         "dish.gd.uid",

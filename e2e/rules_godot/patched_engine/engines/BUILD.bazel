@@ -1,0 +1,100 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_engine")
+
+package(default_visibility = ["//e2e/rules_godot/patched_engine:__subpackages__"])
+
+_PLATFORM = [
+    "@platforms//cpu:aarch64",
+    "@platforms//os:osx",
+]
+
+_CAPABILITIES = ["class:BazelProbe"]
+
+_MODULES = ["//e2e/rules_godot/patched_engine/engines/patched/modules/bazel_probe"]
+
+_SNAPSHOT = "@godot_patched_snapshot_source//:sources"
+
+_RUNTIME = {
+    "disable_3d": "yes",
+    "disable_navigation_2d": "yes",
+    "disable_navigation_3d": "yes",
+    "disable_physics_2d": "yes",
+    "metal": "no",
+    "module_bazel_probe_enabled": "yes",
+    "module_gdscript_enabled": "yes",
+    "module_text_server_fb_enabled": "yes",
+    "modules_enabled_by_default": "no",
+    "opengl3": "no",
+    "vulkan": "no",
+}
+
+godot_engine(
+    name = "stable_runtime",
+    build_options = _RUNTIME,
+    capabilities = _CAPABILITIES,
+    modules = _MODULES,
+    source = _SNAPSHOT,
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    variant = "template_release",
+)
+
+godot_engine(
+    name = "beta_runtime",
+    build_options = dict(
+        _RUNTIME,
+        module_freetype_enabled = "yes",
+    ),
+    capabilities = _CAPABILITIES,
+    modules = _MODULES,
+    source = "@godot_patched_beta_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    variant = "template_release",
+)
+
+godot_engine(
+    name = "runtime_without_tree",
+    build_options = _RUNTIME,
+    build_profile = "//e2e/rules_godot/patched_engine:classes.gdbuild",
+    capabilities = _CAPABILITIES,
+    modules = _MODULES,
+    source = _SNAPSHOT,
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    variant = "template_release",
+)
+
+godot_engine(
+    name = "runtime_without_advanced_gui",
+    build_options = _RUNTIME,
+    build_profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
+    capabilities = _CAPABILITIES,
+    modules = _MODULES,
+    source = _SNAPSHOT,
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    variant = "template_release",
+)
+
+godot_engine(
+    name = "editor",
+    build_options = {
+        "accesskit": "no",
+        "angle": "no",
+        "module_bazel_probe_enabled": "yes",
+        "module_freetype_enabled": "yes",
+        "module_gdscript_enabled": "yes",
+        "module_regex_enabled": "yes",
+        "module_svg_enabled": "yes",
+        "module_text_server_fb_enabled": "yes",
+        "module_webp_enabled": "yes",
+        "modules_enabled_by_default": "no",
+        "vulkan": "no",
+    },
+    capabilities = _CAPABILITIES,
+    modules = _MODULES,
+    source = _SNAPSHOT,
+    tags = ["manual"],
+    target_compatible_with = _PLATFORM,
+    variant = "editor",
+)

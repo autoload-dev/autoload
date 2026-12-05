@@ -1,0 +1,21 @@
+load(":defs.bzl", "godot_tools_toolchain")
+
+package(default_visibility = ["//visibility:public"])
+
+toolchain_type(name = "tools_type")
+
+godot_tools_toolchain(
+    name = "driver",
+    tool = "//tools:driver",
+)
+
+toolchain(
+    name = "default",
+    toolchain = ":driver",
+    toolchain_type = ":tools_type",
+)
+
+exports_files(
+    ["defs.bzl"],
+    visibility = ["//visibility:public"],
+)

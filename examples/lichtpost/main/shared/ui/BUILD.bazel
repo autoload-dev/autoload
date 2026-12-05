@@ -1,24 +1,31 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "font",
+_FONT_FILE = "AtkinsonHyperlegible-Regular.ttf"
+
+godot_import(
+    name = "font_import",
+    srcs = [_FONT_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_FONT_FILE + ".import"],
+    prefix = "main/shared/ui",
+)
+
+godot_content(
+    name = "font_content",
     srcs = [
-        "AtkinsonHyperlegible-Regular.ttf",
-        "AtkinsonHyperlegible-Regular.ttf.import",
         "OFL.txt",
     ],
     prefix = "main/shared/ui",
 )
 
-godot_resources(
-    name = "ui",
+godot_content(
+    name = "ui_content",
     srcs = [
         "interface_theme.tres",
     ],
     prefix = "main/shared/ui",
-    deps = [
-        ":font",
-    ],
+    runtime_deps = [":font_content"],
+    deps = [":font_import"],
 )

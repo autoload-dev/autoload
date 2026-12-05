@@ -1,29 +1,44 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_metadata_sync", "godot_project")
+# gazelle:godot_extension disabled
+
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_project")
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary", "native_test")
 
 package(default_testonly = True)
 
 godot_project(
     name = "platform_paths",
-    project_file = "project.godot",
     visibility = ["//e2e/addons/platform_paths:__subpackages__"],
+    deps = [
+        "//e2e/addons/platform_paths/locations:suites",
+        "//e2e/addons/platform_paths/results:suites",
+        "@autoload_gdunit//gdunit",
+        "@autoload_platform_paths//platform_paths:content",
+    ],
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = ["@autoload_platform_paths//platform_paths:shared_binding"],
     project = ":platform_paths",
-    deps = [
-        "//e2e/addons/platform_paths/locations:suites",
-        "//e2e/addons/platform_paths/results:suites",
+)
+
+native_binary(
+    name = "update",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "write",
     ],
 )
 
-godot_metadata_sync(
-    name = "update",
+native_test(
+    name = "update_test",
     size = "small",
-    project = ":platform_paths",
-    tags = ["godot_process"],
-    deps = [
-        "//e2e/addons/platform_paths/locations:suites",
-        "//e2e/addons/platform_paths/results:suites",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "check",
     ],
+    tags = ["godot_process"],
 )

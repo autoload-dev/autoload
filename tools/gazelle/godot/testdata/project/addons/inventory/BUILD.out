@@ -1,6 +1,5 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//:fixture_rules.bzl", "godot_addon", "godot_extension", "godot_extension_library")
 
 cc_library(
     name = "inventory_code",

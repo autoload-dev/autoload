@@ -1,282 +1,393 @@
-"""Open a project in the Godot editor on an editor view of the checkout, and sync its metadata."""
+"""Isolated import and export producers, and workstation/test project views."""
 
-load("//godot/engine/private:selection.bzl", "ENGINE_ATTRS", "ENGINE_DOC", "engine_transition")
-load("//godot/private:execution.bzl", "RUN_EXEC_GROUPS", "exec_group_editor")
-load("//godot/private:import_units.bzl", "VALIDATION_CHECK_ATTRS", "check_deferred_validations")
-load("//godot/private:metadata.bzl", "METADATA_ATTRS", "metadata_kinds")
-load("//godot/private:paths.bzl", "with_extensions_for")
-load("//godot/private:run.bzl", "import_results", "launcher")
-load("//godot/private:sync.bzl", "TEST_SIZE_ATTRS", "declare_sync", "sync_launcher", "sync_rules")
-load("//godot/private:view.bzl", "GodotViewInfo", "declare_view")
+load("//godot:providers.bzl", "GodotBindingInfo", "GodotContentInfo", "GodotEditorInfo", "GodotEditorPluginInfo", "GodotProfileInfo", "GodotProjectInfo")
+load(":content.bzl", "DRIVER", "PROFILE", "common", "content", "dependency_node", "description", "driver_command", "editor_binding_spec", "entries", "entry", "inherit", "local", "mapping", "parts", "profile_json", "requirements", "uri", "validation_spec")
+load(":pack.bzl", "EDITOR_BUILD", "EDITOR_EXEC", "pack_attrs", "pack_outputs", "pack_result", "validate_import_profiles")
 
 visibility("//godot/...")
 
-# Where editor views live, relative to the workspace; Bazel must ignore it.
-_VIEWS = ".godot-editor"
+def _plugin(ctx):
+    root = uri(ctx.attr.root)
+    if not root.startswith("res://addons/"):
+        fail("editor plugin root must be under res://addons/: %s" % root)
+    config = entry(ctx, ctx.file.config, root + "/plugin.cfg")
+    direct = [entry(ctx, f, root + "/" + local(ctx, f)) for f in ctx.files.srcs]
+    return [GodotEditorPluginInfo(root = root, config = ctx.file.config, content = content(parts(ctx), direct + [config], node = dependency_node(ctx)), extensions = [e[GodotBindingInfo] for e in ctx.attr.extensions])]
 
-def _in_checkout(file):
-    """Whether a file is a source of the main repository, so an editor view can link it."""
-    return file.is_source and not file.owner.repo_name
-
-def _split(resource_paths):
-    """
-    Split a project's files into checkout sources and the rest.
-
-    Args:
-        resource_paths: dicts of resource paths to Files.
-
-    Returns:
-        Resource paths of checkout sources to their workspace paths, and resource
-        paths of the other files to those Files.
-    """
-    checkout = {}
-    copies = {}
-    for files in resource_paths:
-        for path, file in files.items():
-            if _in_checkout(file):
-                checkout[path] = file.path
-            else:
-                copies[path] = file
-    return checkout, copies
-
-def _godot_editor_impl(ctx):
-    tc = exec_group_editor(ctx, "run")
-    project = ctx.attr.view[GodotViewInfo]
-
-    # Imports and caches stay the build's; the editor on the host loads the extension host
-    # editor libraries.
-    editor_resource_paths = with_extensions_for(
-        project.editor_resource_paths,
-        project.export_extensions,
-        "host_editor",
-    )
-    checkout, copies = _split([editor_resource_paths, project.import_resource_paths])
-    import_fields, inputs = import_results(ctx, project, project.editor_imports)
-    authored = project.project.authored_project_file
-    data = dict(
-        import_fields,
-        label = str(ctx.label),
-        workspace = ctx.workspace_name,
-        editor = tc.editor.executable.short_path,
-        views = _VIEWS,
-        view = "/".join([
-            part
-            for part in [_VIEWS, ctx.label.package, ctx.label.name]
-            if part
-        ]),
-        env = ctx.attr.env,
-        project_file = project.editor_project_file.short_path,
-        authored_project_file = authored.path if _in_checkout(authored) else "",
-        composed_settings = project.composed_settings,
-        checkout = checkout,
-        metadata = project.metadata.short_path,
-        write_sidecars = ctx.attr.write_sidecars,
-        copies = {path: file.short_path for path, file in copies.items()},
-    )
-    executable, manifest = launcher(ctx, data)
-    runfiles = ctx.runfiles(
-        files = [
-            manifest,
-            project.editor_project_file,
-            project.metadata,
-            tc.editor.executable,
-            ctx.executable._runner,
-        ] + copies.values(),
-        transitive_files = depset(transitive = [tc.files, inputs]),
-    )
-    runfiles = runfiles.merge(ctx.attr._runner[DefaultInfo].default_runfiles)
-    return [
-        DefaultInfo(executable = executable, runfiles = runfiles),
-        OutputGroupInfo(_validation = depset(check_deferred_validations(ctx, "", project.deferred_validations))),
-    ]
-
-_godot_editor = rule(
-    doc = "Open a project in the Godot editor on an editor view; the rule behind godot_editor.",
-    implementation = _godot_editor_impl,
-    attrs = VALIDATION_CHECK_ATTRS | {
-        "view": attr.label(
-            doc = "The view of the project to edit.",
-            mandatory = True,
-            providers = [GodotViewInfo],
-        ),
-        "env": attr.string_dict(
-            doc = "Environment variables set for the editor, besides the user's own.",
-        ),
-        "write_sidecars": attr.bool(
-            doc = """
-            Write the sidecars the checkout lacks before the editor opens, as
-            godot_metadata_sync does. Without it, the run names them and Godot writes its
-            own when it finds the files, reimporting assets.
-            """,
-            default = True,
-        ),
-        "_runner": attr.label(
-            default = Label("//tools/checkout:editor_view"),
-            executable = True,
-            cfg = config.exec("run"),
-        ),
-        "_launcher_template": attr.label(
-            default = Label("//godot/private:run_launcher.sh.tpl"),
-            allow_single_file = True,
-        ),
-    } | ENGINE_ATTRS,
-    executable = True,
-    exec_groups = RUN_EXEC_GROUPS,
-    cfg = engine_transition,
-)
-
-def _editor_macro_impl(name, visibility, project, deps, **kwargs):
-    _godot_editor(
-        name = name,
-        visibility = visibility,
-        view = declare_view(name, project, deps, kwargs, engine = kwargs.get("engine")),
-        **kwargs
-    )
-
-godot_editor = macro(
+godot_editor_plugin = rule(
     doc = """
-    Open a project in the Godot editor with `bazel run`, editing the checkout.
-
-    The editor view is a Godot project under `.godot-editor/<package>/<name>` in the
-    workspace. Its files from this repository are symbolic links into the
-    checkout, so what the editor saves changes the checkout. A directory whose
-    files all come from one checkout directory at the same relative paths is
-    linked as a whole, so files the editor creates, renames or deletes there
-    change the checkout too. Generated files, files of other repositories, such
-    as add-ons, and extension descriptors and libraries are read-only copies;
-    the editor loads the extension host editor libraries. The project's imports and
-    Godot's caches come from the build, so the editor opens without
-    reimporting. Before the editor opens, the run writes the sidecars the
-    checkout lacks, as godot_metadata_sync does.
-
-    The editor view holds the editor part of every add-on of the operation, with its
-    editor plugin enabled in the view's project.godot. When the editor exits, settings
-    it changed that come from the authored project.godot are written back to it;
-    settings the project or its add-ons set are reported with the label that sets them. The runner also
-    lists files that exist only in the editor view and files in linked directories that
-    the project does not declare.
-
-    Bazel must ignore the editor views: add `.godot-editor` to `.bazelignore`, or
-    `bazel build //...` finds the linked packages twice. The run fails until it
-    does. Arguments after `--` go to the editor.
-
-    Example:
-    ```starlark
-    godot_editor(
-        name = "edit",
-        project = ":project",
-        deps = [":game"],
-    )
-    ```
-
-    `bazel run :edit` opens the editor on `.godot-editor/<package>/edit`.
+    Declare the editor-only inputs for a Godot plugin. Provides
+    `GodotEditorPluginInfo` without creating files. The consuming editor
+    view stages the settings at `<root>/plugin.cfg` and places local
+    source files underneath `root`.
     """,
-    implementation = _editor_macro_impl,
-    inherit_attrs = _godot_editor,
-    attrs = {
-        "view": None,
-        "project": attr.label(
-            doc = "The godot_project whose configuration the editor view uses.",
-            mandatory = True,
-            configurable = False,
-        ),
-        "deps": attr.label_list(
-            doc = """
-            What the editor view lists for editing: godot_resources and add-ons, as an IDE
-            project view lists targets.
-            """,
-        ),
-    },
-)
-
-def _metadata_sync_impl(ctx, test):
-    project = ctx.attr.view[GodotViewInfo]
-    return sync_launcher(
-        ctx,
-        test,
-        {
-            "metadata": project.metadata.short_path,
-            "required": metadata_kinds(ctx, ["require"]),
-        },
-        ctx.runfiles(files = [project.metadata]),
-    )
-
-_METADATA_SYNC = sync_rules(
-    implementation = _metadata_sync_impl,
-    runner = Label("//tools/checkout:metadata_sync"),
-    # The godot_metadata_sync macro documents these attributes.
-    attrs = {"view": attr.label(mandatory = True, providers = [GodotViewInfo])} | METADATA_ATTRS | ENGINE_ATTRS,
-    docs = (
-        "Write a project's missing metadata into the checkout; the rule behind godot_metadata_sync.",
-        "Fail while a project's checkout lacks metadata; the test behind godot_metadata_sync.",
+    implementation = _plugin,
+    attrs = dict(
+        common,
+        root = attr.string(mandatory = True, doc = "Normalized resource URI under `res://addons/`. Other roots fail analysis."),
+        config = attr.label(mandatory = True, allow_single_file = True, doc = "One plugin settings File, staged as `plugin.cfg` at the plugin root."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], doc = "Shared bindings for the editor platform. Defaults to an empty list."),
     ),
-    editor = True,
-    cfg = engine_transition,
 )
 
-_godot_metadata_sync = rule(**_METADATA_SYNC.writer)
+def _resolve_editor(ctx, inputs):
+    ed = ctx.attr.editor[GodotEditorInfo]
+    missing = [c for c in inputs.requirements.to_list() if not c.startswith("extension:") and c not in ed.capabilities]
+    if missing:
+        fail("%s: editor %s lacks capabilities %s" % (ctx.label, ctx.attr.editor.label, missing))
+    if not ed.tool or not ed.tool.executable:
+        fail("%s: editor %s must provide an executable GodotEditorInfo.tool" % (ctx.label, ctx.attr.editor.label))
+    groups = ctx.attr.editor[OutputGroupInfo] if OutputGroupInfo in ctx.attr.editor else None
+    versions = getattr(groups, "engine_version", depset()).to_list()
+    if len(versions) > 1:
+        fail("%s: editor supplies multiple engine version files" % ctx.attr.editor.label)
+    api = ed.api_digest if any([c.startswith("class:") for c in inputs.requirements.to_list()]) else None
+    return struct(version = ed.version, version_file = versions[0] if versions else None, api = api, tool = ed.tool)
 
-_godot_metadata_sync_test = rule(**_METADATA_SYNC.test)
-
-_METADATA_SYNC_RULES = struct(writer = _godot_metadata_sync, test = _godot_metadata_sync_test)
-
-def _metadata_sync_macro_impl(name, visibility, project, deps, size, timeout, engine, **kwargs):
-    declare_sync(
-        _METADATA_SYNC_RULES,
-        name,
-        {"view": declare_view(name, project, deps, kwargs, engine = engine), "engine": engine},
-        {"size": size or None, "timeout": timeout or None},
-        kwargs | {"visibility": visibility},
+def _identity(editor, file_path):
+    return dict(
+        version = editor.version,
+        version_file = file_path(editor.version_file) if editor.version_file else None,
+        api = file_path(editor.api) if editor.api else None,
     )
 
-godot_metadata_sync = macro(
+def _identity_files(editor):
+    return [f for f in [editor.version_file, editor.api] if f]
+
+def _needs_guard(spec):
+    if any([spec["manifests"], spec.get("imported_manifests"), spec.get("validation")]):
+        return True
+    sidecars = {root + ".import": True for root in spec.get("roots", [])}
+    return any([entry["path"] in sidecars for entry in spec["entries"]])
+
+def _editor_action(ctx, op, request, outputs):
+    req = ctx.actions.declare_file(ctx.label.name + "." + op + ".request.json")
+    ctx.actions.write(req, json.encode(dict(request.spec, schema = 1)))
+    command = driver_command(ctx.exec_groups[EDITOR_BUILD].toolchains[DRIVER], op, req, guard = _needs_guard(request.spec))
+    ctx.actions.run(
+        executable = command.executable,
+        arguments = command.arguments,
+        inputs = depset([req] + request.files + _identity_files(request.editor)),
+        tools = [request.editor.tool] + command.tools,
+        outputs = outputs,
+        mnemonic = "Godot" + "".join([v.capitalize() for v in op.split("-")]),
+        exec_group = EDITOR_BUILD,
+        toolchain = DRIVER,
+    )
+
+def _extras(ctx, c):
+    plugins = [t[GodotEditorPluginInfo] for t in ctx.attr.plugins] if hasattr(ctx.attr, "plugins") else []
+    bindings = [t[GodotBindingInfo] for t in ctx.attr.extensions] if hasattr(ctx.attr, "extensions") else []
+    for p in plugins:
+        bindings.extend(p.extensions)
+    return content([c] + [p.content for p in plugins]), [p.root + "/plugin.cfg" for p in plugins], bindings
+
+def _exec_path(f):
+    return f.path
+
+def _edit_path(f):
+    if f.is_source and not f.short_path.startswith("../"):
+        return f.short_path
+    return None
+
+def _view_spec(c, file_path, editable = False):
+    spec = description(c, authoring = True)
+    source = {(e.path, e.file.path): e.file for e in c.authoring.to_list()}
+    trees = {m.tree.path: m.tree for m in c.manifests.to_list()}
+    manifests = {m.manifest.path: m.manifest for m in c.manifests.to_list()}
+    files = []
+    entries_spec = []
+    for e in spec["entries"]:
+        f = source[(e["path"], e["file"])]
+        files.append(f)
+        edit = _edit_path(f) if editable else None
+        entries_spec.append(dict(e, file = file_path(f), edit = edit))
+    manifests_spec = []
+    for m in spec["manifests"]:
+        tree = trees[m["tree"]]
+        manifest = manifests[m["manifest"]]
+        files.extend([tree, manifest])
+        manifests_spec.append(dict(m, tree = file_path(tree), manifest = file_path(manifest)))
+    return dict(spec, entries = entries_spec, manifests = manifests_spec), files
+
+def _import(ctx):
+    roots = entries(ctx, ctx.files.srcs, ctx.attr.prefix, ctx.attr.strip_prefix)
+    if not roots:
+        fail("%s: godot_import requires at least one regular source import root" % ctx.label)
+    extra = entries(ctx, ctx.files.inputs, ctx.attr.prefix, ctx.attr.strip_prefix, ctx.attr.remap)
+    required = requirements(ctx)
+    c = content(parts(ctx), roots + extra, requirements = required)
+    view, plugins, bindings = _extras(ctx, c)
+    editor = _resolve_editor(ctx, view)
+    pinned = ctx.attr.profile
+    inherited = ctx.attr._inherited
+    p = (pinned or ctx.attr._portable)[GodotProfileInfo]
+    profile_label = (pinned or ctx.attr._portable).label
+    if GodotProfileInfo in inherited:
+        i = inherited[GodotProfileInfo]
+        if pinned and profile_json(p) != profile_json(i):
+            fail("%s: import profile %s (%s) conflicts with inherited pack profile %s (%s)" % (ctx.label, pinned.label, profile_json(p), inherited.label, profile_json(i)))
+        p = i
+        profile_label = inherited.label
+    tree = ctx.actions.declare_directory(ctx.label.name + ".imported")
+    manifest = ctx.actions.declare_file(ctx.label.name + ".imported.json")
+    spec, files = _view_spec(view, _exec_path)
+    native, native_files = editor_binding_spec(bindings, _exec_path)
+    config = ctx.file.config
+    spec = dict(
+        spec,
+        profile = profile_json(p),
+        plugins = plugins,
+        bindings = native,
+        roots = [r.path for r in roots],
+        config = config.path if config else None,
+        editor = editor.tool.executable.path,
+        owner = str(ctx.label),
+        tree = tree.path,
+        manifest = manifest.path,
+        **_identity(editor, _exec_path)
+    )
+    request = struct(spec = spec, editor = editor, files = files + native_files + ([config] if config else []))
+    _editor_action(ctx, "import", request, [tree, manifest])
+    payload = struct(tree = tree, manifest = manifest, owner = str(ctx.label), authored = False)
+    selected_profile = struct(
+        owner = str(ctx.label),
+        profile = str(profile_label),
+        script_mode = p.script_mode,
+        feature_tags = tuple(p.feature_tags),
+        texture_formats = tuple(p.texture_formats),
+    )
+    return [DefaultInfo(files = depset([tree, manifest])), content(parts(ctx), manifests = [payload], authoring = roots + extra, requirements = required, profiles = [selected_profile], node = dependency_node(ctx))]
+
+_EDITOR_BUILD_DOC = """
+The driver action uses the `editor_build` execution group. Its execution
+platform also configures `editor`, `plugins`, and `extensions`. To select a
+registered platform for this group, set
+`exec_group_compatible_with = {"editor_build": ["//platforms:constraint"]}`.
+The common `exec_compatible_with` attribute constrains the default group.
+Use `editor_build.`-prefixed keys in `exec_properties` for group-specific
+overrides.
+"""
+
+def _exec_attrs(inputs_doc):
+    return dict(
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = EDITOR_EXEC, doc = "Editor executable and capabilities for the `editor_build` execution platform."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], cfg = EDITOR_EXEC, doc = "Plugin targets to stage and activate in the editor. Defaults to an empty list."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = EDITOR_EXEC, doc = "Shared bindings for the editor's execution platform. Defaults to an empty list."),
+        inputs = attr.label_list(allow_files = True, doc = inputs_doc),
+    )
+
+godot_import = rule(
     doc = """
-    Write the metadata Godot keeps beside a project's checkout files, and test for it.
+    Import declared assets with a fresh headless Godot project. The default
+    outputs are an imported tree and its path manifest. `GodotContentInfo`
+    exposes the runtime import payloads and preserves the original inputs
+    for later authoring views. Empty roots, missing editor capabilities, and
+    incompatible inherited profiles fail analysis.
+    """ + _EDITOR_BUILD_DOC,
+    implementation = _import,
+    exec_groups = {EDITOR_BUILD: exec_group(toolchains = [DRIVER])},
+    attrs = dict(
+        mapping,
+        srcs = attr.label_list(mandatory = True, allow_empty = False, allow_files = True, doc = "At least one package-local regular file to import, after applying `strip_prefix` and `prefix`."),
+        deps = common["deps"],
+        runtime_deps = common["runtime_deps"],
+        config = attr.label(allow_single_file = True, doc = "Optional project settings File for the import view. With no settings in the view, the driver writes a minimal project."),
+        profile = attr.label(providers = [GodotProfileInfo], doc = "Optional content profile pin. An inherited pack profile takes precedence and must agree with the pin. A direct build without a pin uses the portable profile."),
+        requires_capabilities = attr.string_list(doc = "Capability IDs required by this import. Defaults to an empty list. Blank IDs fail analysis."),
+        _portable = attr.label(default = PROFILE),
+        _inherited = attr.label(default = Label("//profiles:inherited")),
+        **_exec_attrs("Optional supporting files from this package, mapped by `prefix` and `strip_prefix`. Only `srcs` select import roots.")
+    ),
+)
 
-    Godot keeps a script's or shader's UID in a `.uid` file beside it and an
-    imported asset's import settings, including its UID, in a `.import` file
-    beside it; both belong in version control. Where a checkout file has none,
-    the build generates them. `bazel run :<name>` writes those beside their
-    files in the checkout, where none exists yet, and names the target to
-    declare each in: commit them and declare them there, which a `glob` does on
-    its own. Existing files are never replaced; the run names the ones that
-    exist but are not declared.
-
-    With `--@autoload_rules_godot//godot/metadata:node_ids` or
-    `--@autoload_rules_godot//godot/metadata:resource_uids` at `sync` (default) or
-    `require`, the run also adds the `unique_id` each node of a checkout `.tscn`
-    scene lacks and the named file's UID to each `ext_resource` of a `.tscn` or
-    `.tres` file whose `uid` is missing or stale: the values a pack otherwise
-    adds only to the copy it exports.
-
-    `<name>.test` fails while the build generates a sidecar for a checkout file
-    and, for a metadata flag at `require`, while a file lacks those values, so
-    `bazel test //...` keeps the checkout complete. It needs no checkout and
-    names each sidecar with the command that writes it.
-
-    Example:
-    ```starlark
-    godot_metadata_sync(
-        name = "metadata",
-        project = ":project",
-        deps = [":game"],
+def _export(ctx):
+    project = ctx.attr.project[0][GodotProjectInfo]
+    profile = ctx.attr.profile[GodotProfileInfo]
+    validate_import_profiles(ctx, project.content, profile)
+    view, plugins, bindings = _extras(ctx, project.content)
+    editor = _resolve_editor(ctx, view)
+    pck, inventory = pack_outputs(ctx)
+    spec, files = _view_spec(view, _exec_path)
+    native, native_files = editor_binding_spec(bindings, _exec_path)
+    requires = project.content.requirements
+    spec = dict(
+        spec,
+        profile = profile_json(profile),
+        plugins = plugins,
+        bindings = native,
+        requires = sorted(requires.to_list()),
+        editor = editor.tool.executable.path,
+        owner = str(ctx.label),
+        presets = ctx.file.presets.path,
+        preset = ctx.attr.preset,
+        extra_inputs = [dict(file = f.path, path = f.short_path) for f in ctx.files.inputs],
+        pck = pck.path,
+        inventory = inventory.path,
+        validation = validation_spec(ctx, view),
+        **_identity(editor, _exec_path)
     )
-    ```
+    imported = [m for m in project.content.manifests.to_list() if not getattr(m, "authored", True)]
+    if imported:
+        spec["imported_manifests"] = [
+            dict(tree = m.tree.path, manifest = m.manifest.path, owner = m.owner, processed_import = True)
+            for m in imported
+        ]
+        for manifest in imported:
+            files.extend([manifest.tree, manifest.manifest])
+    request = struct(spec = spec, editor = editor, files = files + native_files + ctx.files.inputs + [ctx.file.presets])
+    _editor_action(ctx, "export-pack", request, [pck, inventory])
+    return pack_result(pck, inventory, profile, requires)
 
-    The macro declares the writer `<name>`, its test `<name>.test` and `<name>.view`, the
-    project the two read.
+godot_export_pack = rule(
+    doc = """
+    Export a declared project with Godot's named export preset and the project
+    authoring closure. The preset's script mode, custom features, and texture
+    formats must agree with the content profile. The driver requires a readable,
+    unencrypted PCK and describes the emitted bytes in the inventory.
+    Provides `GodotPackInfo`. The PCK is the default output and the JSON
+    inventory is exposed under the `inventory` output group.
+    """ + _EDITOR_BUILD_DOC,
+    implementation = _export,
+    exec_groups = {EDITOR_BUILD: exec_group(toolchains = [DRIVER])},
+    attrs = dict(
+        pack_attrs,
+        project = attr.label(mandatory = True, providers = [GodotProjectInfo], cfg = inherit, doc = "Project authoring content to export. The pack carries the project's `content.requirements`."),
+        presets = attr.label(mandatory = True, allow_single_file = True, doc = "One Godot export presets File, staged at `res://export_presets.cfg`. This path is reserved in the project view."),
+        preset = attr.string(mandatory = True, doc = "Exact name of the preset to export from `presets`."),
+        **_exec_attrs("Optional files made available to export hooks under `RULES_GODOT_EXPORT_INPUTS` at their workspace-relative paths, or under `external/<repo>/` for external files.")
+    ),
+)
+
+def _launch(ctx, op, c):
+    view, plugins, bindings = _extras(ctx, c)
+    editor = _resolve_editor(ctx, view)
+
+    # A runfiles name starts with the canonical repository (or _main).
+    launcher = ctx.executable._launcher
+
+    runpaths = _runpaths(ctx, view, editor, bindings)
+    spec = ctx.actions.declare_file(ctx.label.name + ".launch.json")
+    adapter = getattr(ctx.attr, "adapter", None)
+    executable = adapter[DefaultInfo].files_to_run.executable if adapter else None
+    request = dict(runpaths.spec, schema = 1, plugins = plugins, adapter = _runfile_name(ctx, executable) if executable else None)
+    if op == "run" and not ctx.attr.project.label.workspace_root:
+        request["new_source_root"] = ctx.attr.project.label.package
+    if adapter:
+        request["adapter_manages_selection"] = ctx.attr.adapter_manages_selection
+    ctx.actions.write(spec, json.encode(request))
+    out = ctx.actions.declare_file(ctx.label.name)
+    ctx.actions.write(out, """#!/usr/bin/env bash
+set -euo pipefail
+export RUNFILES_DIR="${RUNFILES_DIR:-$0.runfiles}"
+if [[ ! -d "$RUNFILES_DIR" ]]; then
+  export RUNFILES_MANIFEST_FILE="${RUNFILES_MANIFEST_FILE:-$0.runfiles_manifest}"
+fi
+rlocation() {
+  if [[ -d "$RUNFILES_DIR" ]]; then printf '%%s\n' "$RUNFILES_DIR/$1"
+  else awk -v key="$1 " 'index($0, key) == 1 {print substr($0, length(key)+1); exit}' "$RUNFILES_MANIFEST_FILE"; fi
+}
+exec "$(rlocation '%s')" '%s' "$(rlocation '%s')" "$@"
+""" % (_runfile_name(ctx, launcher), op, _runfile_name(ctx, spec)), is_executable = True)
+    runfiles = ctx.runfiles(files = runpaths.files + [launcher, spec] + ([executable] if executable else []))
+    targets = [ctx.attr.editor, ctx.attr._launcher] + ([adapter] if adapter else [])
+    return [DefaultInfo(executable = out, runfiles = runfiles.merge_all([t[DefaultInfo].default_runfiles for t in targets]))]
+
+def _runfile_name(ctx, f):
+    if f.short_path.startswith("../"):
+        return f.short_path[3:]
+
+    # ctx.workspace_name is the main runfiles root, including under bzlmod.
+    return ctx.workspace_name + "/" + f.short_path
+
+def _runpaths(ctx, c, editor, bindings):
+    # Reuse the common action manifest before translating physical path fields
+    # to the Bazel runfiles namespace. res:// paths are never translated.
+    spec, files = _view_spec(c, _exec_path, editable = bool(ctx.workspace_name))
+    native, native_files = editor_binding_spec(bindings, _exec_path)
+    files.extend(native_files + [editor.tool.executable] + _identity_files(editor))
+    physical = {f.path: _runfile_name(ctx, f) for f in files}
+    identity = _identity(editor, _exec_path)
+    return struct(files = files, spec = dict(
+        spec,
+        entries = [dict(e, file = physical[e["file"]]) for e in spec["entries"]],
+        manifests = [dict(m, tree = physical[m["tree"]], manifest = physical[m["manifest"]]) for m in spec["manifests"]],
+        bindings = [dict(
+            b,
+            companions = {physical[f]: dest for f, dest in b["companions"].items()},
+            descriptor = physical[b["descriptor"]],
+            native = physical[b["native"]],
+        ) for b in native],
+        editor = physical[editor.tool.executable.path],
+        version = identity["version"],
+        version_file = physical[identity["version_file"]] if identity["version_file"] else None,
+        api = physical[identity["api"]] if identity["api"] else None,
+    ))
+
+def _project_editor(ctx):
+    return _launch(ctx, "run", ctx.attr.project[GodotProjectInfo].content)
+
+def _test(ctx):
+    if ctx.attr.shard_count > 1 and not ctx.attr.adapter_manages_selection:
+        fail("%s: shard_count > 1 requires an adapter that implements sharding with adapter_manages_selection = True. For this adapter, use a single shard or separate godot_test targets." % ctx.label, attr = "shard_count")
+    project = ctx.attr.project[GodotProjectInfo]
+    c = content([project.content] + [t[GodotContentInfo] for t in ctx.attr.suites])
+    return _launch(ctx, "test", c)
+
+_launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = "target")
+_project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged for the session.")
+_test_exec = config.exec(exec_group = "test")
+
+godot_editor = rule(
+    doc = """
+    Edit declared worktree sources live in Godot with `bazel run`. New scenes
+    and scripts saved by the editor land under the project's Bazel package.
+    Use `--game` for an isolated source preview or `--view DIR` to retain an
+    isolated editor view and apply edits later. Set `--state-scope` to
+    `branch`, `local`, `global`, or `session` to choose where Godot keeps
+    `user://` files and Editor Settings for the launch. The editor defaults
+    to `global`. With `bazel run`, `--game` defaults to `branch` on a named
+    Git branch and `local` otherwise.
+    Produces a POSIX launcher and its runfiles. The editor and shared bindings
+    are selected in the target configuration. Editing and sidecar writeback
+    require one editable resource path per worktree source.
     """,
-    implementation = _metadata_sync_macro_impl,
-    inherit_attrs = "common",
-    attrs = {
-        "project": attr.label(
-            doc = "The godot_project whose configuration the files are read under.",
-            mandatory = True,
-            configurable = False,
+    implementation = _project_editor,
+    executable = True,
+    attrs = dict(
+        project = _project,
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], doc = "Runnable editor in the target configuration, with its runtime files in the carrier target's default runfiles."),
+        plugins = attr.label_list(providers = [GodotEditorPluginInfo], doc = "Editor plugins to activate in the staged project, empty by default. Include all plugins already enabled in the project settings."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], doc = "Shared GDExtension bindings for the editor. Defaults to an empty list."),
+        _launcher = _launcher,
+    ),
+)
+
+godot_test = rule(
+    doc = """
+    Run a test adapter against the project and suite content in an isolated
+    view. Produces a test launcher and its runfiles. The editor, adapter, and
+    shared bindings are configured for Bazel's `test` execution group.
+    The adapter runs the framework and writes JUnit XML. A successful test
+    needs a passing report or an acknowledged empty selection.
+    """,
+    implementation = _test,
+    test = True,
+    attrs = dict(
+        project = _project,
+        editor = attr.label(mandatory = True, providers = [GodotEditorInfo], cfg = _test_exec, doc = "Runnable editor for the test execution platform, with the carrier's default runfiles."),
+        extensions = attr.label_list(providers = [GodotBindingInfo], cfg = _test_exec, doc = "Shared bindings for descriptors in the project or suite content. Defaults to an empty list."),
+        adapter = attr.label(mandatory = True, executable = True, cfg = _test_exec, doc = "Executable implementing the framework adapter protocol, including `--project`, `--editor`, `--reports`, and `--junit`."),
+        adapter_manages_selection = attr.bool(
+            doc = """
+            Defaults to False. Enable for adapters that handle Bazel shards
+            and acknowledge sharding through `TEST_SHARD_STATUS_FILE`.
+            Required when `shard_count` is greater than one. The adapter
+            can mark the path supplied by `--empty-selection` for a
+            filter or shard that intentionally selects no tests.
+            """,
         ),
-        "deps": attr.label_list(
-            doc = "The godot_resources whose checkout files get their metadata.",
-        ),
-        "engine": attr.string(doc = ENGINE_DOC),
-    } | TEST_SIZE_ATTRS,
+        suites = attr.label_list(providers = [GodotContentInfo], mandatory = True, allow_empty = False, doc = "One or more suite content targets staged with the project's authoring files."),
+        _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = _test_exec),
+    ),
 )

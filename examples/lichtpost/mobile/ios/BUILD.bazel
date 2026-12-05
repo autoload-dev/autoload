@@ -1,0 +1,77 @@
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load(":release.bzl", "ios_simulator_release")
+
+godot_apple_link(
+    name = "runtime",
+    bundle_name = "Lichtpost",
+    pack = "//examples/lichtpost:pack",
+    tags = ["manual"],
+    template = select({
+        "@rules_apple//apple:ios_arm64": "//examples/engines/stock:ios_device_template",
+        "@rules_apple//apple:ios_sim_arm64": "//examples/engines/stock:ios_arm64_simulator_template",
+        "@rules_apple//apple:ios_x86_64": "//examples/engines/stock:ios_simulator_template",
+    }),
+)
+
+ios_application(
+    name = "app",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    bundle_name = "Lichtpost",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "15.0",
+    provisioning_profile = select({
+        ":local_device_signing": ":provisioning_profile",
+        "//conditions:default": None,
+    }),
+    resources = [
+        "@godot_stock_ios//:PrivacyInfo.xcprivacy",
+    ],
+    tags = ["manual"],
+    deps = [
+        ":runtime",
+        "//examples/engines/ios_host:host",
+    ],
+)
+
+config_setting(
+    name = "local_signing",
+    define_values = {"ios_signing": "local"},
+)
+
+selects.config_setting_group(
+    name = "local_device_signing",
+    match_all = [
+        ":local_signing",
+        "@rules_apple//apple:ios_arm64",
+    ],
+)
+
+filegroup(
+    name = "provisioning_profile",
+    srcs = glob(
+        ["signing/*.mobileprovision"],
+        allow_empty = True,
+    ),
+    tags = ["manual"],
+)
+
+ios_simulator_release(
+    name = "release",
+    app = ":app",
+    tags = ["manual"],
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
+)
+
+filegroup(
+    name = "release_dsyms",
+    srcs = [":release"],
+    output_group = "dsyms",
+    tags = ["manual"],
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
+)

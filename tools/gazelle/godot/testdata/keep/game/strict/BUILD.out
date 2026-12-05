@@ -1,10 +1,8 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
-# The suites run only under another project's test (gazelle:godot_gdunit_test).
-# gazelle:godot_gdunit_test disabled
-
-godot_resources(
+godot_content(
     name = "suites",
     srcs = ["StrictTest.gd"],
     prefix = "strict",
+    visibility = ["//game:__subpackages__"],
 )

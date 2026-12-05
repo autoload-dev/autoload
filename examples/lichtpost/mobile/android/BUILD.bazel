@@ -1,0 +1,64 @@
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_runtime")
+load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
+load("@rules_android//rules:rules.bzl", "android_application", "android_binary", "android_library")
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
+load(":release.bzl", "android_app_bundle_release")
+
+_APPLICATION_ID = "org.example.rulesgodot.lichtpost"
+
+godot_android_runtime(
+    name = "runtime",
+    pack = "//examples/lichtpost:pack",
+    tags = ["manual"],
+    template = "//examples/engines/stock:android_template",
+)
+
+android_library(
+    name = "host",
+    srcs = ["LichtpostActivity.java"],
+    tags = ["manual"],
+    deps = [":runtime"] + GODOT_ANDROID_JAVA_DEPS,
+)
+
+android_binary(
+    name = "apk",
+    custom_package = _APPLICATION_ID,
+    manifest = "AndroidManifest.xml",
+    tags = ["manual"],
+    deps = [":host"],
+)
+
+android_application(
+    name = "bundle",
+    # rules_android uses its APK path when no bundle configuration is supplied.
+    bundle_config_file = "BundleConfig.pb.json",
+    custom_package = _APPLICATION_ID,
+    manifest = "AndroidManifest.xml",
+    manifest_values = {"applicationId": _APPLICATION_ID},
+    tags = ["manual"],
+    deps = [":host"],
+)
+
+android_app_bundle_release(
+    name = "release",
+    bundle = ":bundle",
+    tags = ["manual"],
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
+)
+
+py_binary(
+    name = "write_empty_symbols_zip",
+    srcs = ["write_empty_symbols_zip.py"],
+    tags = ["manual"],
+)
+
+# The stock AAR is already stripped and Lichtpost has no native extensions.
+run_binary(
+    name = "release_debug_symbols",
+    outs = ["lichtpost_debug_symbols.zip"],
+    args = ["$(execpath lichtpost_debug_symbols.zip)"],
+    tags = ["manual"],
+    tool = ":write_empty_symbols_zip",
+    visibility = ["//examples/lichtpost/tests:__pkg__"],
+)

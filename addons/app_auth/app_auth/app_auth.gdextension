@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "app_auth_addon_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+android = "libapp_auth.so"
+ios = "libapp_auth.a"
+linux = "libapp_auth.so"
+macos = "libapp_auth.dylib"

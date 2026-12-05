@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "sqlite_addon_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+android = "libsqlite.so"
+ios = "libsqlite.a"
+linux = "libsqlite.so"
+macos = "libsqlite.dylib"
+web = "libsqlite.wasm"

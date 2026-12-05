@@ -18,14 +18,14 @@ bazel_dep(name = "autoload_sentry", version = "0.1.0")
 maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "maven",
-    known_contributing_modules = ["autoload_rules_godot", "autoload_sentry", "protobuf"],
+    known_contributing_modules = ["autoload_sentry", "protobuf"],
     lock_file = "//third_party/maven:maven_install.json",
     ...
 )
 ```
 
 ```starlark
-godot_resources(
+godot_content(
     name = "main",
     srcs = ["main.gd"],
     deps = ["@autoload_sentry//sentry"],
@@ -39,23 +39,32 @@ GDScript then calls the class `SentrySDK`:
 SentrySDK.capture_message("Hello from Godot")
 ```
 
-## Design
+## Runtime bindings
 
-- The add-on is Sentry for Godot's prebuilt release (`third_party/sentry_godot.BUILD.bazel`),
-  not a build from source. A `godot_extension` replaces the release's descriptor: release
-  builds take the release libraries, debug builds, source runs and the editor the debug
-  libraries, as Sentry's own descriptor maps them.
-- What Sentry's editor export plugin adds to a Gradle or Xcode build is declared instead: on
-  Android the Godot plugin and `io.sentry:sentry-android` in `platform_deps`, on iOS the
-  `SentryObjC` framework, embedded beside the extension's framework without linking.
-- On Linux, Sentry writes native crash reports with its Crashpad handler, which the
-  extension declares as `data`: runs and the editor find it at its path in the release,
-  applications beside their executable. Sentry's Linux library needs the system's
-  `libcurl.so.4`.
-- The release's repository holds only filegroups and imports; the `godot_addon` in this
-  module places its user-feedback UI.
-- Windows and the web are not wired, since rules_godot builds no applications for them.
+Choose `:debug_binding` for the editor and debug runtimes, or
+`:release_binding` for a release runtime. Both use the pinned vendor
+descriptor. The Linux binding carries its Crashpad handler. The macOS binding
+carries the adjacent Sentry Cocoa dylib. The Linux library also requires
+`libcurl.so.4`.
 
-The example application in `examples/addons/sentry/` at the repository root consumes the
-module as applications do. Its headless
-test initializes Sentry and captures a message.
+Android products add `:android_plugin_debug` or `:android_plugin_release` with
+the selected Godot runtime. iOS products embed the selected Sentry extension
+framework and `:ios_sdk` through the native Apple rules.
+
+A project using the feedback UI also includes `:user_feedback` and imports
+`:feedback_logo` at `res://addons/sentry/user_feedback/logo.svg`.
+
+## Run the example
+
+1. From the repository root, open the desktop project with the pinned editor.
+
+   ```sh
+   bazel run //examples/addons/sentry:edit
+   ```
+
+2. Press F6 from the demo scene, or F5 to run the project. The scene displays the Sentry test controls.
+3. Check that the production content packs with its declared descriptor.
+
+   ```sh
+   bazel test //examples/addons/sentry/tests:pack_build_test
+   ```

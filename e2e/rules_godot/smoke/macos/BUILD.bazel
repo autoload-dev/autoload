@@ -1,138 +1,109 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
+
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_gdextension", "godot_import", "godot_pack", "godot_pack_test", "godot_project")
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_python//python:defs.bzl", "py_test")
 
-# The macOS smoke path: build, inspect and boot a macOS application whose C ABI and
-# godot-cpp extensions load and whose imported texture is usable, and sign it ad hoc.
-# macOS hosts only.
 _MACOS = ["@platforms//os:macos"]
 
-# The extensions build their editor libraries for the host too, where the host constraint
-# would fail them; they are manual instead, and the project carries the constraint.
-cc_library(
-    name = "hello_code",
-    srcs = ["native/hello.cc"],
-    tags = ["manual"],
-)
-
-godot_extension_library(
-    name = "hello_library",
-    entry_symbol = "rules_godot_library_init",
-    library_name = "hello",
-    tags = ["manual"],
-    deps = [":hello_code"],
-)
-
-godot_extension(
+godot_gdextension(
     name = "hello",
-    library = ":hello_library",
-    resource_path = "native/hello.gdextension",
-    tags = ["manual"],
+    descriptor = "native/hello.gdextension",
+    entry_symbol = "rules_godot_library_init",
 )
 
-cc_library(
-    name = "cpp_example_code",
-    srcs = ["native/cpp_example.cc"],
+cc_binary(
+    name = "libhello.dylib",
+    srcs = ["native/hello.cc"],
+    linkopts = ["-Wl,-exported_symbol,_rules_godot_library_init"],
+    linkshared = True,
+    linkstatic = True,
     tags = ["manual"],
+    target_compatible_with = _MACOS,
+)
+
+godot_gdextension(
+    name = "cpp_example",
+    descriptor = "native/cpp_example.gdextension",
+    entry_symbol = "example_library_init",
+)
+
+cc_binary(
+    name = "libcpp_example.dylib",
+    srcs = ["native/cpp_example.cc"],
+    linkopts = ["-Wl,-exported_symbol,_example_library_init"],
+    linkshared = True,
+    linkstatic = True,
+    tags = ["manual"],
+    target_compatible_with = _MACOS,
     deps = ["@godot_cpp"],
 )
 
-godot_extension_library(
-    name = "cpp_example_library",
-    entry_symbol = "example_library_init",
-    library_name = "cpp_example",
-    tags = ["manual"],
-    deps = [":cpp_example_code"],
+godot_import(
+    name = "icon",
+    srcs = ["main/icon.svg"],
+    editor = "@godot_stock//:editor",
+    target_compatible_with = _MACOS,
 )
 
-godot_extension(
-    name = "cpp_example",
-    library = ":cpp_example_library",
-    resource_path = "native/cpp_example.gdextension",
-    tags = ["manual"],
-)
-
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
-        "main/icon.svg",
         "main/main.gd",
         "main/main.tscn",
     ],
-    target_compatible_with = _MACOS,
+    deps = [
+        ":cpp_example",
+        ":hello",
+        ":icon",
+    ],
 )
 
 godot_project(
     name = "macos",
-    project_file = "project.godot",
     target_compatible_with = _MACOS,
+    deps = [":main"],
 )
 
 godot_pack(
     name = "pack",
-    preset_settings = {"script_export_mode": "0"},
     project = ":macos",
     target_compatible_with = _MACOS,
-    deps = [
-        ":cpp_example",
-        ":hello",
-        ":main",
-    ],
 )
 
-godot_app(
+genrule(
+    name = "pack_resource",
+    srcs = [":pack"],
+    outs = ["game.pck"],
+    cmd = "cp $< $@",
+    target_compatible_with = _MACOS,
+)
+
+macos_application(
     name = "app",
-    application_id = "org.example.smoke.macos",
-    macos_entitlements = "signing.entitlements",
-    pack = ":pack",
-    target_compatible_with = _MACOS,
-)
-
-[
-    filegroup(
-        name = "app_" + group,
-        srcs = [":app"],
-        output_group = group,
-        target_compatible_with = _MACOS,
-    )
-    for group in [
-        "archive",
-        "bundle",
-    ]
-]
-
-py_test(
-    name = "app_boots_with_extensions_test",
-    size = "small",
-    srcs = ["app_boots_with_extensions_test.py"],
-    args = [
-        "$(rlocationpath :app_bundle)",
-        "$(rlocationpath :app_archive)",
+    additional_contents = {
+        ":libcpp_example.dylib": "Frameworks",
+        ":libhello.dylib": "Frameworks",
+    },
+    bundle_id = "org.example.smoke.macos",
+    entitlements = "signing.entitlements",
+    executable_name = "game",
+    ipa_post_processor = "@autoload_rules_godot//apple:install_prebuilt_engine",
+    minimum_os_version = "12.0",
+    resources = [
+        ":pack_resource",
+        "//examples/engines/stock:macos_payload",
     ],
-    data = [
-        ":app_archive",
-        ":app_bundle",
-    ],
-    tags = ["godot_process"],
-    target_compatible_with = _MACOS,
-)
-
-# The application ad hoc signed, a build setting that the configured application sets.
-godot_configured_app(
-    name = "adhoc_app",
-    app = ":app",
-    debug_symbols = ":app.debug_symbols",
-    macos_signing = "adhoc",
     tags = ["manual"],
     target_compatible_with = _MACOS,
+    deps = ["@autoload_rules_godot//apple:packaging_main"],
 )
 
 filegroup(
-    name = "adhoc_app_archive",
-    srcs = [":adhoc_app"],
-    output_group = "archive",
+    name = "archive",
+    srcs = [":app"],
     target_compatible_with = _MACOS,
 )
 
@@ -140,8 +111,18 @@ py_test(
     name = "app_is_adhoc_signed_test",
     size = "small",
     srcs = ["app_is_adhoc_signed_test.py"],
-    args = ["$(rlocationpath :adhoc_app_archive)"],
-    data = [":adhoc_app_archive"],
+    args = ["$(rlocationpath :archive)"],
+    data = [":archive"],
+    tags = ["godot_process"],
+    target_compatible_with = _MACOS,
+)
+
+godot_pack_test(
+    name = "app_boots_with_extensions_test",
+    size = "small",
+    app = ":app",
+    expect = "startup.json",
+    pack = ":pack",
     tags = ["godot_process"],
     target_compatible_with = _MACOS,
 )

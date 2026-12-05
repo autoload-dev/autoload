@@ -1,9 +1,9 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
+godot_content(
     name = "suites",
     srcs = [
         "LevelTest.gd",
@@ -15,7 +15,9 @@ godot_resources(
 gdunit_test(
     name = "unit_tests",
     size = "small",
+    editor = "@stock//:editor",
     project = "//game:app",
+    suite_paths = ["res://tests/LevelTest.gd"],
     suites = ["//game/tests:suites"],
     tags = ["godot_process"],
 )

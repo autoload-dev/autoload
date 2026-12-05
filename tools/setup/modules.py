@@ -33,6 +33,7 @@ BCR = "bcr"
 SELFTEST = "selftest"
 # The ruleset's directory: its module, and below .bcr/ its registry templates.
 RULESET = Path("rules_godot")
+CHECKOUT_RULESETS = {"autoload_rules_godot": RULESET}
 # The root module's name; the released modules are named autoload_<directory>.
 ROOT_MODULE = "autoload_dev"
 RELEASED_PREFIX = "autoload_"
@@ -45,8 +46,9 @@ def module_directory(name: str) -> Path:
     """
     if name == ROOT_MODULE:
         return Path(".")
-    directory = name.removeprefix(RELEASED_PREFIX)
-    return RULESET if directory == RULESET.name else Path(ADDONS) / directory
+    if name in CHECKOUT_RULESETS:
+        return CHECKOUT_RULESETS[name]
+    return Path(ADDONS) / name.removeprefix(RELEASED_PREFIX)
 
 
 def addon_modules(root: Path) -> tuple[str, ...]:
@@ -92,7 +94,7 @@ def is_addon_module(module: str | Path) -> bool:
 
 def is_released(module: str | Path) -> bool:
     """Whether a module has release archives: the ruleset and every add-on module."""
-    return Path(module) == RULESET or is_addon_module(module)
+    return Path(module) in CHECKOUT_RULESETS.values() or is_addon_module(module)
 
 
 def released_modules(modules: Iterable[Path]) -> tuple[Path, ...]:
@@ -116,11 +118,19 @@ def module_paths(root: Path) -> tuple[str, ...]:
     return (".", *ignored_modules(root), *addon_modules(root))
 
 
+def release_paths(root: Path) -> tuple[str, ...]:
+    """The release roots present in this checkout."""
+    rulesets = (path.as_posix() for path in CHECKOUT_RULESETS.values())
+    return tuple(
+        path
+        for path in (*rulesets, *addon_modules(root))
+        if (root / path / "MODULE.bazel").is_file()
+    )
+
+
 def registry_test_modules(root: Path) -> tuple[str, ...]:
     """
-    The registry test modules of the released modules. Each is a workspace of its own, so
-    module_paths leaves them out; the release archive test runs them
-    (registry-test-module-in-bcr).
+    The registry test modules of the checkout's published modules.
     """
     return tuple(
         found.parent.relative_to(root).as_posix()
@@ -209,6 +219,26 @@ def declared_name(source: str) -> str | None:
         if declaration.kind == "module":
             return literals(declaration.keywords).get("name")
     return None
+
+
+def ruleset_dependencies(module: Path, *, include_dev: bool = True) -> set[str]:
+    """The checkout's ruleset module names directly declared by this consumer."""
+    dependencies = set()
+    for declaration in declarations((module / "MODULE.bazel").read_text()):
+        if declaration.kind != "bazel_dep":
+            continue
+        attrs = literals(declaration.keywords)
+        if not include_dev and attrs.get("dev_dependency"):
+            continue
+        name = attrs.get("name")
+        if name in CHECKOUT_RULESETS:
+            dependencies.add(name)
+    return dependencies
+
+
+def registry_rulesets(addon: Path, smoke: Path) -> set[str]:
+    """The smoke's direct rulesets and the released add-on's regular dependencies."""
+    return ruleset_dependencies(smoke) | ruleset_dependencies(addon, include_dev=False)
 
 
 def label_path(root: Path, label: str) -> Path:

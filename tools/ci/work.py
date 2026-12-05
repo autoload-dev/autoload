@@ -7,7 +7,7 @@ Each piece of work is a few shell commands, each run in a module directory. `asp
 the Android SDK's setup and the add-on generator's self-test; `aspect ci source-engine`
 runs `source-engine:full`.
 
-Sections: Source engines, Work table, Execution, Command line.
+Sections: Work table, Execution, Command line.
 """
 
 import argparse
@@ -61,31 +61,9 @@ class Work:
         ]
 
 
-# ==== Source engines ==========================================================
-
-
-# The ruleset's consumer scenarios, by package.
-SCENARIOS = "//e2e/rules_godot"
-
-PATCHED_ENGINE = (
-    f"bazel test {SCENARIOS}/patched_engine/tests:app_runs_patched_engine_test"
-    f" {SCENARIOS}/patched_engine/tests:app_build_profile_test"
-    f" --extra_toolchains={SCENARIOS}/patched_engine/engines/{{engine}}:all"
-)
-
-PATCHED_EDITOR = (
-    f"bazel test {SCENARIOS}/patched_engine/tests:app_runs_patched_engine_test"
-    f" {SCENARIOS}/patched_engine/tests:source_built_editor_test"
-    f" --extra_toolchains={SCENARIOS}/patched_engine/engines/source:all"
-)
-
-# The root module's tests that build an engine from source, such as the applications' that
-# run in an editor built with their module (`--config=source-engine`, .bazelrc).
-SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
-
-# The Bazel profile of the source-engine work.
+# The Source engine workflow selects the root's product and consumer tests by tag.
 SOURCE_ENGINE = "source-engine"
-
+SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
 
 # ==== Work table ==============================================================
 
@@ -93,6 +71,8 @@ SOURCE_ENGINE = "source-engine"
 # The named work. Both CI host jobs run the Android SDK's setup and the self-test
 # (.aspect/develop.axl); the checks are tasks of their own.
 WORK = (
+    # The ruleset owns the test selection in its own workspace.
+    Work("ruleset:fast", RULESET_DIR, ("bazel test --test_output=errors //tests:fast",)),
     # The add-on generator's self-test: a fresh module from the template, whose tests this
     # host's CI config selects (tools/addons/selftest.py). Its declaration changes the root's
     # module graph, which would discard the analysis of the server it runs in.
@@ -103,42 +83,13 @@ WORK = (
         android=True,
         profile="addon-template",
     ),
-    # Every source-engine case, the applications' included; the Source engine workflow runs
-    # it with `aspect ci source-engine`.
-    Work(
-        "source-engine:full",
-        ".",
-        (
-            In(RULESET_DIR, "bazel test --config=source-engine //..."),
-            PATCHED_ENGINE.format(engine="stable"),
-            PATCHED_ENGINE.format(engine="beta"),
-            PATCHED_EDITOR,
-            SOURCE_ENGINE_TESTS,
-        ),
-        android=True,
-        profile=SOURCE_ENGINE,
-    ),
-    # The source-engine cases a Linux host can build, which the Source engine workflow's
-    # Linux job runs with `aspect ci source-engine --host=linux`: the Android engines and
-    # the applications' Linux engines. Bazel skips the iOS cases, which are incompatible
-    # with Linux; the patched-engine scenario, which no Linux engine registers, is left out.
-    Work(
-        "source-engine:linux",
-        ".",
-        (In(RULESET_DIR, "bazel test --config=source-engine //..."), SOURCE_ENGINE_TESTS),
-        android=True,
-        profile=SOURCE_ENGINE,
-    ),
-    # The main source-engine cases, for a quicker local run: those not tagged
-    # source_engine_extended, and the patched engine with its editor.
+    # Both jobs use the same test selection. Bazel skips targets incompatible with each host.
+    Work("source-engine:full", ".", (SOURCE_ENGINE_TESTS,), profile=SOURCE_ENGINE),
+    Work("source-engine:linux", ".", (SOURCE_ENGINE_TESTS,), profile=SOURCE_ENGINE),
     Work(
         "source-engine",
         ".",
-        (
-            In(RULESET_DIR, "bazel test --config=source-engine-main //..."),
-            PATCHED_EDITOR,
-        ),
-        android=True,
+        ("bazel test --config=source-engine-main -- //...",),
         profile=SOURCE_ENGINE,
     ),
     # Running Android work provisions the SDK first.
@@ -152,24 +103,6 @@ WORK = (
     # and as the release workflow tests a release (tools/ci/release_archive.py). Each module
     # is a Bazel workspace of its own, so it runs only when named.
     Work("release:archives", ".", ("python3 -m tools.ci.release_archive",)),
-    # The smoke applications' Android and iOS artifacts, inspected on macOS. They must be built
-    # with --config=android and --config=official first, as the recipe builds them
-    # (docs/internal/verification-recipes.md).
-    Work(
-        "inspect:mobile",
-        RULESET_DIR,
-        (
-            (
-                "bazel run //tools/platforms:validate_artifacts --"
-                ' --android-sdk "$ANDROID_HOME" --android-ndk "$ANDROID_NDK_HOME"'
-                ' --android-api-level "$(cd .. && python3 -m tools.android.requirements'
-                ' --api-level)"'
-                ' --java "${JAVA_HOME:-$(python3 ../tools/android/java.py)}/bin/java"'
-                ' --build-tools "$ANDROID_BUILD_TOOLS"'
-            ),
-        ),
-        android=True,
-    ),
 )
 
 KNOWN = {work.name: work for work in WORK}

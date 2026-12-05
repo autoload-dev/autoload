@@ -1,11 +1,10 @@
 # Gazelle for Godot
 
 The repository's Gazelle language `godot` ([tools/gazelle/godot](../../tools/gazelle/godot))
-writes the BUILD declarations of Godot projects: a `godot_project` beside each `project.godot`,
-a `godot_resources` target per import unit with the dependencies its files reference, and a
-`gdunit_test` for each package of GdUnit suites. Everything else in a BUILD file, such as
-packs, applications, editor views, extensions and add-ons, stays hand-written. It runs with the
-ruleset's `bzl_library` generation (see [generated BUILD declarations](verification-recipes.md#generated-build-declarations)):
+writes `godot_project`, `godot_content` and `godot_import` declarations using
+`@autoload_rules_godot//godot:defs.bzl`. Packs, applications, editor views, extensions, add-ons
+and test targets stay hand-written. See the [generation commands](verification-recipes.md#generated-build-declarations)
+for the repository's Gazelle runs.
 
 ```sh
 bazel run //tools/gazelle:update      # write the BUILD files
@@ -15,7 +14,42 @@ bazel run //tools/gazelle:check       # fail with the difference where one is st
 The run `//tools/gazelle:root` covers `examples/` and `e2e/` of the root module. The root
 [BUILD file](../../BUILD.bazel) holds its directives.
 
-## What it declares
+## Project, content and import targets
+
+For projects with assets that Godot imports, put the editor label in the BUILD file beside
+`project.godot`. Subpackages inherit it.
+
+```starlark
+# gazelle:godot_import_editor @godot_stock//:editor
+```
+
+Gazelle generates `godot_project(config = "project.godot")` with dependencies on the
+resources its settings name, such as the main scene and autoloads. It generates
+`godot_content` for ordinary resources and `godot_import` for importable assets. An import's
+`srcs` names its roots. Its `inputs` holds the corresponding sidecars and same-package glTF
+companions. Assets whose sidecars name the `keep` or `skip` importer stay ordinary content.
+A generated content or import target in a subpackage has its project-relative `prefix`.
+
+When a content build reports a missing direct or unused dependency on a
+Gazelle-managed target, run `bazel run //tools/gazelle:root_check` to see the
+repair, or `bazel run //tools/gazelle:root` to apply it in `examples/` and
+`e2e/`. Use an explicit resolve directive where providers are ambiguous.
+
+Declare a dependency for computed runtime loads in `runtime_deps`. Gazelle
+preserves this attribute. A `# keep` comment keeps a manual `deps` edge in
+Gazelle's output. The pack still checks it. Targets with custom `prefix`,
+`strip_prefix` or `remap` mappings stay hand-written. A package with opaque `srcs` or import
+`inputs` stays hand-written because Gazelle cannot determine which files those expressions
+claim. Use resolve directives for manually mapped paths and references provided by hand-written
+extension and add-on modules.
+Declare the GdUnit adapter and its test targets by hand.
+
+Gazelle loads the rules from `@autoload_rules_godot//godot:defs.bzl`, respecting the
+module's apparent repository name. Use `map_kind` when you need a custom rule name or load
+label. The custom rule must accept the same attributes. Additional pack entries, such as
+licenses, can be declared in the project's or content target's `runtime_deps`.
+
+## Package discovery
 
 **Packages.** The language works inside Godot projects only: below a directory that holds a
 `project.godot`, without the directories Godot skips (those with a `.gdignore`, hidden ones and
@@ -23,7 +57,7 @@ nested projects, which are projects of their own). A project's directory always 
 package. Every other directory is a package only when it holds a BUILD file: the language never
 creates one there, and the files of a directory without one belong to the nearest package
 above. Adding an empty `BUILD.bazel` draws a
-[package boundary](../../rules_godot/docs/public/project-layout.md#build-files-and-package-boundaries);
+[package boundary](../project-layout.md#build-files-and-package-boundaries);
 the next run fills it.
 
 **Resources.** A file is a resource when its format is one Godot loads (scenes, scripts,
@@ -37,55 +71,41 @@ sidecars always go with it. The resources of a package form import units:
 | The suites | The scripts that extend `GdUnitTestSuite` | `suites` |
 | A directory | The other resources of the package's directory or of a subdirectory without a package | The package's name; `fixtures` in a package of suites; `resources` in a project's own package; a subdirectory's path below the package, such as `courier` |
 
-Each `godot_resources` target has `prefix` set to its package's directory relative to the
-project, so that its files appear at their places in the project.
-
-**Projects.** `godot_project` is named after its directory and sets `project_file`. A new BUILD
-file of a project also makes the project visible to the packages below it.
-
-**Tests.** A package with suites gets a `gdunit_test` named after the package, or `tests` in a
-project's own package, which names the project and runs the units that hold suites. It gets none
-when a `gdunit_test` of the package already runs some of its suites but not all, or where
-`# gazelle:godot_gdunit_test disabled` applies.
+**Projects.** A new `godot_project` is named after its directory and is visible to the
+packages below it. A hand-written project keeps its name when it uses `config` to point to
+`project.godot`.
 
 ## Attributes it owns
 
 | Kind | Attributes the language sets | Left to a person |
 |---|---|---|
-| `godot_resources` | `srcs`, `prefix`, `strip_prefix`, `deps`, `runtime_deps` | Every other attribute, such as `visibility`, `testonly`, `tags`, `resource_paths`, `import_inputs` and `runtime_references` |
-| `godot_project` | `project_file`; `visibility` in a new BUILD file | Every other attribute, such as `main_scene`, `settings` and `deps` |
-| `gdunit_test` | `project`, `suites` | Every other attribute, such as `size`, `tags` and `shard_count` |
+| `godot_project` | `config`, `deps` | Every other attribute. Gazelle sets `visibility` on a new target |
+| `godot_content` | `srcs`, `prefix`, `deps` | Every other attribute. Gazelle sets `visibility` on a new target |
+| `godot_import` | `srcs`, `inputs`, `prefix`, `deps` | Every other attribute. Gazelle sets `editor` and `visibility` on a new target |
 
-Gazelle replaces an owned attribute and keeps the others. It deletes a `godot_resources`
-target whose files are all gone.
+Gazelle replaces the attributes it owns and deletes a managed content or import target
+whose files are all gone.
 
 ## Dependencies
 
-`deps` lists the targets that provide what a unit's files reference when Godot loads them:
+`deps` lists the targets that provide the resources referenced by a project or a unit's files:
 
 - a `.tscn` or `.tres` file's external resources, by `path` and by `uid`;
 - a script's `extends "res://…"`, its literal `load()` and `preload()` paths and UIDs, its
   `@icon`, and every name that may be a global class, from `extends` to type hints and calls;
-- a shader's `#include` paths.
+- a shader's `#include` paths;
+- a literal `res://` path a script reads with `FileAccess`.
 
-`runtime_deps` lists the targets that provide the files a script reads with `FileAccess` from
-a literal `res://` path. Paths a script builds at runtime, such as a `load()` of a variable,
-stay undetected and are declared by hand.
-
-The ruleset's resource graph scanner reads these references, the same scanner whose graph
-checks the declarations at build time
-([detected references](../../rules_godot/docs/public/resources.md#detected-references)).
+Declare dependencies on paths a script builds at runtime by hand. Gazelle's
+[scanner](../../tools/gazelle/godot/scanner.py) reads source files for dependency inference.
 
 A target provides the `res://` paths and UIDs of its files and the global classes their
-`class_name` declares. An extension provides its `resource_path` and the classes that the C++
-sources register (`register_class<…>`, `GDREGISTER_CLASS(…)`) of the targets its `library`
-reaches in the package through `library` and `deps`, in every branch of a `select()`; an add-on
-provides every path below its `directory`. Paths and class names hold within one project:
+`class_name` declares. Paths and class names hold within one project:
 a reference resolves to a target of the referencing project, or to one outside every project,
 such as an add-on, never to another project's. A built-in class resolves to nothing.
 
 When several targets provide a reference, such as a class that two builds of one extension
-register, the target keeps the one its `deps` or `runtime_deps` already name; without that
+register, the target keeps the one its `deps` already names; without that
 choice it gets none, and a message asks for it. A format can need a target that no file names, such as the
 extension of a script language: `# gazelle:godot_format_dep .dart //path/to:extension` adds
 it to every unit that holds a file of the format, and resolves a reference to a file of the
@@ -94,59 +114,44 @@ directory's directives for a suffix replace those it inherits for that suffix.
 
 ## A person's choices
 
-- **Grouping and names.** A `godot_resources` target keeps the files its `srcs` list,
+- **Grouping and names.** A `godot_content` or `godot_import` target keeps the files its `srcs` list,
   whatever its name; new files join the unit their kind gives them. Splitting a unit or
   renaming a target is an edit the next run preserves. A file that a target of another kind
-  lists, such as a `godot_addon`, belongs to no unit. Labels and generated files in `srcs` stay.
+  lists belongs to no unit. Labels and generated files in `srcs` stay.
 - **`# keep`.** On a target, Gazelle leaves the whole target alone; on an attribute, that
   attribute; on one entry of `deps`, that entry, such as an umbrella dependency the files do not
-  reference. The language resolves nothing for a kept `deps` or `runtime_deps`, so a
+  reference. The language resolves nothing for a kept `deps`, so a
   reference that several targets provide reports nothing there. Gazelle resolves the
   generated target before it merges it into the existing one, so the language reads the
   `# keep` of the existing target while it generates.
-- **Renamed projects and tests.** A `godot_project` matches by `project_file`, a `gdunit_test`
-  by `suites`, so either may carry another name.
-- **Opaque `srcs`.** A package with a `godot_resources` target whose `srcs` is no list of
-  strings, such as a `glob` or a concatenation, keeps its resource targets as they are.
 
 ## Directives
 
 | Directive | Effect |
 |---|---|
 | `# gazelle:godot_extension enabled\|disabled` | Whether the language declares anything in this directory and below |
-| `# gazelle:godot_gdunit_test enabled\|disabled` | Whether it declares GdUnit tests there |
 | `# gazelle:resolve godot class <Name> <label>` | The target that provides a global class, such as an add-on module's extension class |
 | `# gazelle:resolve godot res res://<path> <label>` | The target that provides a resource path |
 | `# gazelle:resolve godot uid uid://<id> <label>` | The target that provides a UID |
 | `# gazelle:resolve_regexp godot res <regexp> <label>` | The target that provides every matching resource path |
+| `# gazelle:godot_import_editor <label>` | Editor for new import targets in this directory and below |
 | `# gazelle:godot_format_dep <suffix> <label>` | A target that the files of a format need, such as `.dart //path/to:extension` for a script language |
 
 The resolve directives are Gazelle's own; `class`, `res` and `uid` are the kinds of reference.
-A directive takes precedence over the index. Gazelle's `map_kind` applies to the three kinds.
+Resolve directives take precedence over the index. Gazelle's `map_kind` can map the
+generated kinds to custom rules that accept the same attributes.
 
 ## Design
 
-- **Placement.** The language is a package of the root module beside the Gazelle runs that
-  use it, and depends only on Gazelle's packages and on the ruleset's scanner through its public label. Published, it becomes a module of its own
-  beside the ruleset, as `rules_python_gazelle_plugin` and `bazel_skylib_gazelle_plugin` sit
-  beside theirs: a `MODULE.bazel` with `gazelle`, `rules_go`, `rules_python` and
-  `autoload_rules_godot`, whose `//tools/resource_graph:scan_lib` stays public, a registry test module in
-  `bcr/`, a release workflow and its tests run from the root module. A user then adds it to
-  their `gazelle_binary`'s `languages`. The loads it writes follow the apparent names of
-  `autoload_rules_godot` and `autoload_gdunit` in the user's module.
-- **Reference scanning.** The knowledge of Godot's formats lives in one place, the ruleset's
-  resource graph scanner in Python, which the ruleset's build tools import. The language's Go
-  code knows no format: [scanner.py](../../tools/gazelle/godot/scanner.py) calls the
-  scanner's `file_references` and adds only the classes an extension's C++ sources register.
-  As in the Gazelle plugin of rules_python, the language starts the scanner once per run,
-  on its first scan, sends it one JSON line per package on stdin and reads one line back;
-  it stops it after resolving the dependencies, and a scanner that cannot start or answer
-  ends the run. Unlike rules_python, which embeds its helper and runs it with the host's
-  `python3`, the scanner is a `py_binary` that the language finds in its runfiles, with the
-  hermetic interpreter the ruleset needs; `GAZELLE_GODOT_SCANNER` names another program.
-  A run over `examples/` and `e2e/` (341 files) takes about half a second, of which the
-  scanner's start is about 0.3 s.
-- **Gazelle version.** It is written against Gazelle 0.51.3, the version of the root module.
+- **Placement.** The language and the Python scanner are part of the root module. The
+  scanner extracts dependency information from source files. The Go language uses
+  Gazelle's module mappings for the generated loads.
+- **Reference scanning.** As in the Gazelle plugin of rules_python, the language starts the
+  scanner once on its first scan, sends one JSON line per package, reads one line back and
+  stops the scanner after resolving dependencies. The scanner is a `py_binary` found in the
+  Gazelle binary's runfiles. `GAZELLE_GODOT_SCANNER` selects another program with the same
+  protocol.
+- **Gazelle version.** It is written against Gazelle 0.54.0, the version of the root module.
   There the packages `rule` and `label` are already aliases of the `v2` module, while
   `language`, `config` and `resolve` have no `v2` form yet. Gazelle 2.0, in beta, moves load
   information onto `KindInfo`, passes a directory cache to `Imports` and `Resolve` and makes
@@ -155,12 +160,10 @@ A directive takes precedence over the index. Gazelle's `map_kind` applies to the
 
 ## Tests
 
-The ruleset's `//tools/resource_graph/tests:file_references_test` tests `file_references`,
-[scanner_test.py](../../tools/gazelle/godot/scanner_test.py) the scanner program, and
+[scanner_test.py](../../tools/gazelle/godot/scanner_test.py) tests scanning and its protocol.
 `//tools/gazelle/godot:generation_test` runs Gazelle over each tree in
 [testdata](../../tools/gazelle/godot/testdata) and compares the BUILD files it writes with
-the trees' `BUILD.out` files: a new tree of two projects and a tree whose BUILD files a person
-edited. `second_run_test` runs Gazelle over the first tree with its `BUILD.out` files as
-input, which a second run must leave unchanged. After an intended change of the output,
+the trees' `BUILD.out` files. `second_run_test` uses the project fixtures' `BUILD.out`
+files as input so any second-run change fails the test. After an intended change of the output,
 `UPDATE_SNAPSHOTS=true bazel run
 //tools/gazelle/godot:generation_test` rewrites the expected files.

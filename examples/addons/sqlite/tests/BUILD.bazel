@@ -1,19 +1,25 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_test")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_pack_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 
-package(default_testonly = True)
-
-godot_test(
-    name = "exported",
-    size = "small",
-    headless = True,
-    pack = "//examples/addons/sqlite:pack",
+build_test(
+    name = "pack_build_test",
+    tags = ["godot_process"],
+    targets = ["//examples/addons/sqlite:pack"],
 )
 
-# `godot_app` tags its targets `manual`: only this test builds the desktop application.
-build_test(
-    name = "app_build_test",
+godot_pack_test(
+    name = "exported",
     size = "small",
+    app = select({
+        "@platforms//os:macos": "//examples/addons/sqlite:macos_app",
+        "//conditions:default": "//examples/addons/sqlite:linux_app",
+    }),
+    expect = "sqlite_probe.json",
+    pack = "//examples/addons/sqlite:pack",
     tags = ["godot_process"],
-    targets = ["//examples/addons/sqlite:app"],
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
 )

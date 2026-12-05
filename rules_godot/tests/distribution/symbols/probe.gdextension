@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "probe_entry"
+compatibility_minimum = "4.1"
+
+[libraries]
+linux = "res://native/libprobe.so"

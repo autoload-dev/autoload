@@ -1,0 +1,58 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//godot:defs.bzl", "godot_content", "godot_pack", "godot_project", "godot_test")
+
+SCRIPTS = [
+    "tree/root.gd",
+    "tree/bridge.gd",
+    "tree/relative.gd",
+    "leaf.gd",
+]
+
+godot_project(
+    name = "inheritance",
+    srcs = SCRIPTS,
+)
+
+godot_pack(
+    name = "pack",
+    project = ":inheritance",
+)
+
+filegroup(
+    name = "inventory",
+    srcs = [":pack"],
+    output_group = "inventory",
+)
+
+godot_content(
+    name = "suite",
+    testonly = True,
+    srcs = ["adapter.py"],
+)
+
+py_binary(
+    name = "adapter",
+    testonly = True,
+    srcs = ["adapter.py"],
+    data = [":inventory"],
+)
+
+godot_test(
+    name = "class_cache_test",
+    adapter = ":adapter",
+    editor = "@godot_stock//:editor",
+    project = ":inheritance",
+    suites = [":suite"],
+    tags = ["godot_process"],
+)
+
+godot_project(
+    name = "missing_base",
+    srcs = [f for f in SCRIPTS if f != "tree/root.gd"],
+)
+
+godot_pack(
+    name = "missing_base_pack",
+    project = ":missing_base",
+    tags = ["manual"],
+)

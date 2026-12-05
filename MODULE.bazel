@@ -75,11 +75,19 @@ uv.configure(version = "0.13.5")
 # repository they name is declared here. Shared pins equal those of the ruleset
 # (tools/setup/pins.py).
 
-bazel_dep(name = "autoload_rules_godot", version = "0.0.0", dev_dependency = True)
+# Autoload consumers and add-ons use the ruleset from this checkout.
+bazel_dep(name = "autoload_rules_godot", version = "0.2.0", dev_dependency = True)
 local_path_override(
     module_name = "autoload_rules_godot",
     path = "rules_godot",
 )
+
+stock = use_extension("@autoload_rules_godot//godot:stock.bzl", "stock", dev_dependency = True)
+stock.editors(
+    name = "godot_stock",
+    version = "4.7.2",
+)
+use_repo(stock, "godot_stock")
 
 # The add-on modules, each from its directory, in a segment generated from addons/
 # (tools/addons/declarations.py).
@@ -93,10 +101,14 @@ bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_java", version = "9.9.0")
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2", dev_dependency = True)
+bazel_dep(name = "apple_support", version = "2.12.0", dev_dependency = True)
 bazel_dep(name = "rules_android_ndk", version = "0.1.5", dev_dependency = True)
 bazel_dep(name = "rules_cc", version = "0.2.28", dev_dependency = True)
 bazel_dep(name = "rules_swift", version = "4.3.0", dev_dependency = True)
 bazel_dep(name = "rules_jvm_external", version = "7.2", dev_dependency = True)
+
+# Keep the Kotlin toolchain version already used by the native Android build.
+bazel_dep(name = "rules_kotlin", version = "2.4.21", dev_dependency = True)
 
 maven = use_extension(
     "@rules_jvm_external//:extensions.bzl",
@@ -107,12 +119,16 @@ maven.install(
     name = "maven",
     aar_import_bzl_label = "@rules_android//rules:rules.bzl",
     artifacts = [
+        "androidx.annotation:annotation-jvm:1.8.1",
+        "androidx.core:core-splashscreen:1.0.1",
+        "androidx.documentfile:documentfile:1.1.0",
         "androidx.fragment:fragment:1.8.6",
+        "org.jetbrains:annotations:13.0",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.1.21",
     ],
     known_contributing_modules = [
         "autoload_app_auth",
         "autoload_firebase",
-        "autoload_rules_godot",
         "autoload_sentry",
         "protobuf",
     ],
@@ -122,11 +138,21 @@ maven.install(
         "https://dl.google.com/dl/android/maven2",
     ],
     # Gradle resolves as Android libraries are published for: highest version wins and
-    # Gradle module metadata applies, as in Godot's own Gradle export; rules_godot's
-    # requests are floors. It records the repositories that actually contain each
+    # Gradle module metadata applies, as in Godot's own Gradle export. The listed host
+    # dependencies are floors. The lock records the repositories that contain each
     # artifact, so AndroidX downloads never try Central.
     resolver = "gradle",
     use_starlark_android_rules = True,
+)
+
+# Protobuf's Guava request can otherwise replace the class with its empty placeholder
+# in Android applications that do not package Guava.
+maven.artifact(
+    name = "maven",
+    artifact = "listenablefuture",
+    force_version = True,
+    group = "com.google.guava",
+    version = "1.0",
 )
 use_repo(maven, "maven", "rules_android_maven")
 
@@ -173,6 +199,22 @@ maven.install(
 
 # ==== Android and Godot =======================================================
 
+# The stock Godot Web dlink template uses the non-threaded Emscripten 4.0.20 ABI.
+# This C++ toolchain compiles native extensions for that template.
+web_toolchains = use_extension("//tools/emscripten:sdk.bzl", "toolchains", dev_dependency = True)
+use_repo(
+    web_toolchains,
+    "godot_web_emscripten_linux_arm64",
+    "godot_web_emscripten_linux_x86_64",
+    "godot_web_emscripten_macos_arm64",
+    "godot_web_emscripten_macos_x86_64",
+)
+
+register_toolchains(
+    "//tools/emscripten:all",
+    dev_dependency = True,
+)
+
 android_sdk = use_extension(
     "@rules_android//rules/android_sdk_repository:rule.bzl",
     "android_sdk_repository_extension",
@@ -184,168 +226,18 @@ android_sdk.configure(
 )
 use_repo(android_sdk, "androidsdk")
 
-# This host's NDK and, for remote Linux executors, the Linux SDK and NDK. Godot 4.7 source
-# builds and extension libraries require NDK 29.0.14206865: set ANDROID_NDK_HOME to that
-# installation; CI reuses or installs the same pinned revision.
-godot_android_toolchains = use_extension(
-    "@autoload_rules_godot//godot:extensions.bzl",
-    "godot_android_toolchains",
+# Root products use the installed SDK and NDK provisioned by tools/android.
+android_ndk = use_extension(
+    "@rules_android_ndk//:extension.bzl",
+    "android_ndk_repository_extension",
     dev_dependency = True,
 )
-godot_android_toolchains.configure(ndk_api_level = 24)
-use_repo(godot_android_toolchains, "android_toolchains")
+android_ndk.configure(api_level = 24)
+use_repo(android_ndk, "androidndk")
 
-# Registered here rather than with --extra_toolchains, so that applications built under an
-# Android configuration of their own (godot_configured_app) find them in every build. The
-# hub's precede the host SDK's.
 register_toolchains(
-    "@android_toolchains//:all",
     "@androidsdk//:all",
     dev_dependency = True,
-)
-
-godot_engines = use_extension(
-    "@autoload_rules_godot//godot:extensions.bzl",
-    "godot_engines",
-    dev_dependency = True,
-)
-
-# Godot's official 4.7.2, which targets that name no engine take. Its hub builds the runtimes
-# the official artifacts lack, such as the arm64 Simulator runtimes, and every runtime of an
-# application with a build profile from the release's sources, the first time a build
-# selects their slots.
-godot_engines.engine(
-    name = "godot",
-    default = True,
-    version = "4.7.2",
-)
-
-# The engine simulation (examples/engines/simulation): the 4.7.2 release sources with the
-# reaction_diffusion module. Petri's targets select it with their engine attribute; nothing
-# is compiled until a build asks for a payload.
-godot_engines.engine(
-    name = "simulation",
-    # The build graph of every recipe, pinned on a Mac with
-    # `bazel run @simulation//:pin --config=buildbuddy`, so any host
-    # can build them, such as a Mac with remote execution the Linux editor.
-    lock_file = "//examples/engines/simulation:simulation.lock.json",
-    version = "4.7.2",
-)
-godot_engines.build(
-    # The Compatibility renderer only; Vulkan would need the MoltenVK SDK on macOS hosts.
-    build_options = {
-        "vulkan": "no",
-        "opengl3": "yes",
-    },
-    custom_modules = {"//examples/engines/simulation/modules/reaction_diffusion": "reaction_diffusion"},
-    # GdUnit's runner reads archives, so the editor that runs the suites needs zip.
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "zip",
-        "reaction_diffusion",
-    ],
-    engine = "simulation",
-)
-
-# The patched desktop engines of e2e/rules_godot/patched_engine and its source-built tests;
-# built only by the Source engine workflow, whose engines packages compose their recipes into
-# components. The snapshot of the 4.7 maintenance branch, a fork's stand-in: an immutable
-# commit archive whose version.py names 4.7.3-rc, with a reduced runtime and a fuller
-# editor; both have the bazel_probe module and the engine-name patch.
-_BAZEL_PROBE = {"//e2e/rules_godot/patched_engine/engines/patched/modules/bazel_probe": "bazel_probe"}
-
-_ENGINE_NAME_PATCH = ["//e2e/rules_godot/patched_engine/engines/patched/patches:engine-name.patch"]
-
-_REDUCED_RUNTIME = {
-    "vulkan": "no",
-    "metal": "no",
-    "opengl3": "no",
-    "disable_3d": "yes",
-    "disable_physics_2d": "yes",
-    "disable_navigation_2d": "yes",
-    "disable_navigation_3d": "yes",
-}
-
-godot_engines.engine(
-    name = "patched",
-    version = "4.7.3-rc1",
-)
-godot_engines.source(
-    engine = "patched",
-    sha256 = "90ef5ad9f4c59750004813813534527eb3f82f1975789fb5b79b609fe841beb8",
-    strip_prefix = "godot-2ea68c77c3157c95793987569dc44662fe4f83cf",
-    urls = ["https://github.com/godotengine/godot/archive/2ea68c77c3157c95793987569dc44662fe4f83cf.tar.gz"],
-    version = "4.7.3-rc",
-)
-godot_engines.build(
-    build_options = _REDUCED_RUNTIME,
-    custom_modules = _BAZEL_PROBE,
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "bazel_probe",
-    ],
-    engine = "patched",
-    patches = _ENGINE_NAME_PATCH,
-)
-
-# The fuller editor: without the runtime's template-only reductions, plus the font and SVG
-# support the editor itself uses. Metal and OpenGL stay; Vulkan would need the MoltenVK SDK
-# on the configuring host.
-godot_engines.editor(
-    build_options = {"vulkan": "no"},
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "svg",
-        "bazel_probe",
-    ],
-    engine = "patched",
-)
-
-# The same reduced runtime from the 4.8 beta's sources, whose version.py names the
-# unnumbered beta.
-godot_engines.engine(
-    name = "patched_beta",
-    version = "4.8.0-beta1",
-)
-godot_engines.build(
-    build_options = _REDUCED_RUNTIME,
-    custom_modules = _BAZEL_PROBE,
-    enabled_modules = [
-        "gdscript",
-        "text_server_fb",
-        "freetype",
-        "bazel_probe",
-    ],
-    engine = "patched_beta",
-    patches = _ENGINE_NAME_PATCH,
-)
-
-# A build profile with a build option, for the patched engines' runtime variants: every
-# runtime recipe of the patched engines declares the variant, and only the applications
-# whose build_profile names the file compile it.
-godot_engines.runtime_profile(
-    engine = "patched",
-    profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
-)
-godot_engines.runtime_profile(
-    engine = "patched_beta",
-    profile = "//e2e/rules_godot/patched_engine:no_advanced_gui.gdbuild",
-)
-
-# Lichtpost's runtime profile, as godot_runtime_profile derives it; its slim_app takes it.
-godot_engines.runtime_profile(profile = "//examples/lichtpost:runtime.gdbuild")
-use_repo(
-    godot_engines,
-    "godot",
-    "patched_beta_macos_arm64_template_release",
-    "patched_macos_arm64_editor",
-    "patched_macos_arm64_template_release",
-    "simulation",
 )
 
 # ==== Supporting repositories =================================================
@@ -361,18 +253,9 @@ go_sdk = use_extension(
 )
 go_sdk.download(version = "1.27.0")
 
-godot_cpp_bindings = use_repo_rule(
-    "@autoload_rules_godot//godot/extension:repositories.bzl",
-    "godot_cpp_bindings",
-)
-
-# The default API, 4.7, stays independent of the engine pin to exercise forward
-# compatibility; the scenarios' extension needs Node only.
-godot_cpp_bindings(
-    name = "godot_cpp",
-    dev_dependency = True,
-    enabled_classes = ["Node"],
-)
+cpp = use_extension("@autoload_rules_godot//godot:cpp.bzl", "cpp", dev_dependency = True)
+cpp.require(classes = ["Node"])
+use_repo(cpp, "godot_cpp")
 
 # rules_dart, whose analysis summaries setting the root's .bazelrc propagates to the exec
 # configuration for the Dart add-on (autoload_dart).
@@ -397,7 +280,73 @@ archive_override(
     urls = ["https://github.com/bazel-contrib/supply-chain/archive/b096bfe928df459d8a413fb970fd6b0787235eeb.tar.gz"],
 )
 
+# Pin all validator toolchains since resolution may fetch more than the host slice.
+sbom_validators = use_extension("@supply_chain_tools//sbom:extensions.bzl", "sbom_validators", dev_dependency = True)
+sbom_validators.cyclonedx_cli(
+    sha256s = {
+        "cyclonedx-linux-arm": "9be17c77aa70c85d82184195b9e06ad621693ebf90c22e0080c35b27629c707a",
+        "cyclonedx-linux-arm64": "b2e9fdf9665ef49868a2ec012171c6e785dcd69745bc5869e53e4f4bfb096a5f",
+        "cyclonedx-linux-x64": "bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746",
+        "cyclonedx-osx-arm64": "750c148780154833f6401f9067d08c5a4c31567b6ee3c26c062c3a95c62d741c",
+        "cyclonedx-osx-x64": "0ea92306fc7d7c30ed112a7463781a200585a3bf1cdaf77229181c5aabd1d4b6",
+        "cyclonedx-win-arm64.exe": "49e169fe8dd579e16dc5d31b32cb5c832cebbd1e6d4d317df9d363985fb907a2",
+        "cyclonedx-win-x64.exe": "9b360974c41a5d612eb026fb5e3bb1fa28e08865f7a4f915665b8bc94bd3bc31",
+        "cyclonedx-win-x86.exe": "a9fee1f946b4d6b200b898ce16715274444e88a7b6ab5ebff4fd1aa2ec6eaeb5",
+    },
+    version = "v0.33.1",
+)
+sbom_validators.spdx_tools_java(
+    sha256 = "2dc63c3399c5178058b1be8a3de6f13b9f24981cd86c4292ef98f4a7e90de36d",
+    version = "v2.0.7",
+)
+
+# Official Godot artifacts and sources used by the native product targets.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "godot_stock_templates",
+    build_file = "//examples/engines/stock:templates.BUILD.bazel",
+    dev_dependency = True,
+    integrity = "sha512-yk1xxNe4HfwV0amLqgdTSqlbA/3aeKAHWwZnLhZI0uX0CYDJrcKNI+G5LnMu5780YZl6qASvdOwvzXqTzLhAeQ==",
+    strip_prefix = "templates",
+    type = "zip",
+    urls = [
+        "https://downloads.godotengine.org/?version=4.7.2&flavor=stable&slug=export_templates.tpz",
+        "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz",
+    ],
+)
+
+ios_templates = use_repo_rule("//examples/engines/stock:archives.bzl", "ios_templates")
+
+ios_templates(
+    name = "godot_stock_ios",
+    archive = "@godot_stock_templates//:ios.zip",
+    build_file = "//examples/engines/stock:ios_templates.BUILD.bazel",
+    dev_dependency = True,
+)
+
+include("//:engines.MODULE.bazel")
+
+# Engine provenance used by the stock products and their SPDX reports.
+godot_licenses = use_repo_rule("@autoload_rules_godot//godot:licenses.bzl", "godot_licenses")
+
+godot_licenses(
+    name = "godot_stock_licenses",
+    copyright = "@godot_stock_source//:COPYRIGHT.txt",
+    dev_dependency = True,
+    license_file = "@godot_stock_source//:LICENSE.txt",
+    version = "4.7.2",
+)
+
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "godot_stock_android",
+    dev_dependency = True,
+    downloaded_file_path = "godot.aar",
+    integrity = "sha256-h5Huz+fJak3i0YigvM/puDuSWJpaaCWEdHNBapkOhik=",
+    urls = ["https://repo.maven.apache.org/maven2/org/godotengine/godot/4.7.2.stable/godot-4.7.2.stable.aar"],
+)
 
 # Inspects App Bundles: the all-in-one release carries aapt2 for macOS and Linux.
 http_file(

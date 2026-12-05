@@ -9,23 +9,37 @@ from unittest import mock
 
 from tools.generate import generate
 
-RULESET_MODULES = ("rules_godot",)
-
 
 class GenerateTest(unittest.TestCase):
     def runs(self, call: str, *args: object) -> list[tuple[str, ...]]:
         """The Bazel commands one call of generate runs, each as (module, *arguments)."""
         with (
             mock.patch.object(generate, "bazel", return_value=0) as bazel,
+            mock.patch.object(
+                generate, "locked_modules", return_value=(".", "rules_godot")
+            ),
             mock.patch.object(generate.declarations, "write"),
             mock.patch.object(generate.new, "stale_shared_files", return_value={}),
-            mock.patch.object(generate, "stale_ruleset_license", return_value={}),
+            mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
+            mock.patch.object(generate, "unstaged_files", return_value=[]),
         ):
             getattr(generate, call)(*args)
         return [tuple(c.args) for c in bazel.call_args_list]
 
-    def test_the_add_on_modules_are_not_locked(self) -> None:
-        self.assertEqual((".", *RULESET_MODULES), generate.LOCKED_MODULES)
+    def test_only_the_root_and_ruleset_locks_are_generated(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".bazelignore").write_text("rules_godot\naddons\n")
+            for name in (
+                ".",
+                "rules_godot",
+                "rules_godot/examples/consumer",
+                "addons/widget",
+            ):
+                module = root / name
+                module.mkdir(parents=True, exist_ok=True)
+                (module / "MODULE.bazel").touch()
+            self.assertEqual((".", "rules_godot"), generate.locked_modules(root))
 
     def test_python_and_test_changes_regenerate_nothing(self) -> None:
         paths = ["tools/ci/work.py", "rules_godot/godot/private/tests/pack_tests.bzl"]
@@ -43,11 +57,14 @@ class GenerateTest(unittest.TestCase):
             self.runs("regenerate", ["addons/sqlite/MODULE.bazel"]),
         )
 
-    def test_ruleset_code_regenerates_the_locks_of_its_consumers(self) -> None:
-        self.assertEqual(
-            [(m, "mod", "deps", "--lockfile_mode=update") for m in (".", "rules_godot")],
-            self.runs("regenerate", ["rules_godot/godot/defs.bzl"]),
-        )
+    def test_ruleset_module_changes_regenerate_both_locks(self) -> None:
+        commands = [
+            (module, "mod", "deps", "--lockfile_mode=update")
+            for module in (".", "rules_godot")
+        ]
+        for changed in ("rules_godot/MODULE.bazel", "rules_godot/godot/defs.bzl"):
+            with self.subTest(changed=changed):
+                self.assertEqual(commands, self.runs("regenerate", [changed]))
 
     def shared(
         self, paths: list[str], stale: dict[Path, str], unstaged: list[str]
@@ -57,7 +74,7 @@ class GenerateTest(unittest.TestCase):
             mock.patch.object(generate, "bazel", return_value=0),
             mock.patch.object(generate.declarations, "write") as write,
             mock.patch.object(generate.new, "stale_shared_files", return_value=stale),
-            mock.patch.object(generate, "stale_ruleset_license", return_value={}),
+            mock.patch.object(generate, "stale_ruleset_licenses", return_value={}),
             mock.patch.object(generate.new, "write_files") as written,
             mock.patch.object(generate, "unstaged_files", return_value=unstaged),
         ):
@@ -89,11 +106,16 @@ class GenerateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "LICENSE").write_text("license\n")
-            (root / "rules_godot").mkdir()
-            stale = generate.stale_ruleset_license(root)
-            self.assertEqual({Path("rules_godot/LICENSE"): "license\n"}, stale)
+            modules = ("rules_godot",)
+            for name in modules:
+                (root / name).mkdir()
+                (root / name / "MODULE.bazel").touch()
+            stale = generate.stale_ruleset_licenses(root)
+            self.assertEqual(
+                {Path(name) / "LICENSE": "license\n" for name in modules}, stale
+            )
             generate.new.write_files(root, stale)
-            self.assertEqual({}, generate.stale_ruleset_license(root))
+            self.assertEqual({}, generate.stale_ruleset_licenses(root))
 
 
 if __name__ == "__main__":

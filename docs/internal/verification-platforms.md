@@ -7,9 +7,9 @@ verification tooling. The [verification policy](verification.md) owns timing, TD
 ## Supported verification matrix
 
 This is the maintained representative verification set, not a Cartesian product. Product
-support and acquisition availability remain in [platform setup](../../rules_godot/docs/public/platforms.md),
-[versions](../../rules_godot/docs/public/versions.md) and [engines](../../rules_godot/docs/public/engine.md). A missing matrix cell
-creates no automatic obligation to add it. Do not infer that all CPUs or upstream
+support and acquisition availability remain in [platform setup](../../rules_godot/examples/platforms/README.md)
+and the [public ruleset guide](../../rules_godot/README.md). A missing matrix cell creates no
+automatic obligation to add it. Do not infer that all CPUs or upstream
 Godot features are covered from one passing cell.
 
 | Target / workflow | Where it runs | Representative engine/configuration | Required evidence when affected |
@@ -19,23 +19,16 @@ Godot features are covered from one passing cell.
 | Source-built engines | Source engine workflow: macOS ARM64 CI with Xcode and the Android SDK/NDK, and Linux CI for the cases Linux can build; local Mac for focused feedback | The stable and next-minor preview engines `patched` and `patched_beta`, with the patch/module fixture; the ruleset's tests tagged `source_engine` | Build and headless execution of the consumer's patched-engine apps; build-output tests of apps with source-built Android and iOS engines |
 | Android packaging | The ruleset's tests in the Linux and macOS host jobs, with SDK/NDK and Java 21; the consumer's tests tagged `android` in the Linux job | Stable and preview prebuilt engines; ARM64 baseline; dedicated ARM64+x86_64 bundle case, each selected by its test's transition | APK/AAB build-output tests and platform library contracts in the ruleset; the consumer's Android smoke bundle |
 | Android release symbols | The host jobs, with Android packaging | Optimized native compilation, debug information and stripping, selected by the test's transition | Match retained symbols/Build IDs/DWARF to delivered libraries |
-| iOS packaging | macOS CI with Xcode, local Mac for focused feedback: the ruleset's tests in the macOS job; the consumer's tests tagged `ios` in the macOS job | Stable prebuilt x86_64 Simulator and prebuilt unsigned ARM64 device link in the ruleset; source-built ARM64 Simulator in the Source engine workflow | Build-output tests of configured products; the consumer's iOS smoke app; a device link is not a provisioned device IPA |
+| iOS packaging | macOS CI with Xcode, local Mac for focused feedback: the ruleset's tests in the macOS job; the consumer's tests tagged `ios` in the macOS job | Stable prebuilt x86_64 Simulator and prebuilt unsigned ARM64 device link in the ruleset; source-built ARM64 Simulator in the [individual source-mobile recipe](verification-recipes.md#source-built-engine-applications) | Build-output tests of configured products; the consumer's iOS smoke app; a device link is not a provisioned device IPA |
 | iOS release symbols | The macOS job, with iOS packaging | Optimized build, stripping and dSYM, selected by the test's transition | Match executable/dSYM UUIDs and expected native libraries |
 | Web applications | The Linux and macOS host jobs, with a Chromium browser (preinstalled on the macOS runner image, installed by the Linux job's setup) | Stable and preview prebuilt web templates, without threads | The ruleset's build-output test that compares the web export with Godot's own; the consumer's web smoke app, which starts in the headless browser and exits with its own code |
 | Mobile operating-system behavior | Matching Android device/emulator or iOS device/simulator | One representative environment for the changed operating-system behavior | Focused runtime acceptance only if that behavior or explicit feature acceptance requires it |
 | Signing/distribution | Appropriate identity, provisioning and environment | Configuration explicitly selected for the task | Only the signing/distribution operation in scope; never infer Store acceptance |
 
-Each test runs in the host jobs that its tags select. The ruleset's tests, its Android and
-iOS build-output tests included, run in both host jobs, which provision the Android SDK; the
-Source engine workflow runs those tagged `source_engine`, which build an engine from source.
-The ruleset's `.bazelrc` leaves them out of every build and test unless `--config=source-engine`
-selects them, so the host jobs do not analyze their source recipes; one named by its label
-runs only with that config too. CI runs them only in the
-[Source engine](#source-engine-workflow) workflow; locally, `aspect work source-engine`
-runs `--config=source-engine-main`, which leaves out the tests also tagged
-`source_engine_extended`.
-The tests tagged `android` and `ios` are the scenarios' mobile smoke tests and the mobile
-release builds.
+Each test runs in the host jobs that its tags select. The Android and iOS mobile artifact tests
+run in jobs with their SDKs. The [Source engine](#source-engine-workflow) workflow selects the
+root module's `source_engine` tests. Locally, `aspect work source-engine` selects
+`--config=source-engine-main`, which excludes tests tagged `source_engine_extended`.
 
 The web tests that start an application run it in the host's Chromium browser, which is no
 declared input: Bazel caches their results against the application, not the browser, so a
@@ -73,14 +66,13 @@ each host's tests by tag: the configs `ci-linux` and `ci-macos` of
 [shared.bazelrc](../../shared.bazelrc) run every test with `--build_tests_only` but those
 tagged `source_engine` and those of the other host's mobile operating system. A test that
 needs Linux's Android toolchains is tagged `android`, one that needs macOS's iOS toolchains
-`ios`; a mobile release build is such a test through its `<name>.build_test`
-([examples/releases.bzl](../../examples/releases.bzl)). Tests without either run on both
-hosts, compatibility permitting, such as the `<app>_build_test` of each example's desktop
-`godot_app` ([examples/AGENTS.md](../../examples/AGENTS.md)).
-The root module and the
-ruleset each run one `bazel test`, one after the other, the root module's over its add-on
-modules too: two servers that fetch the same repository at once can fail to move it into the
-shared repository contents cache. On Linux the formatter, the checks that are no Bazel
+`ios`. Their tests can inspect the shipped archive. Tests without either tag run on both
+hosts where compatible. See the [mobile artifact checks](verification-recipes.md#mobile-artifact-checks).
+The root and add-on test invocation runs before the ruleset's own
+[`//tests:fast` suite](../../rules_godot/tests/BUILD.bazel) in its own workspace
+(`aspect work ruleset:fast`). Two servers that fetch the same repository at once can fail to
+move it into the shared repository contents cache. The standalone editor and engine examples
+depend on separately prepared fixtures. On Linux the formatter, the checks that are no Bazel
 targets, the lint check of every target and the file lint run first; the add-on generator's self-test
 follows in a server of its own: it tests a fresh module with `--config=ci-<host>` and, on
 Linux, its `bcr/smoke` module. Last, the macOS job runs every registry test
@@ -97,8 +89,9 @@ the source-engine cases; the checks are `aspect` tasks of their own. Locally, `a
 runs a host's job, `aspect work <name>...` single pieces, and `aspect work` lists them. Where
 a piece is one Bazel command, the documentation shows that command instead. The
 [tiers](../../shared.bazelrc) `fast` (no test tagged `godot_process`, `source_engine`,
-`android`, `ios` or `emscripten`) and `all` (every test but those tagged `source_engine`) select the
-tests of `aspect tests --tier=<tier>`. The pre-push hook runs the checks and the `fast` tier,
+`android`, `ios` or `emscripten`) and `all` (host-compatible tests except those tagged
+`source_engine`) select the root and add-on tests of `aspect tests --tier=<tier>`.
+Both tiers also run `ruleset:fast`. The pre-push hook runs the checks and the `fast` tier,
 as the [verification policy](verification.md#when-to-verify) describes.
 
 Work that needs the Android SDK provisions the pinned SDK first and must not silently succeed
@@ -114,50 +107,49 @@ Their iOS tests follow the Apple host policy below.
 Python's lint is a Bazel check: `--config=check` adds the aspect `python` of
 [tools/lint/check.bzl](../../tools/lint/check.bzl) to a build or test, which runs Ruff and
 ty on each Python target the build reaches through `deps` and fails it with their reports.
-`bazel build --config=lint` builds only the check's stamps, in the root module with its
-add-on modules and in the ruleset, whose targets need the Android NDK to be analysed. An add-on
-module's Python target needs the tag `lint-genfiles`, without which rules_lint would skip its
+`bazel build --config=lint` builds only the check's stamps in the root module and its
+add-on modules. An add-on module's Python target needs the tag `lint-genfiles`,
+without which rules_lint would skip its
 sources from the root module; the check fails on one without it. Files without targets of their own, such as Markdown, GDScript
 and shell scripts, are linted by the [file lint](verification-recipes.md#the-file-lint).
 
 ### Source engine workflow
 
-The source-engine tests are the most expensive and the least likely to change with a
-commit, so CI has no host job for them. The
-[Source engine](../../.github/workflows/source-engine.yml) workflow runs all of them on
-macOS, `source-engine:full`, and on Linux those Linux can build, `source-engine:linux`: the
-Android engines and the applications' Linux engines, without the iOS cases and the
-macOS-only patched-engine scenario (`aspect ci source-engine --host=<host>`, macOS by
-default). It runs them on each push of a pull request whose
-changes reach them or that carries the label `source-engine`, and on manual dispatch for any
-branch. A change reaches them when it touches the engine recipes, repositories or their tools, the engines of the examples or of the patched-engine scenario, or a package
-with a test tagged `source_engine`
-([source_engine_changes.py](../../tools/ci/source_engine_changes.py) holds the list and reads
-the tagged packages from their BUILD files). Its job is skipped, not failed, on other pull
-requests; it is no required check. Code that every build shares, such as the ruleset's rules
-or `shared.bazelrc`, does not reach them, nor does a change of how the workflow runs them,
-such as the work `source-engine:full` or `source-engine:linux`: a pull request that may break source-built engines
-that way carries the label. Stale
-recipe pins need no dispatch to show: `//examples/engines/simulation:pinned_test`, a fast
-test that the pre-push hook runs too, fails on a pin whose inputs changed, such as
-rules_godot's graph capture.
-`aspect work source-engine` runs
-locally the cases users depend on most: the runtimes the official artifacts lack, built
-from the release's sources for the iOS arm64 Simulator and for Android, and the
-consumer's patched engine with its custom module, editor included; the tests tagged
-`source_engine_extended`, the stable and beta patched engines and the tests of the
-root module tagged `source_engine` join them in `source-engine:full`.
+The [Source engine](../../.github/workflows/source-engine.yml) workflow runs the root module's
+`source_engine` tests on macOS and Linux. Bazel skips targets incompatible with each host.
+The Apple silicon job covers the patched editor and four patched runtimes, Petri's
+simulation editor and runtime, and Lichtpost's slim runtime. Bazel builds both editors
+in the target and execution configurations. These engines target macOS arm64. Linux
+covers the examples' Linux source-engine paths.
+
+The macOS job uses Fabric's advertised Xcodes to select the Xcode build and SDK for
+each engine action. It requires remote execution for `GodotEngineBuild` on cache
+misses. Each engine action occupies one Fabric slot and SCons can schedule up to
+eight jobs within it. The macOS job temporarily uses uncompressed cache transfers
+while NativeLink rejects compressed engine input uploads with out-of-order offsets.
+
+The workflow runs on a pull request whose changes reach those tests, on the `source-engine`
+label and on manual dispatch. It watches the root Bazel configuration and module pins,
+the engine and driver code, example engines, the patched fixture and the named CI work.
+The watcher also finds packages with a `source_engine` test.
+[See the change detector](../../tools/ci/source_engine_changes.py).
+
+`aspect work source-engine` selects the local subset. The full job adds the beta archive and
+the two profile variants. Use [the source-built engine recipes](verification-recipes.md#source-built-engine-applications)
+for individual cases and for the source mobile port coverage.
 
 ### Apple hosts
 
 The work that needs a macOS runner is the macOS job, with the iOS apps, and the Source engine
-workflow's macOS job, with the source-built iOS engines and the patched-engine scenario. Their [CI](../../.github/workflows/ci.yml) jobs
-run on the self-hosted runners labeled `macos-ci`: four runners in one macOS VM, which keep
-their tools and repository cache on their own disk between jobs and share a Bazel cache
-server on the VM's host with the host's own builds. The VM, its runners and its
-BuildBuddy executor are set up in the private repository `autoload-dev/macos-ci`; a change
-there takes effect through a new image and a replaced VM, done only while no job runs on
-it. CI runs the macOS job like the Linux job, on pull requests and in the merge queue.
+workflow's macOS job, with the patched-engine scenario and the macOS example products.
+Both jobs run on the self-hosted runners labeled `macos-ci`: four runners in one macOS VM
+that keep their tools and repository cache on their own disk between jobs. The runner's
+system Bazel configuration routes remote-capable actions to the host's build fabric, sharing
+its workers and action cache with the host's own builds. The root module's
+[`.bazelrc`](../../.bazelrc) adds `fabric-xcode` to `fabric` so Bazel selects an Xcode
+available to both the runner and the workers. The private repository `autoload-dev/macos-ci`
+sets up the VM, its runners and the Fabric client, including the published Xcode configuration.
+CI runs the macOS job like the Linux job, on pull requests and in the merge queue.
 CI's `Linux` and `macOS` jobs are the merge queue's required checks: a pull request
 whose jobs fail there leaves the queue and does not reach main. The ruleset of main, which
 requires the merge queue and those checks, is managed in the repository settings. Main receives the merge group's commit unchanged, so its

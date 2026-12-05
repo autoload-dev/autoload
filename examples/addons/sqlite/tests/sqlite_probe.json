@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "marker": "user://sqlite_probe.json",
+  "equals": {"text": "Hello from SQLite"}
+}

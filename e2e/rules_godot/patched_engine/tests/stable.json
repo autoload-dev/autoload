@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "marker": "user://probe.json",
+  "equals": {
+    "answer": 42,
+    "code_edit": true,
+    "engine_name": "Godot Engine with Bazel patch",
+    "minor": 7,
+    "tree": true
+  }
+}

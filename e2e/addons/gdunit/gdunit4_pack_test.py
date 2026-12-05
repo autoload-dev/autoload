@@ -1,16 +1,18 @@
-"""Check what a pack with GdUnit4 leaves out: its editor scenes and its report templates."""
+"""Check that a GdUnit4 runtime pack omits the editor plugin and report templates."""
 
 import sys
 import unittest
 from pathlib import Path
 
-from e2e.addons.gdunit.pck import pck_paths
+from tools.artifact_tests.pck import pck_paths
 
 PACK = Path(sys.argv[1])
 sys.argv = sys.argv[:1]
 
 # Godot instantiates scenes while packing; these create GdUnit's singletons.
-EDITOR_SCENES = [
+EDITOR_FILES = [
+    "addons/gdUnit4/plugin.cfg",
+    "addons/gdUnit4/plugin.gd",
     "addons/gdUnit4/src/network/GdUnitServer.tscn",
     "addons/gdUnit4/src/ui/GdUnitConsole.tscn",
     "addons/gdUnit4/src/ui/GdUnitInspector.tscn",
@@ -25,7 +27,7 @@ class GdUnit4PackTest(unittest.TestCase):
         script = "addons/gdUnit4/src/GdUnitTestSuite.gd"
         # Godot's export packs a script as tokens with a remap, a written pack as text.
         self.assertTrue({script, script + ".remap"} & set(paths), paths)
-        for prefix in [*EDITOR_SCENES, TEMPLATES]:
+        for prefix in [*EDITOR_FILES, TEMPLATES]:
             with self.subTest(prefix=prefix):
                 self.assertEqual(
                     [path for path in paths if path.startswith(prefix)], [], paths

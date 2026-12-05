@@ -7,7 +7,7 @@ surveyed Bazel rulesets do not have. Read it when you add a test or review the t
 change. The [verification policy](verification.md) owns when to verify, the test-driven
 cycle and evidence reuse. [Host jobs and execution](verification-platforms.md#host-jobs-and-execution) owns which
 host job runs what. Tests inside a user's own project follow
-[test ownership](../../rules_godot/docs/public/project-layout.md#test-ownership).
+[test ownership](../project-layout.md#test-ownership).
 
 ## Choosing a test kind
 
@@ -43,7 +43,7 @@ make. A behavior that no question reaches has no test kind; see
 |---|---|---|---|
 | Starlark unit test | Ruleset, `<impl>/tests/` | rules_testing `unit_test` | Private `.bzl` files of the package under test, and mocked contexts in `tests` packages |
 | Analysis test | Ruleset, `<impl>/tests/` | rules_testing `analysis_test` | Private files, fixture targets, test transitions and toolchains in `tests` packages |
-| Build-tool unit test | Ruleset, `tools/<area>/tests/` | `py_test` | The tool's library and test data |
+| Build-tool unit test | Ruleset, the tool package's `tests/` subpackage | `py_test` | The tool's library and test data |
 | Build-output test | Ruleset, `<impl>/tests/` | Inspection `py_test` or a test rule over built fixture outputs | Private files, fixtures, transitions, tool libraries, an engine |
 | Run test | Ruleset, `<impl>/tests/` | `godot_test`, GdUnit or a launcher over an exported application | As for build-output tests |
 | Consumer scenario | `e2e/rules_godot/` in the root module, one package per scenario | Public test rules, `build_test`, the artifact test rules | Public API and the root module's own rules, such as the artifact test rules |
@@ -97,7 +97,8 @@ code.
 
 ### Build-tool unit test
 
-- **Location**: The ruleset module, in `tools/<area>/tests/` of the tool's package.
+- **Location**: The ruleset module, in a test package such as `tests/tools/` or
+  `android/tests/`.
 - **Form**: `py_test`.
 - **Allowed dependencies**: The tool's library and test data. No Godot binary.
 - **May prove**: The tool's logic and its error messages on given inputs.
@@ -152,7 +153,7 @@ code.
 
 - **Location**: `examples/`, in the example that owns the behavior.
 - **Form**: The example's own tests, placed by
-  [test ownership](../../rules_godot/docs/public/project-layout.md#test-ownership).
+  [test ownership](../project-layout.md#test-ownership).
 - **Allowed dependencies**: The public API only.
 - **May prove**: The example's own behavior.
 - **May not claim**: Ruleset coverage. Examples demonstrate the ruleset and are not a
@@ -201,20 +202,21 @@ Size says nothing about the cost of a test's build, so it does not select the fa
 test whose build or run starts a Godot process carries the `godot_process` tag, which
 `godot_test` and the test operations built on it add themselves
 ([godot-process-tests-tagged](conventions.md#godot-process-tests-tagged)); the fast tests,
-`bazel test --config=fast //...` in the root module and the ruleset, which `aspect check` and
-the pre-push hook run, are every other test but those tagged `android`, `ios` or
+`bazel test --config=fast --target_pattern_file=root.targets`, which `aspect check` and
+the pre-push hook run for the root and add-on modules, are every other test but those tagged
+`android`, `ios` or
 `emscripten`: the last resolve the web's Emscripten toolchain, whose SDK the pre-push hook
 on a fresh machine would otherwise download. The `smoke` tag marks the few integration tests
 that run with them anyway, as Bazel's encyclopedia defines it: run before committing code
 changes. A smoke test carries no `godot_process` tag. Keep it to an end-to-end path whose
-failure the other fast tests would miss.
+failure the other fast tests would miss. The ruleset owns a separate fixture-independent
+suite, `//tests:fast`, that `aspect work ruleset:fast` runs in the ruleset workspace.
 
 ## Ruleset and consumer modules
 
 A test belongs to a consumer module only if a user could write it with the public API. Every
-other test belongs to the ruleset module, in the `tests` subpackage of the implementation
-package it tests. Fixtures that serve several packages go to the package whose behavior they
-reproduce. The ruleset module has no second test tree at its root.
+other ruleset test belongs to the standalone ruleset module. Its `tests/` packages and
+standalone examples own its API and implementation fixtures.
 
 The reason is Bazel's visibility model. [Load visibility](https://bazel.build/concepts/visibility#load-visibility)
 names packages of the same repository only, so another module can reach a private file
@@ -225,7 +227,7 @@ ruleset's, so they live in the repository's root module, which sees the ruleset 
 
 | Location | Purpose | Contents |
 |---|---|---|
-| `autoload_rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `godot/**/tests/`, `tools/**/tests/` |
+| `autoload_rules_godot` at `rules_godot/` | The ruleset and its white-box tests | `tests/`, `examples/` |
 | `autoload_dev`, the repository root, `tools/` | The repository's tooling and its tests | Tooling tests beside their tools in `tools/` |
 | `autoload_dev`, `examples/` | Demonstrations of the ruleset, each with tests for its own behavior | Example tests |
 | `autoload_dev`, `e2e/rules_godot/` | What a user can do with the public API | One smoke scenario per platform and focused consumer scenarios |
@@ -248,15 +250,15 @@ The public rules of `@autoload_<module>`, such as `gdunit_test`, are tested from
 `e2e/addons/<module>/` like any other end-to-end claim: an add-on module runs no Godot
 ([no-godot-in-addon-modules](conventions.md#no-godot-in-addon-modules)).
 
-This keeps [design principle V](../../rules_godot/docs/internal/principles.md#v-examples-demonstrate-test-projects-isolate): examples stay focused demonstrations, and ruleset tests
+This keeps [design principle V](../project-layout.md#test-ownership): examples stay focused demonstrations, and ruleset tests
 stay out of them with a small scope.
 
 ## Boundary rules
 
 | Rule | Statement | Enforcement | Exceptions |
 |---|---|---|---|
-| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/internal/api-reference.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
-| B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Bazel visibility: `//godot:__subpackages__`, `//tools:__subpackages__` or load visibility | None |
+| B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/api.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
+| B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Package-private Bazel visibility, visibility granted only to specific ruleset packages, or load visibility | None |
 | B3 | No module but the ruleset loads one of its `private` modules. | There are no such loads: the only private modules with public load visibility are those generated repositories load. Review keeps it so. | None |
 | C1 | No two consumer scenarios make the same claim. A smoke path exists once per platform. | Review. The claim is semantic, so no checker can compare it. | None |
 | L1 | Each test has exactly one owning module and runs wherever its tags select it. Ruleset tests run in the ruleset's `bazel test`, repository-tooling tests in the root module's. A consumer scenario that needs a mobile operating system's toolchains carries the tag `android` or `ios`. A host job does not select another host's mobile tests. | Review, and the tag filters of the configs in `shared.bazelrc`. [Host jobs and execution](verification-platforms.md#host-jobs-and-execution) describes the selection. | None |
@@ -268,7 +270,7 @@ B3 covers what load visibility cannot express: `visibility()` names packages of 
 repository only, so a module that a generated repository loads, such as the engine recipes'
 `godot/engine/private:generator.bzl`, keeps public load visibility, and Bazel would let any
 module load it. No other module does: what the examples, the consumer scenarios and the
-add-on modules need from the ruleset is public API, such as `godot_configured_app`, and what
+add-on modules need from the ruleset is public API, such as `godot_pack`, and what
 only they need, the artifact test rules, lives in the root module. Buildifier's
 `bzl-visibility` warning is no check of this boundary: it drops the repository of a label and
 compares paths as strings, so it catches a load across modules only by chance. Tags select tests; packages own
@@ -394,7 +396,7 @@ recognizable by its place (registry-test-module-in-bcr). The `test_` prefix is w
 ## Verifications without precedent
 
 **Rule P1**: A verification that no surveyed ruleset has is removed. It stays only if a MUST
-of the [design principles](../../rules_godot/docs/internal/principles.md) requires it and no kind on this page can satisfy that MUST. A removal
+of the [design principles](verification-architecture.md) requires it and no kind on this page can satisfy that MUST. A removal
 names the kind that carries its claim, or says that none does.
 
 | Verification | Decision | Replacement | Reason |

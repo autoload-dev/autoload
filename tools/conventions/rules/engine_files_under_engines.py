@@ -22,17 +22,7 @@ MODULE_FILES = frozenset({"config.py", "SCsub"})
 ENGINES = "engines"
 # An engine's lock file, as its godot_engines.engine names it: <engine>.lock.json.
 LOCK_SUFFIX = ".lock.json"
-ENGINE_ENTRIES = (
-    "an engines/<name>/ directory holds only modules/, patches/, a BUILD file, lock files, "
-    ".bzl files and a README.md"
-)
-
-
-def is_engine_file(name: str) -> bool:
-    """A file engines/<name>/ may hold directly: BUILD, a lock file, .bzl or a README."""
-    return (
-        name in BUILD_FILES or name == "README.md" or name.endswith((LOCK_SUFFIX, ".bzl"))
-    )
+ENGINE_INPUT_DIRS = frozenset({"modules", "patches"})
 
 
 def is_module(files: Iterable[str]) -> bool:
@@ -61,7 +51,7 @@ def is_patch_file(path: Path) -> bool:
 
 @dataclass(frozen=True)
 class Entry:
-    """One entry of an engines/<name>/ directory, or of its modules/ or patches/."""
+    """One entry of an engine's modules/ or patches/ directory."""
 
     engine: Path
     key: tuple[str, ...]
@@ -102,51 +92,41 @@ def patch_problem(entry: Entry) -> str | None:
 
 
 def entry_problem(entry: Entry) -> str | None:
-    """What is wrong with an entry of an engine directory, or None."""
+    """What is wrong with an entry in an engine input directory, or None."""
     if entry.key[0] == "modules":
         return module_problem(entry)
-    if entry.key[0] == "patches":
-        return patch_problem(entry)
-    if not entry.is_directory and is_engine_file(entry.key[0]):
-        return None
-    return f"{ENGINE_ENTRIES}; unexpected entry: {entry.shown}"
+    return patch_problem(entry)
 
 
 def entries_of(engine: Path, files: list[Path]) -> list[Entry]:
     """
-    The entries of an engine directory, given its relative files: one per entry of the
-    directory, and per entry of modules/ and patches/.
+    The entries in modules/ and patches/, given their files relative to the engine.
     """
     directories: dict[Path, set[str]] = defaultdict(set)
     grouped: dict[tuple[str, ...], list[Path]] = defaultdict(list)
     for relative in files:
         directories[relative.parent].add(relative.name)
-        depth = 2 if relative.parts[0] in ("modules", "patches") else 1
-        grouped[relative.parts[:depth]].append(relative)
+        grouped[relative.parts[:2]].append(relative)
     return [
         Entry(engine, key, paths[0], frozenset(directories[Path(*key)]))
         for key, paths in sorted(grouped.items())
     ]
 
 
-def project_problem(path: Path, projects: list[Path]) -> str | None:
-    """What is wrong with a file of a Godot project that lies outside engines/<name>/."""
-    if nearest(path, projects) is None:
+def misplaced_file(path: Path, projects: list[Path]) -> str | None:
+    """Diagnose engine patches and lock files outside the reserved input directories."""
+    engine = engine_directory(path)
+    if engine is None and nearest(path, projects) is None:
         return None
     if path.suffix in PATCH_SUFFIXES:
-        return (
-            "engine patch must live under engines/<name>/patches/, not in a Godot project"
-        )
-    if path.name.endswith(LOCK_SUFFIX):
-        return (
-            "an engine's lock file must live under engines/<name>/, "
-            "not in a Godot project"
-        )
+        return "engine patch must live under engines/<name>/patches/"
+    if path.name.endswith(LOCK_SUFFIX) and path.parent != engine:
+        return "an engine's lock file must live directly under engines/<name>/"
     return None
 
 
 def misplaced_modules(files: list[Path]) -> Iterable[Path]:
-    """The engine module directories among files that lie outside engines/<name>/."""
+    """The engine module directories among files outside the reserved input directories."""
     directories: dict[Path, set[str]] = defaultdict(set)
     for path in files:
         directories[path.parent].add(path.name)
@@ -157,8 +137,8 @@ def misplaced_modules(files: list[Path]) -> Iterable[Path]:
 
 def partition(workspace: Workspace) -> tuple[dict[Path, list[Path]], list[Path]]:
     """
-    Split the files of the consumer modules into those of each engines/<name>/ directory,
-    relative to it, and the rest.
+    Split the consumer files into those in each engine's modules/ and patches/ directories,
+    relative to the engine, and the rest.
     """
     engines: dict[Path, list[Path]] = defaultdict(list)
     outside: list[Path] = []
@@ -167,10 +147,10 @@ def partition(workspace: Workspace) -> tuple[dict[Path, list[Path]], list[Path]]
         if workspace.consumer_root(path) is None:
             continue
         engine = engine_directory(path)
-        if engine is None:
-            outside.append(path)
-        else:
+        if engine is not None and path.parts[len(engine.parts)] in ENGINE_INPUT_DIRS:
             engines[engine].append(path.relative_to(engine))
+        else:
+            outside.append(path)
     return engines, outside
 
 
@@ -200,9 +180,9 @@ class EngineLayout:
 
     @staticmethod
     def check_outside(files: list[Path], projects: list[Path]) -> Iterable[Finding]:
-        """Report what belongs in an engines/<name>/ directory but lies elsewhere."""
+        """Report engine inputs outside their prescribed locations."""
         for path in files:
-            if (message := project_problem(path, projects)) is not None:
+            if (message := misplaced_file(path, projects)) is not None:
                 yield finding(path, message)
         for directory in misplaced_modules(files):
             yield finding(

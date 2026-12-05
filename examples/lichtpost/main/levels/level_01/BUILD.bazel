@@ -1,54 +1,57 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "sky",
-    srcs = [
-        "sky.png",
-        "sky.png.import",
-    ],
+_SKY_FILE = "sky.png"
+
+godot_import(
+    name = "sky_content",
+    srcs = [_SKY_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_SKY_FILE + ".import"],
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
-    name = "gardens_far",
-    srcs = [
-        "gardens-far.png",
-        "gardens-far.png.import",
-    ],
+_GARDENS_FAR_FILE = "gardens-far.png"
+
+godot_import(
+    name = "gardens_far_content",
+    srcs = [_GARDENS_FAR_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_GARDENS_FAR_FILE + ".import"],
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
-    name = "gardens_near",
-    srcs = [
-        "gardens-near.png",
-        "gardens-near.png.import",
-    ],
+_GARDENS_NEAR_FILE = "gardens-near.png"
+
+godot_import(
+    name = "gardens_near_content",
+    srcs = [_GARDENS_NEAR_FILE],
+    editor = "@godot_stock//:editor",
+    inputs = [_GARDENS_NEAR_FILE + ".import"],
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
-    name = "environment",
+godot_content(
+    name = "environment_content",
     srcs = [
         "garden_environment.tres",
     ],
     prefix = "main/levels/level_01",
 )
 
-godot_resources(
-    name = "level_01",
+godot_content(
+    name = "level_01_content",
     srcs = [
         "level_01.tres",
     ],
     prefix = "main/levels/level_01",
     deps = [
-        ":environment",
-        ":gardens_far",
-        ":gardens_near",
-        ":sky",
-        "//examples/lichtpost/main/run:definitions",
-        "//examples/lichtpost/main/shared/palette",
+        ":environment_content",
+        ":gardens_far_content",
+        ":gardens_near_content",
+        ":sky_content",
+        "//examples/lichtpost/main/run:definitions_content",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )

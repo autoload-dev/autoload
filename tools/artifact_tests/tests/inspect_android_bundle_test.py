@@ -19,6 +19,7 @@ from unittest import mock
 
 from tools.artifact_tests import inspect_android_bundle
 from tools.artifact_tests.inspect_android_bundle import apk_classes, defined_classes
+from tools.artifact_tests.pck import pck_contents, pck_paths
 
 # ==== Class definitions =======================================================
 
@@ -99,6 +100,34 @@ def pck(files: dict[str, bytes]) -> bytes:
         directory += hashlib.md5(content).digest() + struct.pack("<I", 0)
         offset += len(content)
     return pack + data + directory
+
+
+class PckInspectionTest(unittest.TestCase):
+    def test_bytes_and_file_readers_report_the_same_sorted_paths(self) -> None:
+        data = pck({"z/main.gd": b"extends Node", "a.txt": b"hello"})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "game.pck"
+            path.write_bytes(data)
+            self.assertEqual(["a.txt", "z/main.gd"], pck_paths(path))
+            self.assertEqual(pck_paths(path), pck_contents(data)["paths"])
+
+    def test_only_the_bytes_inspector_validates_file_flags_and_bounds(self) -> None:
+        data = pck({"main.gd": b"extends Node"})
+        encrypted = data[:-4] + struct.pack("<I", 1)
+        out_of_bounds = bytearray(data)
+        struct.pack_into("<Q", out_of_bounds, len(data) - 36, len(data))
+        invalid = (
+            (encrypted, "encrypted PCK files are unsupported"),
+            (bytes(out_of_bounds), "PCK file exceeds artifact length: main.gd"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "game.pck"
+            for contents, message in invalid:
+                with self.subTest(message=message):
+                    path.write_bytes(contents)
+                    self.assertEqual(["main.gd"], pck_paths(path))
+                    with self.assertRaisesRegex(ValueError, message):
+                        pck_contents(contents)
 
 
 def elf_library(build_id: bytes, *sections: str) -> bytes:

@@ -1,0 +1,338 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//examples/stock/upstream:macos_product.bzl", "MACOS", "stock_macos_product")
+load("//godot:defs.bzl", "godot_asset_set", "godot_content", "godot_content_profile", "godot_editor", "godot_editor_plugin", "godot_export_pack", "godot_import", "godot_pack", "godot_pack_test", "godot_project", "godot_test")
+load(":framework.bzl", "addon")
+
+godot_project(
+    name = "editor",
+    srcs = glob(["project/**"]),
+)
+
+godot_editor(
+    name = "edit",
+    editor = "@godot_stock//:editor",
+    project = ":editor",
+)
+
+godot_editor_plugin(
+    name = "number_plugin",
+    config = "number_plugin/plugin.cfg",
+    root = "res://addons/number_importer",
+    deps = [":number_plugin_scripts"],
+)
+
+godot_content(
+    name = "number_plugin_scripts",
+    srcs = glob(["number_plugin/*.gd"]),
+    prefix = "addons/number_importer",
+    strip_prefix = "number_plugin",
+)
+
+godot_import(
+    name = "number",
+    srcs = ["raw/answer.number"],
+    editor = "@godot_stock//:editor",
+    inputs = ["raw/answer.factor"],
+    plugins = [":number_plugin"],
+    prefix = "numbers",
+    strip_prefix = "raw",
+)
+
+godot_import(
+    name = "number_without_importer",
+    srcs = ["raw/answer.number"],
+    editor = "@godot_stock//:editor",
+    inputs = ["raw/answer.factor"],
+    tags = ["manual"],
+)
+
+godot_project(
+    name = "with_number",
+    srcs = glob(["project/**"]),
+    deps = [":number"],
+)
+
+godot_pack(
+    name = "import_pack",
+    project = ":with_number",
+)
+
+godot_editor_plugin(
+    name = "exporter",
+    config = "export_plugin/plugin.cfg",
+    root = "res://addons/export_marker",
+    deps = [":export_plugin_scripts"],
+)
+
+godot_content(
+    name = "export_plugin_scripts",
+    srcs = glob(["export_plugin/*.gd"]),
+    prefix = "addons/export_marker",
+    strip_prefix = "export_plugin",
+)
+
+godot_export_pack(
+    name = "hook_pack",
+    editor = "@godot_stock//:editor",
+    inputs = ["hook_input.txt"],
+    plugins = [":exporter"],
+    preset = "Portable",
+    presets = "export_presets.cfg",
+    project = ":editor",
+)
+
+py_binary(
+    name = "extract_addon",
+    testonly = True,
+    srcs = [
+        "extract_addon.py",
+        "prepare_frameworks.py",
+    ],
+    imports = ["."],
+)
+
+[
+    addon(
+        name = framework + "_tree",
+        testonly = True,
+        addon = plugin,
+        archive = framework + ".zip",
+        manifest = framework + ".paths.json",
+        tags = ["manual"],
+    )
+    for framework, plugin in [
+        ("gdunit", "gdUnit4"),
+        ("gut", "gut"),
+    ]
+]
+
+[
+    godot_asset_set(
+        name = framework + "_addon",
+        testonly = True,
+        directory = ":" + framework + "_tree",
+        manifest = ":" + framework + ".paths.json",
+        tags = ["manual"],
+    )
+    for framework in [
+        "gdunit",
+        "gut",
+    ]
+]
+
+[
+    py_binary(
+        name = framework + "_adapter",
+        testonly = True,
+        srcs = [
+            framework + "_adapter.py",
+            "framework_adapter.py",
+        ],
+        imports = ["."],
+    )
+    for framework in [
+        "gdunit",
+        "gut",
+    ]
+]
+
+godot_content(
+    name = "gdunit_suite",
+    testonly = True,
+    srcs = [
+        "suites/ScoreTest.gd",
+        "suites/WrongScoreTest.gd",
+    ],
+    tags = ["manual"],
+    deps = [":gdunit_addon"],
+)
+
+godot_content(
+    name = "gut_suite",
+    testonly = True,
+    srcs = [
+        "suites/test_score.gd",
+        "suites/test_wrong_score.gd",
+    ],
+    tags = ["manual"],
+    deps = [":gut_addon"],
+)
+
+[
+    godot_test(
+        name = framework + "_test",
+        adapter = ":" + framework + "_adapter",
+        editor = "@godot_stock//:editor",
+        project = ":editor",
+        suites = [":" + framework + "_suite"],
+        tags = ["manual"],
+    )
+    for framework in [
+        "gdunit",
+        "gut",
+    ]
+]
+
+[
+    godot_test(
+        name = framework + "_failure",
+        adapter = ":" + framework + "_adapter",
+        args = [suite],
+        editor = "@godot_stock//:editor",
+        project = ":editor",
+        suites = [":" + framework + "_suite"],
+        tags = ["manual"],
+    )
+    for framework, suite in [
+        ("gdunit", "res://suites/WrongScoreTest.gd"),
+        ("gut", "res://suites/test_wrong_score.gd"),
+    ]
+]
+
+godot_content_profile(
+    name = "tagged_profile",
+    feature_tags = ["number_profile_test"],
+)
+
+godot_pack(
+    name = "import_pack_tagged",
+    profile = ":tagged_profile",
+    project = ":with_number",
+)
+
+godot_import(
+    name = "number_pinned",
+    srcs = ["raw/answer.number"],
+    editor = "@godot_stock//:editor",
+    inputs = ["raw/answer.factor"],
+    plugins = [":number_plugin"],
+    prefix = "numbers",
+    profile = "//profiles:portable",
+    strip_prefix = "raw",
+)
+
+godot_project(
+    name = "pinned_game",
+    srcs = glob(["project/**"]),
+    deps = [":number_pinned"],
+)
+
+godot_pack(
+    name = "incompatible_profile",
+    profile = ":tagged_profile",
+    project = ":pinned_game",
+    tags = ["manual"],
+)
+
+[
+    stock_macos_product(
+        name = producer + "_app",
+        pack = ":" + producer + "_pack",
+    )
+    for producer in [
+        "import",
+        "hook",
+    ]
+]
+
+[
+    godot_pack_test(
+        name = producer + "_product_test",
+        app = ":" + producer + "_app",
+        args = ["--verify-" + producer],
+        expect = producer + ".expected.json",
+        pack = ":" + producer + "_pack",
+        tags = ["godot_process"],
+        target_compatible_with = MACOS,
+    )
+    for producer in [
+        "import",
+        "hook",
+    ]
+]
+
+godot_content_profile(
+    name = "bytecode_profile",
+    feature_tags = ["number_profile_test"],
+    script_mode = "bytecode",
+)
+
+godot_export_pack(
+    name = "hook_bytecode_pack",
+    editor = "@godot_stock//:editor",
+    inputs = ["hook_input.txt"],
+    plugins = [":exporter"],
+    preset = "Bytecode",
+    presets = "export_presets.cfg",
+    profile = ":bytecode_profile",
+    project = ":editor",
+)
+
+stock_macos_product(
+    name = "hook_bytecode_app",
+    pack = ":hook_bytecode_pack",
+)
+
+godot_pack_test(
+    name = "hook_bytecode_product_test",
+    app = ":hook_bytecode_app",
+    args = ["--verify-hook"],
+    expect = "hook.expected.json",
+    pack = ":hook_bytecode_pack",
+    tags = ["godot_process"],
+    target_compatible_with = MACOS,
+)
+
+stock_macos_product(
+    name = "import_tagged_app",
+    pack = ":import_pack_tagged",
+)
+
+godot_pack_test(
+    name = "import_tagged_product_test",
+    app = ":import_tagged_app",
+    args = ["--verify-import"],
+    expect = "import_tagged.expected.json",
+    pack = ":import_pack_tagged",
+    tags = ["godot_process"],
+    target_compatible_with = MACOS,
+)
+
+exports_files(
+    ["project.godot"],
+    visibility = ["//examples/editor/junit:__pkg__"],
+)
+
+godot_import(
+    name = "number_pinned_tagged",
+    srcs = ["raw/answer.number"],
+    editor = "@godot_stock//:editor",
+    inputs = ["raw/answer.factor"],
+    plugins = [":number_plugin"],
+    prefix = "numbers",
+    profile = ":tagged_profile",
+    strip_prefix = "raw",
+    tags = ["manual"],
+)
+
+godot_project(
+    name = "tagged_import_project",
+    srcs = glob(["project/**"]),
+    tags = ["manual"],
+    deps = [":number_pinned_tagged"],
+)
+
+godot_pack(
+    name = "portable_pack_rejects_tagged_import",
+    project = ":tagged_import_project",
+    tags = ["manual"],
+)
+
+godot_export_pack(
+    name = "portable_export_rejects_tagged_import",
+    editor = "@godot_stock//:editor",
+    preset = "Portable",
+    presets = "export_presets.cfg",
+    project = ":tagged_import_project",
+    tags = ["manual"],
+)

@@ -4,23 +4,26 @@ This directory of the repository's root module teaches consumers to use the publ
 through public `@autoload_rules_godot` labels only. Applications such as Lichtpost are
 projects directly in it; `addons/<module>/` holds the example application of each add-on
 module in `addons/`, whose Godot tests live in `e2e/addons/<module>/`.
-Each example's README owns its setup, commands and visible success criteria.
+Application READMEs sit with their projects. For an add-on demo, the module's README
+in `addons/<module>/` owns its setup, commands and visible success criteria.
 
 ## Common workflows
 
 From the repository root, select the example you are changing:
 
 ```sh
-bazel test --build_tests_only //examples/lichtpost/...
-bazel test --build_tests_only //examples/petri/...
+bazel test --config=fast //examples/lichtpost/...
+bazel test --config=source-engine //examples/petri/...
 bazel test --config=all -- @autoload_sqlite//... //examples/addons/sqlite/... //e2e/addons/sqlite/...  # an add-on module with its example and e2e tests
 ```
 
-These run the chosen example's tests, as CI's host jobs do; an add-on module's example
-runs with the module's tests ([add-on guidance](../addons/AGENTS.md#tests-and-ci)).
+The host jobs run Lichtpost and the SQLite example, and the Source engine workflow
+runs Petri. An add-on module's example runs with the module's tests
+([add-on guidance](../addons/AGENTS.md#tests-and-ci)).
 
 No tool names an application (no-component-names-in-tooling); its own targets and tests are
-what CI runs. For a more focused test, editor or sidecar command, read that example's README.
+what CI runs. Use the README that documents the example for focused test, editor and sidecar
+commands.
 Required timing and the evidence of each host job come from the root verification policy, not
 from the existence of these commands.
 
@@ -37,12 +40,10 @@ inside the display's safe area, clear of notches, the Dynamic Island and system 
 `DisplayServer.get_display_safe_area()` to viewport units and update it when the viewport size
 changes or the window moves.
 
-`godot_app` tags its targets `manual`, so only tests build applications: an application's
-`tests/` package has an `<app>_build_test` for each desktop `godot_app`, and its package
-the mobile releases of [releases.bzl](releases.bzl) for an application that ships to phones.
+Give native product targets the `manual` tag and let tests select the products that CI builds.
 
-When adding or moving test targets, read [test ownership](../rules_godot/docs/public/project-layout.md#test-ownership);
-for composition changes, read [target placement](../rules_godot/docs/public/project-layout.md#target-ownership-and-project-context).
+When adding or moving test targets, read [test ownership](../docs/project-layout.md#test-ownership);
+for composition changes, read [target placement](../docs/project-layout.md#target-ownership-and-project-context).
 The public layout guide owns those rules; automated conventions cover mechanical structure.
 
 Show how users test through the example's public targets. Do not write custom drivers around

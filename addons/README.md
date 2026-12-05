@@ -1,14 +1,18 @@
 # Add-ons
 
 Godot add-ons of autoload-dev, built with the rules of this repository and consumed by Godot
-applications through Bazel. Every add-on brings its native SDKs.
+applications through Bazel. Native add-ons bring the SDKs they use.
 
 Each directory here is a Bazel module of its own, `addons/<module>` named `autoload_<module>`,
 with its own `MODULE.bazel`, version, release tags and a README that describes its add-ons:
 
+- [AppAuth](app_auth/README.md): OpenID Connect sign-in on Android, iOS and macOS.
+- [Dart](dart/README.md): Dart scripts compiled ahead of time into a GDExtension.
 - [Firebase](firebase/README.md): Firebase Core, Analytics and Cloud Firestore on Android and iOS.
 - [GdUnit](gdunit/README.md): GdUnit4 test suites as Bazel tests.
+- [Platform Paths](platform_paths/README.md): operating-system storage locations across desktop and mobile.
 - [Sentry](sentry/README.md): crash and error reporting on Android, iOS, Linux and macOS.
+- [SQLite](sqlite/README.md): parameterized in-memory SQL queries from GDScript.
 
 There is one module per add-on, or per group of add-ons that must be versioned together
 because they share one SDK. Each module's example applications live in
@@ -20,7 +24,7 @@ consumes the add-ons like an external application.
 Depend on the module's release, as its README shows:
 
 ```starlark
-bazel_dep(name = "autoload_<module>", version = "0.1.0")
+bazel_dep(name = "autoload_<module>", version = "<version>")
 ```
 
 Before a module is on the Bazel Central Registry, the release notes of its tag show the
@@ -36,8 +40,9 @@ archive_override(
 )
 ```
 
-The add-ons need a rules_godot that matches them: use an override for `autoload_rules_godot`
-at the same commit until a release has what they need.
+When pinning an add-on to an unreleased commit, use a second `archive_override` for
+`autoload_rules_godot`. Use the same URL and integrity with
+`strip_prefix = "autoload-<commit>/rules_godot"`.
 
 Every module and the third-party libraries it builds in declare their identity (PURL) and
 license as [package metadata](https://github.com/bazel-contrib/supply-chain). SBOM and
@@ -63,7 +68,8 @@ spdx(
 
 ## A new add-on
 
-`bazel run //tools/addons:new -- <module>` creates a module with one add-on, and
+From the repository root, `bazel run //tools/addons:new -- <module>` creates a module
+with one add-on, and
 `bazel run //tools/addons:new -- <module> --addon <addon>` adds an add-on to a module. Both
 write from the template in
 [tools/addons/template](../tools/addons/template), which builds on Android, iOS, the editor

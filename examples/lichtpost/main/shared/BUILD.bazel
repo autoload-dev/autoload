@@ -1,15 +1,15 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "shared",
+godot_content(
+    name = "shared_content",
     srcs = [
         "primitives.gd",
         "primitives.gd.uid",
     ],
     prefix = "main/shared",
     deps = [
-        "//examples/lichtpost/main/shared/palette",
+        "//examples/lichtpost/main/shared/palette:palette_content",
     ],
 )

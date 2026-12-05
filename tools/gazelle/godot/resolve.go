@@ -53,16 +53,19 @@ func (im *importer) add(value string, inProject bool) {
 	im.specs = append(im.specs, importSpec(value))
 }
 
-// Imports indexes godot_resources targets by their files, add-ons and extensions by the
+// Imports indexes content and import targets by their files, add-ons and extensions by the
 // resource paths Godot loads them from, an add-on's directory, as `res://<directory>/` (by
 // default `addons/<name>`), and an extension's .gdextension file (by default
 // `addons/<name>/<name>.gdextension`), and extensions by the classes their C++ sources in
 // the package register: those of the targets its library reaches in the package.
 func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []resolve.ImportSpec {
-	im := &importer{lang: l, c: c, project: getConfig(c).project, pkg: f.Pkg}
+	gc := getConfig(c)
+	im := &importer{lang: l, c: c, project: gc.project, pkg: f.Pkg}
 	switch {
-	case isKind(c, r, resourcesKind):
-		im.resources(r)
+	case isKind(c, r, contentKind):
+		im.resources(r, sourceFiles(r))
+	case isKind(c, r, importKind):
+		im.resources(r, importSources(r))
 	case isKind(c, r, addonKind):
 		im.addon(r)
 	case isKind(c, r, extensionKind):
@@ -71,9 +74,21 @@ func (l *godotLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []reso
 	return im.specs
 }
 
-func (im *importer) resources(r *rule.Rule) {
-	prefix, strip := r.AttrString("prefix"), r.AttrString("strip_prefix")
+// Only the import roots and their sidecars provide resource identities. Other
+// inputs may be build-time companions that Godot never packs as resources.
+func importSources(r *rule.Rule) []string {
 	srcs := sourceFiles(r)
+	inputs := r.AttrStrings("inputs")
+	for _, input := range inputs {
+		if slices.Contains(srcs, sidecarSource(input)) {
+			srcs = append(srcs, input)
+		}
+	}
+	return srcs
+}
+
+func (im *importer) resources(r *rule.Rule, srcs []string) {
+	prefix, strip := r.AttrString("prefix"), r.AttrString("strip_prefix")
 	resPaths := make([]string, len(srcs))
 	for i, src := range srcs {
 		resPaths[i] = "res://" + path.Join(prefix, pathtools.TrimPrefix(src, strip))
@@ -92,7 +107,7 @@ func (im *importer) scan(srcs, resPaths []string) []scanned {
 	return im.lang.scanFiles(im.c, rels, resPaths)
 }
 
-// resourceFile records what a file of a godot_resources target provides: the UID it or its
+// resourceFile records what a file of a content or import target provides: the UID it or its
 // sidecar declares, and a file's res:// path and global classes.
 func (im *importer) resourceFile(src, resPath string, s scanned) {
 	for _, uid := range s.UIDs {
@@ -236,31 +251,20 @@ type resolver struct {
 	chosen []label.Label
 }
 
-// Resolve sets a godot_resources target's deps to the targets that provide what its files
-// reference at load time, and its runtime_deps to those that provide the other res:// paths
-// their literals name, which a script may load at runtime.
+// Resolve sets deps from static references and literal FileAccess paths.
 //
 // Gazelle's resolve.Resolver interface defines the parameters.
 // @codescene(disable:"Excess Number of Function Arguments")
 func (l *godotLang) Resolve(c *config.Config, ix *resolve.RuleIndex, _ *repo.RemoteCache, r *rule.Rule, imports interface{}, from label.Label) {
 	ui, ok := imports.(unitImports)
-	if !ok {
+	if !ok || ui.keptDeps {
 		return
 	}
 	gc := getConfig(c)
-	rv := resolver{c: c, ix: ix, project: gc.project, from: from, formatDeps: gc.formatDeps, chosen: ui.chosen()}
-	// A person's deps stand for what the target loads; runtime_deps leaves those out.
-	deps := map[string]bool{}
-	for _, dep := range ui.unit.deps {
-		deps[rv.relative(dep)] = true
-	}
-	if !ui.kept["deps"] {
-		deps = rv.deps(ui)
-		setLabels(r, "deps", deps)
-	}
-	if !ui.kept["runtime_deps"] {
-		setLabels(r, "runtime_deps", rv.runtimeDeps(ui, deps))
-	}
+	rv := resolver{c: c, ix: ix, project: gc.project, from: from, formatDeps: gc.formatDeps, chosen: ui.deps}
+	deps := rv.deps(ui)
+	maps.Copy(deps, rv.runtimeDeps(ui, deps))
+	setLabels(r, "deps", deps)
 }
 
 // deps returns the targets that provide what the unit's files reference at load time, with
@@ -374,7 +378,7 @@ func (rv resolver) choose(ref reference, results []resolve.FindResult) []label.L
 	}
 	switch len(chosen) {
 	case 0:
-		log.Printf("%s: %s %s is provided by several targets, %s and %s; add the one it uses to its deps or runtime_deps", rv.from, ref.Kind, ref.Value, results[0].Label, results[1].Label)
+		log.Printf("%s: %s %s is provided by several targets, %s and %s; add the one it uses to its deps", rv.from, ref.Kind, ref.Value, results[0].Label, results[1].Label)
 	case 1:
 	default:
 		log.Printf("%s: %s %s is provided by several targets that its deps name, %s and %s; keep the one it uses", rv.from, ref.Kind, ref.Value, chosen[0], chosen[1])
@@ -393,4 +397,26 @@ func candidates(ref reference) []string {
 		values = append(values, "res://"+dir+"/")
 	}
 	return values
+}
+
+// absolute returns the labels among values, absolute and with the repository spelled as the
+// index spells it, so that `:ext`, `//pkg:ext` and `@repo//pkg:ext` of the main repository
+// compare equal.
+func (p *packageFiles) absolute(values []string) []label.Label {
+	var labels []label.Label
+	for _, value := range values {
+		if l, err := label.Parse(value); err == nil {
+			labels = append(labels, inRepository(l, p.args.Config.RepoName, p.args.Rel))
+		}
+	}
+	return labels
+}
+
+// inRepository returns a label absolute in the repository named repo, with that name spelled.
+func inRepository(l label.Label, repo, rel string) label.Label {
+	l = l.Abs(repo, rel)
+	if l.Repo == "" {
+		l.Repo = repo
+	}
+	return l
 }

@@ -1,4 +1,4 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 genrule(
     name = "make_tres",
@@ -6,13 +6,13 @@ genrule(
     cmd = "touch $@",
 )
 
-godot_resources(
+godot_content(
     name = "environment",
     srcs = ["garden_environment.tres"],
     prefix = "levels",
 )
 
-godot_resources(
+godot_content(
     name = "level",
     srcs = [
         "level_01.tres",
@@ -25,7 +25,7 @@ godot_resources(
     ],
 )
 
-godot_resources(
+godot_content(
     name = "stale",
     srcs = [
         "gone.png",
@@ -34,7 +34,7 @@ godot_resources(
     prefix = "levels",
 )
 
-godot_resources(
+godot_content(
     name = "generated",
     srcs = [
         "made.tres",
@@ -44,24 +44,24 @@ godot_resources(
 )
 
 # keep
-godot_resources(
+godot_content(
     name = "frozen",
     srcs = ["frozen.tres"],
     prefix = "elsewhere",
 )
 
-godot_resources(
+godot_content(
     name = "generated_paths",
-    resource_paths = {":make_tres": "levels/made_too.tres"},
+    remap = {":make_tres": "levels/made_too.tres"},
 )
 
-godot_resources(
+godot_content(
     name = "later",
     srcs = [],
     deps = [":environment"],
 )
 
-godot_resources(
+godot_content(
     name = "pinned",
     srcs = [
         "pinned.tres",

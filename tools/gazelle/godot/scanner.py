@@ -1,6 +1,6 @@
 """
-The scanner of Gazelle's Godot language: reads the references of Godot files with the
-ruleset's resource graph scanner, for the language's Go code, which starts it once per run.
+Gazelle's Godot scanner reads source dependencies directly from Godot files. The Go
+language starts it once per invocation.
 
 Each line on stdin is a request, `{"files": [{"file": <absolute path>, "path": <res://
 path>}, ...]}`, and each line on stdout its answer, `{"files": [<scan>, ...]}` in the same
@@ -13,17 +13,22 @@ C++ source's scan holds the classes it registers with Godot instead.
 import json
 import re
 import sys
-from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import IO
 
-from tools.resource_graph.scan import file_references
-from tools.resources.text import ANALYZED_FORMATS
-
-# The kinds of the graph's references that a file's importer reads and that code reads at
-# runtime; every other kind with a target loads it with the file.
-_IMPORT_KINDS = frozenset({"gltf_buffers", "gltf_images"})
-_RUNTIME_KINDS = frozenset({"file_access"})
+from tools.gazelle.godot.resource_scan import (
+    scan_import,
+    scan_model,
+    scan_project,
+    scan_scene,
+    scan_shader,
+)
+from tools.gazelle.godot.resource_text import (
+    ANALYZED_FORMATS,
+    PROJECT_FILE,
+    authored_uids,
+)
+from tools.gazelle.godot.script_scan import scan_script
 
 _NATIVE_FORMATS = frozenset({".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp"})
 
@@ -43,31 +48,21 @@ def _empty() -> dict:
         "refs": [],
         "runtime": [],
         "members": [],
+        "importer": "",
     }
 
 
-def _load_references(found: dict) -> list[dict]:
-    """The references a file makes when Godot loads it: paths, UIDs and class names."""
-    refs = []
-    for item in found["references"]:
-        if item["kind"] in _IMPORT_KINDS | _RUNTIME_KINDS:
-            continue
-        if item["path"]:
-            refs.append({"kind": "res", "value": item["path"]})
-        if item["uid"]:
-            refs.append({"kind": "uid", "value": item["uid"]})
-    refs.extend({"kind": "class", "value": name} for name in found["names"])
-    return refs
-
-
-def _paths(found: dict, kinds: Iterable[str]) -> list[str]:
-    return sorted(
-        {
-            item["path"]
-            for item in found["references"]
-            if item["kind"] in kinds and item["path"]
-        }
-    )
+_RESOURCE_SCANNERS = {
+    ".gd": scan_script,
+    ".gdshader": scan_shader,
+    ".gdshaderinc": scan_shader,
+    ".shader": scan_shader,
+    ".shaderinc": scan_shader,
+    ".tscn": scan_scene,
+    ".tres": scan_scene,
+    ".gltf": scan_model,
+    ".import": scan_import,
+}
 
 
 def scan(path: str, text: str) -> dict:
@@ -78,23 +73,18 @@ def scan(path: str, text: str) -> dict:
         result["classes"] = sorted(
             {"".join(match) for match in _REGISTRATION.findall(text)}
         )
-    elif suffix in ANALYZED_FORMATS:
-        found = file_references(path, text)
-        result.update(
-            uids=found["uids"],
-            classes=found["classes"],
-            extends=found["extends"],
-            refs=_load_references(found),
-            runtime=_paths(found, _RUNTIME_KINDS),
-            members=_paths(found, _IMPORT_KINDS),
-        )
+    elif path == PROJECT_FILE:
+        scan_project(text, result)
+    elif scanner := _RESOURCE_SCANNERS.get(suffix):
+        scanner(path, text, result)
+    result["uids"] = authored_uids(suffix, text)
     return result
 
 
 def _read(file: str, path: str) -> dict:
     """The scan of a file on disk; one that cannot be read or is no text scans empty."""
     suffix = PurePosixPath(path).suffix.lower()
-    if suffix not in ANALYZED_FORMATS | _NATIVE_FORMATS:
+    if suffix not in ANALYZED_FORMATS | _NATIVE_FORMATS and path != PROJECT_FILE:
         return _empty()
     try:
         text = Path(file).read_text(encoding="utf-8")

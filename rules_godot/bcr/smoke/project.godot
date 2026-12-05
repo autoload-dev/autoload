@@ -2,7 +2,3 @@ config_version=5
 
 [application]
 config/name="rules_godot BCR smoke"
-run/main_scene="res://main/main.tscn"
-
-[rendering]
-renderer/rendering_method="gl_compatibility"

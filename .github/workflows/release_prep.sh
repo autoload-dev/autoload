@@ -18,28 +18,7 @@ ARCHIVE="${PREFIX}.tar.gz"
 git archive --format=tar --prefix="${PREFIX}/" "${TAG}:${ROOT}" |
     gzip >"$ARCHIVE"
 
-# The ruleset's API documentation and the setup its release notes show.
 SETUP=""
-if [ "$NAME" = autoload_rules_godot ]; then
-    # The API documentation the registry renders: the Stardoc metadata of the public
-    # entrypoints (rules_godot/BUILD.bazel).
-    # See https://github.com/bazelbuild/bazel-central-registry/blob/main/docs/stardoc.md
-    DOCS_TARGET=//:bcr_docs
-    # The ruleset's own module builds it; the release files stay at the root.
-    OUTPUT="$PWD"
-    pushd "$(dirname "$0")/../../rules_godot" >/dev/null
-    bazel build "$DOCS_TARGET" >&2
-    BAZEL_BIN="$(bazel info bazel-bin 2>/dev/null)"
-    bazel cquery --output=files "$DOCS_TARGET" 2>/dev/null |
-        sed "s#^bazel-out/[^/]*/bin/##" |
-        tar --create --gzip --directory "$BAZEL_BIN" --file "${OUTPUT}/${PREFIX}.docs.tar.gz" \
-            --files-from -
-    popd >/dev/null
-    SETUP='
-godot_engines = use_extension("@autoload_rules_godot//godot:extensions.bzl", "godot_engines")
-godot_engines.engine(name = "godot", default = True, version = "4.7.2")
-'
-fi
 # A module that is not on the Bazel Central Registry resolves from this release's archive.
 if [ "$(field bcr)" != true ]; then
     INTEGRITY="sha256-$(openssl dgst -sha256 -binary "$ARCHIVE" | openssl base64 -A)"

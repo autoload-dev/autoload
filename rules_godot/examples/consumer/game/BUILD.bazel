@@ -1,0 +1,33 @@
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
+
+godot_content(
+    name = "first",
+    remap = {"//art:palette.json": "res://data/palette.json"},
+    deps = ["//art:model"],
+)
+
+godot_content(
+    name = "second",
+    remap = {"//art:palette.json": "res://data/palette.json"},
+    deps = ["//art:model"],
+)
+
+godot_project(
+    name = "game",
+    srcs = ["main.tscn"],
+    runtime_deps = [
+        ":first",
+        ":second",
+    ],
+)
+
+godot_pack(
+    name = "base",
+    project = ":game",
+)
+
+filegroup(
+    name = "inventory",
+    srcs = [":base"],
+    output_group = "inventory",
+)

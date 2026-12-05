@@ -91,25 +91,26 @@ class CallersTest(unittest.TestCase):
         self.assertLessEqual({"android:setup", "addon-template"}, names)
         self.assertLessEqual(names, set(KNOWN))
 
-    def test_the_source_engine_workflow_runs_the_root_s_tests_tagged_source_engine(
-        self,
-    ) -> None:
-        # Such as Lichtpost's slim_app_build_test, whose runtime is built from source.
-        commands = [step.command for step in KNOWN["source-engine:full"].steps()]
-        self.assertIn("bazel test --config=source-engine -- //...", commands)
+    def test_both_source_engine_jobs_run_only_the_root_tests(self) -> None:
+        for host in ("full", "linux"):
+            with self.subTest(host=host):
+                work = KNOWN[f"source-engine:{host}"]
+                self.assertEqual(
+                    work.steps(), [In(".", "bazel test --config=source-engine -- //...")]
+                )
+                self.assertFalse(work.android)
 
-    def test_linux_runs_the_source_engine_tests_it_can_build(self) -> None:
-        # Those of both modules, whose iOS cases Bazel skips; the patched-engine scenario is
-        # macOS's.
-        commands = [step.command for step in KNOWN["source-engine:linux"].steps()]
+    def test_ruleset_fast_uses_its_own_suite(self) -> None:
         self.assertEqual(
-            [
-                "bazel test --config=source-engine //...",
-                "bazel test --config=source-engine -- //...",
-            ],
-            commands,
+            KNOWN["ruleset:fast"].steps(),
+            [In("rules_godot", "bazel test --test_output=errors //tests:fast")],
         )
-        self.assertTrue(KNOWN["source-engine:linux"].android)
+
+    def test_local_source_engine_work_skips_extended_cases(self) -> None:
+        self.assertEqual(
+            KNOWN["source-engine"].steps(),
+            [In(".", "bazel test --config=source-engine-main -- //...")],
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,116 @@
+load("//godot:defs.bzl", "godot_extension_binding", "godot_prebuilt_engine", "godot_web_distribution")
+
+platform(
+    name = "wasm",
+    constraint_values = [
+        "@platforms//cpu:wasm32",
+        "@platforms//os:none",
+    ],
+)
+
+godot_prebuilt_engine(
+    name = "web_template",
+    artifact = "inputs/godot.js",
+    capabilities = ["web:dlink"],
+    data = glob(
+        ["inputs/godot.*"],
+        allow_empty = True,
+        exclude = ["inputs/godot.js"],
+    ),
+    tags = ["manual"],
+    variant = "template_release",
+    version = "4.7.2",
+    visibility = ["//examples/platforms/web/selector:__pkg__"],
+)
+
+godot_extension_binding(
+    name = "web_extension",
+    extension = "//examples/platforms:extension",
+    mode = "wasm_side_module",
+    native = "inputs/liblab.wasm",
+    tags = ["manual"],
+)
+
+godot_extension_binding(
+    name = "web_source_extension",
+    extension = "//examples/platforms:extension",
+    mode = "wasm_side_module",
+    native = "inputs/liblab_source.wasm",
+    tags = ["manual"],
+)
+
+[
+    godot_web_distribution(
+        name = name,
+        downloads = {"//examples/platforms:winter": "packs/winter.pck"},
+        extensions = [extension],
+        pack = "//examples/platforms:base",
+        shell = "shell.html",
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//cpu:wasm32"],
+        template = template,
+    )
+    for name, template, extension in [
+        ("game", ":web_template", ":web_extension"),
+        ("source_game", "//examples/engine/ports:web_runtime", ":web_source_extension"),
+    ]
+]
+
+godot_web_distribution(
+    name = "stock_shell",
+    extensions = [":web_extension"],
+    pack = "//examples/platforms:base",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//cpu:wasm32"],
+    template = ":web_template",
+)
+
+godot_web_distribution(
+    name = "missing_binding",
+    pack = "//examples/platforms:base",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//cpu:wasm32"],
+    template = ":web_template",
+)
+
+godot_extension_binding(
+    name = "exception_extension",
+    extension = "//examples/platforms:extension",
+    mode = "wasm_side_module",
+    native = "inputs/tag_probe/lab.wasm",
+    tags = ["manual"],
+)
+
+godot_prebuilt_engine(
+    name = "exception_template",
+    artifact = "inputs/tag_probe/godot.js",
+    capabilities = [
+        "web:dlink",
+        "web:js-tag:env:__cpp_exception",
+    ],
+    data = glob(
+        ["inputs/godot.*"],
+        allow_empty = True,
+        exclude = ["inputs/godot.js"],
+    ),
+    tags = ["manual"],
+    variant = "template_release",
+    version = "4.7.2",
+)
+
+[
+    godot_web_distribution(
+        name = name,
+        downloads = {"//examples/platforms:winter": "packs/winter.pck"},
+        extensions = [":exception_extension"],
+        pack = "//examples/platforms:base",
+        shell = "shell.html",
+        tags = ["manual"],
+        target_compatible_with = ["@platforms//cpu:wasm32"],
+        template = template,
+    )
+    for name, template in [
+        ("exception_game", ":exception_template"),
+        ("missing_exception_tag", ":web_template"),
+    ]
+]

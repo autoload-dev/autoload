@@ -1,0 +1,63 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+_CC = [
+    "@rules_cc//cc:find_cc_toolchain_bzl",
+    "@rules_cc//cc:action_names_bzl",
+    "@rules_cc//cc/common:common",
+]
+
+_DEPS = {
+    "stock": [
+        "@bazel_tools//tools/build_defs/repo:cache.bzl",
+        "@bazel_tools//tools/build_defs/repo:http.bzl",
+        "@bazel_tools//tools/build_defs/repo:utils.bzl",
+    ],
+    "godot": [
+        "@apple_support//lib:apple_support",
+        "@rules_apple//apple:providers",
+        "//godot:providers.bzl",
+        "//godot/private:rule_sources",
+        "//web:defs.bzl",
+    ] + _CC,
+    "apple": [
+        "@apple_support//lib:apple_support",
+        "@rules_apple//apple:resources",
+        "//godot:providers.bzl",
+        "//godot/private:rule_sources",
+    ] + _CC,
+}
+
+[
+    starlark_doc_extract(
+        name = name,
+        src = source,
+        deps = _DEPS.get(name, []),
+    )
+    for name, source in {
+        "godot": "//godot:defs.bzl",
+        "providers": "//godot:providers.bzl",
+        "apple": "//apple:defs.bzl",
+        "stock": "//godot:stock.bzl",
+        "toolchain": "//toolchains:defs.bzl",
+    }.items()
+]
+
+py_test(
+    name = "contract_test",
+    srcs = ["compare.py"],
+    args = [
+        "$(rootpath :contract.json)",
+        "$(rootpath //android:defs.bzl)",
+    ],
+    data = [
+        "contract.json",
+        "//android:defs.bzl",
+    ] + [":" + name + ".textproto" for name in [
+        "apple",
+        "godot",
+        "providers",
+        "stock",
+        "toolchain",
+    ]],
+    main = "compare.py",
+)

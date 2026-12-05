@@ -1,6 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
-godot_resources(
+godot_content(
     name = "run",
     srcs = [
         "run.gd",
@@ -8,6 +8,7 @@ godot_resources(
         "run.tscn",
     ],
     prefix = "main/run",
+    visibility = ["//game:__subpackages__"],
     deps = [
         "//addons/inventory",
         "//game/main/shared",

@@ -1,0 +1,15 @@
+# Portable tests that do not need a stock editor, an SDK or a source engine.
+test_suite(
+    name = "fast",
+    tests = [
+        "//android/tests:stage_test",
+        "//tests/api:contract_test",
+        "//tests/editor:editor_lifetime_test",
+        "//tests/native_symbols:descriptor_test",
+        "//tests/pack:pack_test",
+        "//tests/tools:editor_unit_test",
+        "//tests/tools:engine_unit_test",
+        "//tests/tools:request_validation_test",
+        "//web/tests:exception_tags_test",
+    ],
+)

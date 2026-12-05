@@ -46,7 +46,7 @@ def _android_environment(ctx: ConfigContext):
         "ANDROID_HOME": root if ctx.std.fs.exists(platform) else "",
         "ANDROID_NDK_HOME": ndk,
         "ANDROID_NDK_ROOT": ndk,
-        # The pinned build tools, which Android work such as inspect:mobile passes to its tools.
+        # The pinned build tools, which Android work passes to its tools.
         "ANDROID_BUILD_TOOLS": pins["build_tools"],
     }
 

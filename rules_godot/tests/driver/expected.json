@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "marker": "user://startup.json",
+  "equals": {"driver_proof": "alternate engine pack protocol"}
+}

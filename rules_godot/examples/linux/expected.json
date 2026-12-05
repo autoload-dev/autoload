@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "marker": "user://startup.json",
+  "equals": {
+    "greeting": "Hello",
+    "mounted": true,
+    "base_resource_retained": true,
+    "class_registered": true,
+    "temperature": -12
+  },
+  "at_least": {"length": 5}
+}

@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "example_library_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+linux = "libcpp_example.so"

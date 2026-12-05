@@ -1,9 +1,9 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_testonly = True)
 
-godot_resources(
+godot_content(
     name = "suites",
     srcs = [
         "DatabaseTest.gd",
@@ -11,15 +11,14 @@ godot_resources(
     ],
     prefix = "database",
     visibility = ["//e2e/addons/sqlite:__pkg__"],
-    deps = [
-        "@autoload_gdunit//gdunit",
-        "@autoload_sqlite//sqlite",
-    ],
 )
 
 gdunit_test(
     name = "database",
     size = "small",
+    editor = "@godot_stock//:editor",
+    extensions = ["@autoload_sqlite//sqlite:shared_binding"],
     project = "//e2e/addons/sqlite",
+    suite_paths = ["res://database/DatabaseTest.gd"],
     suites = [":suites"],
 )

@@ -6,20 +6,11 @@ import json
 import sys
 from pathlib import Path
 
-from tools.setup.modules import (
-    RULESET,
-    bazelrc_options,
-    declarations,
-    ignored_modules,
-)
+from tools.setup.modules import bazelrc_options, declarations
 
-# Provisioning must cover the SDK and .bazelrc overrides of every module that builds
-# applications: the ruleset's development SDK and each consumer module's SDK.
 SDK = "android_sdk_repository_extension.configure"
-# The SDK packages the repository provisions: API levels, build tools and NDK.
+NDK = "android_ndk_repository_extension.configure"
 PINS = "tools/android/sdk.json"
-# Pins the Linux SDK and NDK of godot_android_toolchains for remote Linux executors.
-LINUX_TOOLCHAINS = f"{RULESET}/godot/platforms/private/android_linux_toolchains.json"
 
 
 def sdk_requirements(source: str) -> dict[str, str | int]:
@@ -38,79 +29,49 @@ def api_level(root: Path) -> str:
     return str(sdk_requirements((root / "MODULE.bazel").read_text())["api_level"])
 
 
-def linux_pins(source: str) -> tuple[str, str, list[str]]:
-    """The build tools and NDK versions and the API levels the Linux toolchains pin."""
-    pins = json.loads(source)
-    try:
-        return (
-            pins["build_tools"]["version"],
-            pins["ndk"]["version"],
-            list(pins["platforms"]),
-        )
-    except (KeyError, TypeError) as error:
-        raise ValueError(f"Expected build_tools, ndk and platforms: {error}") from error
-
-
-def application_modules(root: Path) -> list[str]:
-    """
-    The modules that build applications, each of which must configure its SDK: the root
-    module with its examples, the add-on modules' among them, and its consumer scenarios,
-    and the ruleset with the modules nested in it. The add-on modules themselves, whose
-    examples the root module builds, build none.
-    """
-    ruleset = RULESET.as_posix()
-    return [".", ruleset, *ignored_modules(root, ruleset)]
+def _native_ndk_level(source: str) -> int:
+    calls = [call for call in declarations(source) if call.kind == NDK]
+    if len(calls) != 1:
+        raise ValueError("expected one native Android NDK configure tag")
+    value = ast.literal_eval(calls[0].keywords.get("api_level", ast.Constant(None)))
+    if type(value) is not int:
+        raise ValueError("native Android NDK configure needs a literal api_level")
+    return value
 
 
 def configuration_errors(root: Path) -> list[str]:
     provisioned = json.loads((root / PINS).read_text())
-    apis = provisioned["api_levels"]
-    build_tools = provisioned["build_tools"]
+    source = (root / "MODULE.bazel").read_text()
+    available = {
+        "api_level": provisioned["api_levels"],
+        "build_tools_version": [provisioned["build_tools"]],
+    }
     errors = []
 
     def check(location: str, key: str, required: str | int | None) -> None:
-        available = apis if key == "api_level" else [build_tools]
-        if str(required) not in available:
+        if str(required) not in available[key]:
             errors.append(
                 f"{location}: Android {key} {required!r} is not provisioned by "
-                f"{PINS} ({', '.join(available)})"
+                f"{PINS} ({', '.join(available[key])})"
             )
 
-    # A file several modules import, such as shared.bazelrc, is reported once.
-    overrides = set()
-    for module in application_modules(root):
-        manifest = (Path(module) / "MODULE.bazel").as_posix()
-        try:
-            required = sdk_requirements((root / manifest).read_text())
-        except (SyntaxError, ValueError) as error:
-            errors.append(f"{manifest}: {error}")
-            continue
-        for key in ("api_level", "build_tools_version"):
-            check(manifest, key, required.get(key))
-        overrides.update(bazelrc_options(root, module))
-    for location, option in sorted(overrides):
-        for key in ("api_level", "build_tools_version"):
+    try:
+        sdk = sdk_requirements(source)
+        ndk = _native_ndk_level(source)
+    except (SyntaxError, ValueError) as error:
+        return [f"MODULE.bazel: {error}"]
+    for key in available:
+        check("MODULE.bazel", key, sdk.get(key))
+    if ndk != provisioned["ndk_api_level"]:
+        errors.append(
+            f"MODULE.bazel: Android NDK api_level {ndk} differs from "
+            f"{PINS} ({provisioned['ndk_api_level']})"
+        )
+    for location, option in sorted(set(bazelrc_options(root, "."))):
+        for key in available:
             prefix = f"--@androidsdk//:{key}="
             if option.startswith(prefix):
                 check(location, key, option[len(prefix) :])
-    try:
-        linux_build_tools, linux_ndk, linux_apis = linux_pins(
-            (root / LINUX_TOOLCHAINS).read_text()
-        )
-    except ValueError as error:
-        errors.append(f"{LINUX_TOOLCHAINS}: {error}")
-    else:
-        check(LINUX_TOOLCHAINS, "build_tools_version", linux_build_tools)
-        if linux_ndk != provisioned["ndk"]:
-            errors.append(
-                f"{LINUX_TOOLCHAINS}: Linux NDK {linux_ndk!r} differs from {PINS} "
-                f"({provisioned['ndk']})"
-            )
-        if sorted(linux_apis) != sorted(apis):
-            errors.append(
-                f"{LINUX_TOOLCHAINS}: Linux api levels {sorted(linux_apis)} differ from "
-                f"{PINS} ({', '.join(apis)})"
-            )
     return errors
 
 

@@ -28,16 +28,12 @@ py_test(
     deps = [":android"],
 )
 
-# Checks a copy of the modules' files, those of the ruleset's Linux toolchains and the
-# provisioned packages, and changed copies of them.
+# Compares the root's native Android requirements with its provisioned packages.
 py_test(
     name = "requirements_test",
     size = "small",
     srcs = ["requirements_test.py"],
-    data = MODULE_FILES + [
-        "sdk.json",
-        "@autoload_rules_godot//godot/platforms/private:android_linux_toolchains.json",
-    ],
+    data = MODULE_FILES + ["sdk.json"],
     deps = [
         ":requirements_lib",
         "//tools/setup:checkout_lib",

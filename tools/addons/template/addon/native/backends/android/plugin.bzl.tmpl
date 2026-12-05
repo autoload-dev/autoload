@@ -1,0 +1,27 @@
+"""Bind the add-on's Android plugin to the product's Godot Java API."""
+
+load("@rules_android//rules:rules.bzl", "android_library")
+
+def _plugin(name, visibility, godot_api):
+    android_library(
+        name = name,
+        srcs = [Label(":dev/autoload/{{module}}/{{addon}}/{{class}}Plugin.java")],
+        custom_package = "dev.autoload.{{module}}.{{addon}}",
+        exports_manifest = 1,
+        manifest = Label(":AndroidManifest.xml"),
+        proguard_specs = [Label(":consumer-rules.pro")],
+        target_compatible_with = [Label("@platforms//os:android")],
+        visibility = visibility,
+        deps = [godot_api],
+    )
+
+{{extension}}_android_plugin = macro(
+    doc = "Package the Android plugin with a native Android product.",
+    attrs = {
+        "godot_api": attr.label(
+            doc = "The target supplying the product's Godot Java API.",
+            mandatory = True,
+        ),
+    },
+    implementation = _plugin,
+)

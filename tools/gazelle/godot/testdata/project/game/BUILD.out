@@ -1,15 +1,16 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_project", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_import", "godot_project")
 
 godot_project(
     name = "game",
-    project_file = "project.godot",
+    config = "project.godot",
     visibility = ["//game:__subpackages__"],
+    deps = ["//game/main"],
 )
 
-godot_resources(
+godot_import(
     name = "icon",
-    srcs = [
-        "icon.svg",
-        "icon.svg.import",
-    ],
+    srcs = ["icon.svg"],
+    editor = "@stock//:editor",
+    inputs = ["icon.svg.import"],
+    visibility = ["//game:__subpackages__"],
 )

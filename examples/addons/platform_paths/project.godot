@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Platform Paths"
+run/main_scene="res://main/paths_demo.tscn"
 
 [platform_paths]
 application_id="org.example.platformpaths"

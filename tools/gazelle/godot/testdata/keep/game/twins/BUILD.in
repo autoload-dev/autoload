@@ -1,5 +1,5 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
+load("//:fixture_rules.bzl", "godot_extension", "godot_extension_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 cc_library(
@@ -33,7 +33,7 @@ godot_extension(
     }),
 )
 
-godot_resources(
+godot_content(
     name = "both",
     srcs = ["both/both.gd"],
     prefix = "twins",
@@ -43,7 +43,7 @@ godot_resources(
     ],
 )
 
-godot_resources(
+godot_content(
     name = "twins",
     srcs = ["twins.gd"],
     prefix = "twins",

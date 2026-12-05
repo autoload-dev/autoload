@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "native_counter_init"
+compatibility_minimum = "4.7.2"
+
+[libraries]
+android = "libcounter.so"
+linux.editor = "libcounter_editor.so"
+macos.editor = "libcounter_editor.dylib"

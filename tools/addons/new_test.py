@@ -1,5 +1,6 @@
 """The generator writes a module, or one add-on into a module, with derived names."""
 
+import json
 import unittest
 from pathlib import Path
 
@@ -50,9 +51,27 @@ class GenerateTest(RepositoryTestCase):
         self.assertEqual(
             self.read("widget/.bazelversion"), (self.root / ".bazelversion").read_text()
         )
+        self.assertIn("cpp.require(\n    classes = [", self.read("widget/MODULE.bazel"))
+        self.assertIn(
+            'bazel_dep(name = "autoload_rules_godot", version = "0.2.0")',
+            self.read("widget/bcr/smoke/MODULE.bazel"),
+        )
         build = self.read("widget/widget/BUILD.bazel")
-        self.assertIn('name = "widget_extension"', build)
-        self.assertIn("//widget/native/backends/android:plugin", build)
+        self.assertIn('name = "shared_binding"', build)
+        self.assertIn('name = "ios_binding"', build)
+        self.assertIn("entry_symbol = _ENTRY_SYMBOL", build)
+        self.assertIn(
+            'entry_symbol = "widget_extension_init"',
+            self.read("widget/widget/widget_extension.gdextension"),
+        )
+        self.assertIn(
+            "widget_extension_android_plugin = macro(",
+            self.read("widget/widget/native/backends/android/plugin.bzl"),
+        )
+        self.assertIn(
+            'bazel_dep(name = "autoload_rules_godot", version = "0.2.0")',
+            self.read("widget/MODULE.bazel"),
+        )
         self.assertIn(
             "class Widget : public godot::Object",
             self.read("widget/widget/native/widget.h"),
@@ -64,6 +83,11 @@ class GenerateTest(RepositoryTestCase):
         uid = (examples / "main/demo.gd.uid").read_text().strip()
         self.assertRegex(uid, r"^uid://[a-z0-9]+$")
         self.assertIn(f'uid="{uid}" path="res://main/demo.gd"', scene)
+        metadata = self.root / ".bcr/addons/widget/metadata.template.json"
+        self.assertEqual(
+            ["github:autoload-dev/autoload"],
+            json.loads(metadata.read_text())["repository"],
+        )
         source = (self.root / ".bcr/addons/widget/source.template.json").read_text()
         self.assertIn('"strip_prefix": "autoload_widget-{VERSION}"', source)
         self.assertIn(
@@ -90,7 +114,8 @@ class GenerateTest(RepositoryTestCase):
         self.assertEqual(self.read("firebase/MODULE.bazel"), module)
         self.assertTrue(all("firebase/analytics/" in path.as_posix() for path in written))
         self.assertIn(
-            'name = "firebase_analytics"', self.read("firebase/analytics/BUILD.bazel")
+            'descriptor = "firebase_analytics.gdextension"',
+            self.read("firebase/analytics/BUILD.bazel"),
         )
 
     def test_a_module_that_is_not_released_gets_no_registry_templates(self) -> None:
@@ -119,6 +144,29 @@ class SharedFilesTest(RepositoryTestCase):
         self.assertNotIn(Path("addons/widget/MODULE.bazel"), shared)
         for path, text in shared.items():
             self.assertEqual(text, (self.root / path).read_text(), path)
+
+    def test_each_local_entry_point_imports_only_its_declared_rulesets(self) -> None:
+        generate("widget", root=self.root)
+        module = self.root / "addons/widget"
+        regular = 'bazel_dep(name = "autoload_rules_godot")\n'
+        development = 'bazel_dep(name = "autoload_rules_godot", dev_dependency = True)\n'
+        for addon_dep, smoke_dep, addon_override, smoke_override in (
+            (regular, "", True, True),
+            (development, "", True, False),
+            ("", regular, False, True),
+        ):
+            with self.subTest(addon=addon_dep, smoke=smoke_dep):
+                (module / "MODULE.bazel").write_text(addon_dep)
+                (module / "bcr/smoke/MODULE.bazel").write_text(smoke_dep)
+                shared = shared_files("widget", self.root)
+                addon = shared[Path("addons/widget/.bazelrc")]
+                smoke = shared[Path("addons/widget/bcr/smoke/.bazelrc")]
+                self.assertEqual(
+                    addon_override, "module.autoload_rules_godot.bazelrc" in addon
+                )
+                self.assertEqual(
+                    smoke_override, "bcr.autoload_rules_godot.bazelrc" in smoke
+                )
 
     def test_every_module_carries_the_repository_license(self) -> None:
         generate("widget", root=self.root)

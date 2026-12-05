@@ -1,0 +1,42 @@
+# Source archives for the product engines and the patched-engine scenario.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "godot_stock_source",
+    build_file = "//examples/engines/stock:source.BUILD.bazel",
+    dev_dependency = True,
+    sha256 = "e954996374cbd1cb5d72e0e3781cc537408e6ce73b010b12c6c2f308a820690a",
+    strip_prefix = "godot-4.7.2-stable",
+    type = "tar.gz",
+    urls = ["https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/4.7.2-stable"],
+)
+
+_PATCH = ["//e2e/rules_godot/patched_engine/engines/patched/patches:engine-name.patch"]
+
+_SOURCE_BUILD = "//examples/engines/stock:source.BUILD.bazel"
+
+# A fixed snapshot from the 4.7 maintenance branch, whose version.py names 4.7.3-rc.
+http_archive(
+    name = "godot_patched_snapshot_source",
+    build_file = _SOURCE_BUILD,
+    dev_dependency = True,
+    patch_args = ["-p1"],
+    patches = _PATCH,
+    sha256 = "90ef5ad9f4c59750004813813534527eb3f82f1975789fb5b79b609fe841beb8",
+    strip_prefix = "godot-2ea68c77c3157c95793987569dc44662fe4f83cf",
+    type = "tar.gz",
+    urls = ["https://github.com/godotengine/godot/archive/2ea68c77c3157c95793987569dc44662fe4f83cf.tar.gz"],
+)
+
+# The 4.8 beta archive keeps the unnumbered beta in version.py.
+http_archive(
+    name = "godot_patched_beta_source",
+    build_file = _SOURCE_BUILD,
+    dev_dependency = True,
+    patch_args = ["-p1"],
+    patches = _PATCH,
+    sha256 = "6d49c02e438935e49a12231d857b2b56131948b004d5b668bf295c9bc3b2281c",
+    strip_prefix = "godot-4.8-beta1",
+    type = "tar.xz",
+    urls = ["https://github.com/godotengine/godot-builds/releases/download/4.8-beta1/godot-4.8-beta1.tar.xz"],
+)

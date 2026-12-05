@@ -1,27 +1,43 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_metadata_sync", "godot_project")
+# gazelle:godot_extension disabled
+
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_project")
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary", "native_test")
 
 package(default_testonly = True)
 
 godot_project(
     name = "sqlite",
-    project_file = "project.godot",
     visibility = ["//e2e/addons/sqlite:__subpackages__"],
+    deps = [
+        "//e2e/addons/sqlite/database:suites",
+        "@autoload_gdunit//gdunit",
+        "@autoload_sqlite//sqlite:content",
+    ],
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = ["@autoload_sqlite//sqlite:shared_binding"],
     project = ":sqlite",
-    deps = [
-        "//e2e/addons/sqlite/database:suites",
+)
+
+native_binary(
+    name = "update",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "write",
     ],
 )
 
-godot_metadata_sync(
-    name = "update",
+native_test(
+    name = "update_test",
     size = "small",
-    project = ":sqlite",
-    tags = ["godot_process"],
-    deps = [
-        "//e2e/addons/sqlite/database:suites",
+    src = ":edit",
+    args = [
+        "--sidecars",
+        "check",
     ],
+    tags = ["godot_process"],
 )

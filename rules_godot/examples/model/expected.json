@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "marker": "user://mesh.json",
+  "equals": {
+    "shared_model": true,
+    "left_vertices": 24,
+    "right_vertices": 24
+  }
+}

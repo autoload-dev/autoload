@@ -1,31 +1,33 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_addon")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_extension_binding", "godot_gdextension")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
-# Google Analytics for Firebase: the FirebaseAnalytics class. It needs Firebase Core, whose
-# autoload initializes the default app before game code runs.
-godot_addon(
+_ENTRY_SYMBOL = "firebase_analytics_init"
+
+godot_content(
     name = "analytics",
-    directory = "addons/firebase_analytics",
     visibility = ["//visibility:public"],
     deps = [
-        ":firebase_analytics",
+        ":descriptor",
         "//core",
     ],
 )
 
-# The extension's code; its entry symbol registers every class, so the link keeps it all.
-# The editor and desktop runs use the unsupported backend, so editor builds never fetch the
-# SDKs.
+godot_gdextension(
+    name = "descriptor",
+    descriptor = "firebase_analytics.gdextension",
+    entry_symbol = _ENTRY_SYMBOL,
+    path = "res://addons/firebase_analytics/firebase_analytics.gdextension",
+)
+
 cc_library(
     name = "firebase_analytics_code",
     srcs = ["//analytics/native:registration"],
     # Built through the extension, in its configuration, not by wildcard builds.
     tags = ["manual"],
     deps = ["//analytics/native"] + select({
-        "@autoload_rules_godot//godot:tool": ["//analytics/native/backends/unsupported"],
         "@platforms//os:ios": ["//analytics/native/backends/apple"],
         "@platforms//os:android": ["//analytics/native/backends/android"],
         "//conditions:default": ["//analytics/native/backends/unsupported"],
@@ -34,29 +36,53 @@ cc_library(
 
 # The library name is unique across all add-ons and applications: on iOS it names the
 # framework.
-godot_extension_library(
-    name = "firebase_analytics_library",
-    entry_symbol = "firebase_analytics_init",
-    library_name = "firebase_analytics",
-    # Built through the extension, in its configuration, not by wildcard builds.
+
+cc_binary(
+    name = "libfirebase_analytics.so",
+    additional_linker_inputs = ["exports.lds"],
+    linkopts = [
+        "-Wl,--undefined=" + _ENTRY_SYMBOL,
+        "-Wl,--version-script,$(execpath exports.lds)",
+    ],
+    linkshared = True,
+    linkstatic = True,
     tags = ["manual"],
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
     deps = [":firebase_analytics_code"],
 )
 
-godot_extension(
-    name = "firebase_analytics",
-    library = select({
-        "@platforms//os:android": ":firebase_analytics_library",
-        "@platforms//os:ios": ":firebase_analytics_library",
-        "@platforms//os:linux": ":firebase_analytics_library",
-        "@platforms//os:osx": ":firebase_analytics_library",
-        # Elsewhere, such as on the web, the extension has no library, which applications
-        # report.
-        "//conditions:default": None,
+cc_binary(
+    name = "libfirebase_analytics.dylib",
+    linkopts = [
+        "-Wl,-u,_" + _ENTRY_SYMBOL,
+        "-Wl,-exported_symbol,_" + _ENTRY_SYMBOL,
+    ],
+    linkshared = True,
+    linkstatic = True,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//visibility:public"],
+    deps = [":firebase_analytics_code"],
+)
+
+godot_extension_binding(
+    name = "shared_binding",
+    extension = ":descriptor",
+    mode = "shared",
+    native = select({
+        "@platforms//os:macos": ":libfirebase_analytics.dylib",
+        "//conditions:default": ":libfirebase_analytics.so",
     }),
-    platform_deps = select({
-        "@platforms//os:android": ["//analytics/native/backends/android:plugin"],
-        "//conditions:default": [],
+    tags = ["manual"],
+    target_compatible_with = select({
+        "@platforms//os:android": [],
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
     }),
-    resource_path = "addons/firebase_analytics/firebase_analytics.gdextension",
+    visibility = ["//visibility:public"],
 )

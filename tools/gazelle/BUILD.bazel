@@ -1,9 +1,8 @@
 load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
-load("@rules_multirun//:defs.bzl", "multirun")
 
 # Gazelle with the languages this repository generates BUILD declarations with: `starlark`,
 # the bzl_library targets of bazel_skylib's plugin, which this module patches (MODULE.bazel),
-# and `godot`, the Godot projects, resources and GdUnit tests of the examples and the
+# and `godot`, the Godot projects, content and imports of the examples and the
 # consumer scenarios (godot/, docs/internal/gazelle.md).
 gazelle_binary(
     name = "gazelle_binary",
@@ -13,24 +12,13 @@ gazelle_binary(
     ],
 )
 
-# Each run names its repository root and its language; Gazelle's exclusions apply to every
-# language of a run. The ruleset's root BUILD file holds its directives, and its bzl_library
-# targets leave out its white-box tests' modules. The Godot language runs in the root module
-# over the Godot projects there; the root BUILD file holds its directives.
-# `bazel run //tools/gazelle:<run>` updates a run's BUILD files, `<run>_check` fails with the
-# diff where one differs from what Gazelle generates; `update` and `check` do so for every run.
+# The Godot language runs over the root module's projects. The root BUILD file holds its
+# directives, and update and check are the fix and diff entry points.
 _ROOT = [
     "-repo_root=.",
     "-lang=godot",
     "examples",
     "e2e",
-]
-
-_RULES_GODOT = [
-    "-repo_root=rules_godot",
-    "-lang=starlark",
-    "-exclude=**/tests",
-    "rules_godot",
 ]
 
 gazelle(
@@ -47,36 +35,12 @@ gazelle(
     mode = "diff",
 )
 
-gazelle(
-    name = "rules_godot",
-    args = _RULES_GODOT,
-    gazelle = ":gazelle_binary",
-    mode = "fix",
-)
-
-gazelle(
-    name = "rules_godot_check",
-    args = _RULES_GODOT,
-    gazelle = ":gazelle_binary",
-    mode = "diff",
-)
-
-# Updates run one after another, since runs may write the same BUILD files.
-multirun(
+alias(
     name = "update",
-    commands = [
-        ":root",
-        ":rules_godot",
-    ],
+    actual = ":root",
 )
 
-# The checks only read, so they run at once with their output kept apart.
-multirun(
+alias(
     name = "check",
-    buffer_output = True,
-    commands = [
-        ":root_check",
-        ":rules_godot_check",
-    ],
-    jobs = 0,
+    actual = ":root_check",
 )

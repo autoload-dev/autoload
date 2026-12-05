@@ -1,6 +1,6 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_import")
 
-godot_resources(
+godot_content(
     name = "components_courier",
     srcs = [
         "components/courier/courier.gd",
@@ -8,10 +8,11 @@ godot_resources(
         "components/courier/courier.tscn",
     ],
     prefix = "main",
+    visibility = ["//game:__subpackages__"],
     deps = ["//game/main/shared"],
 )
 
-godot_resources(
+godot_content(
     name = "main",
     srcs = [
         "game.gd",
@@ -21,6 +22,7 @@ godot_resources(
         "greeting.dart.uid",
     ],
     prefix = "main",
+    visibility = ["//game:__subpackages__"],
     deps = [
         ":sky",
         "//addons/dart_lang",
@@ -30,11 +32,11 @@ godot_resources(
     ],
 )
 
-godot_resources(
+godot_import(
     name = "sky",
-    srcs = [
-        "sky.png",
-        "sky.png.import",
-    ],
+    srcs = ["sky.png"],
+    editor = "@stock//:editor",
+    inputs = ["sky.png.import"],
     prefix = "main",
+    visibility = ["//game:__subpackages__"],
 )

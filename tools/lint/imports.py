@@ -2,9 +2,9 @@
 The file lint's import-linter run: the layering contracts of a module's Python packages.
 
 `imports.py <file>...` checks, for each Python file given, the contracts of the nearest
-`layers.ini` in its directory or above it within its Bazel module, and each `layers.ini` given, such as
-rules_godot/tools/layers.ini, over the packages in the module's directory. A contract concerns
-the import graph, not one file, so each contracts file is checked once, whole. Each broken
+`layers.ini` in its directory or above it within its Bazel module, and each `layers.ini` given, over
+the packages in the module's directory. A contract concerns the import graph, not one file,
+so each contracts file is checked once, whole. Each broken
 chain of imports prints the import that completes it, `<path>:<line>: imports <module>, which
 the contract '<name>' forbids`.
 """

@@ -1,10 +1,39 @@
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@bazel_skylib//rules:native_binary.bzl", "native_test")
 
 package(default_testonly = True)
 
-godot_resources(
+native_test(
+    name = "sidecars_test",
+    size = "small",
+    src = "//examples/petri:edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
+)
+
+native_test(
+    name = "test_sidecars_test",
+    size = "small",
+    src = "//examples/petri:test_edit",
+    args = [
+        "--sidecars",
+        "check",
+    ],
+    tags = [
+        "godot_process",
+        "source_engine",
+    ],
+)
+
+godot_content(
     name = "suites",
     srcs = [
         "DishTest.gd",
@@ -19,9 +48,9 @@ godot_resources(
     prefix = "tests",
     visibility = ["//examples/petri:__pkg__"],
     deps = [
-        "//examples/petri/main",
-        "//examples/petri/main/dish",
-        "//examples/petri/main/hud",
+        "//examples/petri/main:content",
+        "//examples/petri/main/dish:content",
+        "//examples/petri/main/hud:content",
         "@autoload_gdunit//gdunit",
     ],
 )
@@ -29,8 +58,14 @@ godot_resources(
 gdunit_test(
     name = "tests",
     size = "small",
-    engine = "simulation",
+    editor = "//examples/engines/simulation:editor",
     project = "//examples/petri",
+    suite_paths = [
+        "res://tests/DishTest.gd",
+        "res://tests/FieldTest.gd",
+        "res://tests/LayoutTest.gd",
+        "res://tests/SceneTest.gd",
+    ],
     suites = [":suites"],
     tags = [
         # Its editor and engine are built from source: the Source engine workflow runs it.
@@ -38,8 +73,7 @@ gdunit_test(
     ],
 )
 
-# `godot_app` tags its targets `manual`: only this test builds the desktop application.
-# Its engine is built from source: the Source engine workflow runs it.
+# The Source engine workflow builds the desktop product through this test.
 build_test(
     name = "app_build_test",
     size = "small",
@@ -47,5 +81,5 @@ build_test(
         "godot_process",
         "source_engine",
     ],
-    targets = ["//examples/petri:app"],
+    targets = ["//examples/petri:desktop_app"],
 )

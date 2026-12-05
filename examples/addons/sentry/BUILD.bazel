@@ -1,82 +1,74 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
-load(
-    "@autoload_rules_godot//godot:defs.bzl",
-    "godot_editor",
-    "godot_metadata_sync",
-    "godot_pack",
-    "godot_project",
-    "godot_run",
-)
-load("//examples:releases.bzl", "android_release", "ios_release")
+# gazelle:godot_extension disabled
+load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")
+load("//examples/engines/stock:android_app.bzl", "stock_android_app")
+load("//examples/engines/stock:macos_app.bzl", "stock_macos_app")
 
 package(default_visibility = ["//visibility:public"])
 
 godot_project(
     name = "sentry",
-    main_scene = "main/demo.tscn",
-    project_file = "project.godot",
+    deps = ["//examples/addons/sentry/main"],
 )
 
 godot_pack(
     name = "pack",
+    extensions = ["@autoload_sentry//sentry:debug_binding"],
     project = ":sentry",
-    deps = ["//examples/addons/sentry/main"],
-)
-
-godot_run(
-    name = "run",
-    headless = False,
-    pack = ":pack",
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
+    extensions = [
+        "@autoload_sentry//sentry:debug_binding",
+    ],
     project = ":sentry",
-    deps = ["//examples/addons/sentry/main"],
 )
 
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":sentry",
-    tags = ["godot_process"],
-    deps = ["//examples/addons/sentry/main"],
+godot_linux_distribution(
+    name = "linux_app",
+    extensions = [
+        "@autoload_sentry//sentry:release_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-godot_app(
-    name = "app",
-    application_id = "dev.autoload.examples.sentry",
-    # A device build needs a provisioning profile for the application id. Put yours at
-    # examples/addons/sentry/signing/sentry.mobileprovision (gitignored) and build with
-    # --define=ios_signing=local, e.g. via `build:ios --define=ios_signing=local` in user.bazelrc.
-    ios_provisioning_profile = select({
-        ":local_ios_signing": "//examples/addons/sentry:provisioning_profile",
-        "//conditions:default": None,
-    }),
+# Keep the release extension and its @loader_path dependency at the bundle's Frameworks root.
+genrule(
+    name = "sentry_macos_libraries",
+    srcs = [
+        "@autoload_sentry//sentry:macos_release",
+        "@autoload_sentry//sentry:macos_sdk",
+    ],
+    outs = [
+        "libSentry.dylib",
+        "libsentry.macos.release.dylib",
+    ],
+    cmd = """
+      cp "$(execpath @autoload_sentry//sentry:macos_release)" "$(RULEDIR)/libsentry.macos.release.dylib"
+      cp "$(execpath @autoload_sentry//sentry:macos_sdk)" "$(RULEDIR)/libSentry.dylib"
+    """,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+stock_macos_app(
+    name = "macos_app",
+    additional_contents = {
+        ":sentry_macos_libraries": "Frameworks",
+    },
+    bundle_id = "dev.autoload.examples.sentry",
     pack = ":pack",
 )
 
-config_setting(
-    name = "local_ios_signing",
-    define_values = {"ios_signing": "local"},
-)
-
-# The local, gitignored iOS provisioning profile of the example applications. Empty without
-# one; only device builds with --define=ios_signing=local select it.
-filegroup(
-    name = "provisioning_profile",
-    srcs = glob(
-        ["signing/sentry*.mobileprovision"],
-        allow_empty = True,
-    ),
-)
-
-android_release(
-    name = "android_release",
-    app = ":app",
-)
-
-ios_release(
-    name = "ios_release",
-    app = ":app",
+stock_android_app(
+    name = "android",
+    application_id = "dev.autoload.examples.sentry",
+    display_name = "Sentry",
+    extensions = ["@autoload_sentry//sentry:release_binding"],
+    pack = ":pack",
+    plugins = ["@autoload_sentry//sentry:android_plugin_release"],
 )

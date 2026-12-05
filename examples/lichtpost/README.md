@@ -7,48 +7,100 @@ Press **Space** or tap the playfield to jump; hold briefly to jump higher.
 Avoid gaps and striped pipes. **Esc** or **Pause** pauses the run. After a fall
 or delivery, retry the same route or choose **New route**.
 
-Choose **Options** to mute sound or reduce motion. Options and your best score
-are saved locally. Reduced motion removes shake, particle bursts and bouncing
-animation while keeping the same controls and route.
+Choose **Options** to mute sound or reduce motion. Reduced motion removes shake,
+particle bursts and bouncing animation while keeping the same controls and route.
 
-Run these commands from the repository root on macOS or Linux:
+Run these commands from the repository root on macOS or Linux with
+[Bazelisk and a host C/C++ toolchain](../README.md#getting-started):
 
-1. `bazel run //examples/lichtpost:run` opens the game. Choose **Let's go** to play.
-2. `bazel run //examples/lichtpost:edit` opens the project in Godot for editing.
-   Use `bazel run //examples/lichtpost:test_edit` for the test context with GdUnit and suites.
-3. `bazel run //examples/lichtpost:update` writes missing metadata into the checkout:
-   sidecars beside their source files, node IDs and resource UIDs into scenes. Use `bazel run //examples/lichtpost:test_update`
-   for the test sources in `tests/`.
-4. `bazel test //examples/lichtpost/tests` validates the production and test GDScript the
-   suites use and runs the gameplay and input suites. All should pass.
-5. `bazel build //examples/lichtpost:pack` exports the production PCK.
-6. `bazel build //examples/lichtpost:app --@autoload_rules_godot//godot:macos_signing=adhoc` on macOS or
-   `bazel build //examples/lichtpost:app` on Linux builds a desktop app for the host using the
-   prebuilt Godot runtime. Find its bundle and archive under `bazel-bin/`.
+1. `bazel run //examples/lichtpost:edit -- --game` previews the game. Choose **Let's go** to play.
+   Options and best scores persist for the current Git branch, or in this workspace
+   when there is no named branch. Add `--state-scope=session` for a fresh run or
+   `--state-scope=global` to use the normal Godot save directory. See
+   [Godot state scopes](../../rules_godot/docs/editor.md#choose-where-godot-stores-saves-and-editor-settings).
+2. `bazel run //examples/lichtpost:edit` opens Godot for live editing. Saving
+   in Godot updates the worktree. When you save a declared file in VS Code,
+   switch back to Godot to see the change. New scenes and scripts land under
+   `examples/lichtpost/`. Declare them in Bazel before the next build.
+   Use `bazel run //examples/lichtpost:test_edit` to inspect GdUnit and the
+   suites. Keep test-only plugin settings out of the shared `project.godot`.
+3. `bazel run //examples/lichtpost:edit -- --sidecars write` creates missing
+   `.uid` and `.import` files. Declare them in the BUILD packages that own
+   their sources. `bazel test //examples/lichtpost/tests:sidecars_test` checks the
+   production project. Use `:test_edit -- --sidecars write` to update the suites.
+4. `bazel test //examples/lichtpost/tests` runs the gameplay and input suites.
+   Run the replay recorder with
+   `bazel test //examples/lichtpost/tests:record --test_output=all`.
+5. `bazel build //examples/lichtpost:pack` builds the production PCK with the
+   textures and font imported by the pinned stock editor.
+6. `bazel build //examples/lichtpost:desktop_app` packages the stock release
+   runtime and the PCK. Find the macOS or Linux archive under `bazel-bin/examples/lichtpost/`.
+   `bazel run //examples/lichtpost:desktop_app` opens the packaged game.
 7. `bazel build //examples/lichtpost:slim_app` builds the same desktop app with a runtime
-   cut to what the game uses: the default engine compiles it from Godot's release sources
-   with [`runtime.gdbuild`](runtime.gdbuild), which `MODULE.bazel` registers with
-   `godot_engines.runtime_profile`. `bazel run //examples/lichtpost:update_profile`
-   derives that file from the project again after the game changes;
-   `update_profile.test` fails until it does.
+   cut to what the game uses. The `slim_runtime` target compiles Godot's release sources
+   with the checked-in [`runtime.gdbuild`](runtime.gdbuild). Use Godot's
+   Build Profile editor for intentional size reviews and commit the updated
+   file. After a profile change, start the packaged game and play a route.
+   On Linux, add `--output_groups=distribution,debug_symbols` to build both
+   the release and the matching engine DWARF archive. Keep the two
+   TAR.GZ files together for [symbolication](../../rules_godot/examples/linux/README.md#separate-debug-symbols).
 
 The host workflow needs no mobile SDK. The macOS app is ad-hoc signed for local
 use; distribution signing is a separate step. Game tests and their data live
 alongside their execution targets in `tests/`. They are not dependencies
 of the production project.
 
-For mobile packaging, use the [Android and iOS prerequisites](../../rules_godot/docs/public/platforms.md)
-and run from the repository root:
+## Android
 
-- `bazel build //examples/lichtpost:app --config=android --config=aab`
-  produces the unsigned App Bundle. Omit `--config=aab` for a signed APK.
-- `bazel build //examples/lichtpost:app --config=simulator` produces the arm64 simulator app;
-  Bazel prints its path. For device signing, follow the
-  [iOS signing guide](../../rules_godot/docs/public/platforms.md#ios).
+1. Run `aspect work android:setup` from the repository root to prepare the Android SDK.
+2. Build the APK for a local arm64 device, or build the unsigned release AAB and its
+   debug-symbol sidecar for arm64-v8a and x86_64.
 
-Replace `--config=android` with `--config=multi_abi` to request the Android distribution
-CPUs; [export platforms](../../rules_godot/docs/public/platforms.md#export-platforms) explain
-CPU selection.
+   ```sh
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:apk --config=android \
+     --android_platforms=@rules_android//:arm64-v8a
+   aspect exec -- bazel build //examples/lichtpost/mobile/android:release --config=android \
+     //examples/lichtpost/mobile/android:release_debug_symbols
+   ```
+
+3. Find `apk.apk` and `lichtpost_debug_symbols.zip` under
+   `bazel-bin/examples/lichtpost/mobile/android/`. To locate the configured release
+   AAB, run `aspect exec -- bazel cquery //examples/lichtpost/mobile/android:release --config=android --output=files`.
+   The symbol ZIP is empty because Lichtpost uses the stripped stock Godot AAR
+   and has no native extensions. The `android_release_test` in
+   `//examples/lichtpost/tests` verifies the shipped PCK and the two ELF build IDs.
+
+## iOS
+
+1. Select Xcode and build the stock x86_64 Simulator release and its dSYM.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:release \
+     //examples/lichtpost/mobile/ios:release_dsyms
+   bazel test //examples/lichtpost/tests:ios_release_test
+   ```
+
+   The test inspects the IPA and matches its executable to the dSYM by UUID.
+
+2. To build for a Simulator on Apple silicon, select the arm64 slice. Bazel builds
+   that Godot runtime from the pinned sources.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:app --config=simulator
+   ```
+
+3. To build for a device, put a provisioning profile for
+   `org.example.rulesgodot.lichtpost` at
+   `examples/lichtpost/mobile/ios/signing/lichtpost.mobileprovision` and make its
+   matching signing identity available to Xcode. Select the local profile and
+   the device slice.
+
+   ```sh
+   bazel build //examples/lichtpost/mobile/ios:app \
+     --config=ios --define=ios_signing=local
+   ```
+
+   Find `app.ipa` under `bazel-bin/examples/lichtpost/mobile/ios/`.
 
 Lichtpost plays in portrait on phones and opens a portrait window on desktop; a landscape window
 shows more of the route ahead. Mobile uses the same playfield tap and hold controls; tap **Pause**

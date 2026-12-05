@@ -1,6 +1,6 @@
 """
-The files of every module the root module overrides with a directory of the checkout, which
-the setup checks' tests declare as data and copy to their directories (checkout.py).
+The files of the checkout modules whose setup this repository owns. The setup checks' tests
+declare them as data and copy them to their directories (checkout.py).
 """
 
 load("//:addons.bzl", "ADDON_REPOSITORIES")

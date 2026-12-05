@@ -3,7 +3,7 @@
 This page owns the repository's general review, testing and verification policy. Read it
 when making or reviewing a change; the hosts and recipes are linked below.
 Agent instructions link here; public guides explain supported consumer workflows. The
-[design principles](../../rules_godot/docs/internal/principles.md) govern what a change must validate. A concrete acceptance requirement can
+[design principles](verification-architecture.md) govern what a change must validate. A concrete acceptance requirement can
 add a check; the existence of a capability, task or operating system does not require every combination.
 
 The objective is enough evidence to accept the change with the least repeated work. Select
@@ -19,7 +19,7 @@ silently claim success or build a new test framework.
 | During editing | Follow the test-first cycle below for behavior changes; use focused checks when their feedback helps the next decision | A suite after every file edit; rerunning successful checks with unchanged relevant inputs |
 | Before claiming a local change complete | Review the diff; run the smallest existing behavior check that addresses the change | Every host's tests, a clean rebuild, or a new test for every edit |
 | Before committing | Keep the pre-commit hook (`aspect bootstrap` installs it) enabled; it formats and restages the staged files, regenerates and stages the lock files and shared files they shape, lints them with the file lint and reviews the staged change's Code Health; retain relevant evidence | A second suite just because a commit is about to happen |
-| Before pushing | Keep the pre-push hook (`aspect bootstrap` installs it) enabled; it runs `aspect check` ([`.aspect/develop.axl`](../../.aspect/develop.axl)) on the pushed checkout: the formatter and the [file lint](verification-recipes.md#the-file-lint), then `bazel test --config=check --config=fast //...` in the root module and the ruleset, which lints and runs the fast tests and every check that is a Bazel target, then the checks that are no Bazel tests, since they read the whole checkout, at once: Gazelle's and the conventions tool's, and the branch's Code Health. Bazel's caches skip what the change does not reach; the formatter covers the files changed since the merge base with `origin/main` | App builds, tests tagged `godot_process`, `android` or `ios` and cache experiments in the hook |
+| Before pushing | Keep the pre-push hook (`aspect bootstrap` installs it) enabled; it runs `aspect check` ([`.aspect/develop.axl`](../../.aspect/develop.axl)) on the pushed checkout: the formatter and the [file lint](verification-recipes.md#the-file-lint), then `bazel test --config=check --config=fast --target_pattern_file=root.targets` for the root and add-on modules and `aspect work ruleset:fast` for the ruleset, then the checks that are no Bazel tests, since they read the whole checkout, at once: Gazelle's and the conventions tool's, and the branch's Code Health. Bazel's caches skip what the change does not reach; the formatter covers the files changed since the merge base with `origin/main` | App builds, tests tagged `godot_process`, `android` or `ios` and cache experiments in the hook |
 | PR/review readiness | Require CI's results, the [macOS job](verification-platforms.md#apple-hosts) included | Duplicating CI suites locally once CI is the execution environment |
 | Merging | The merge queue runs both host jobs, the macOS job included, on the result of the merge, and saves the caches later runs read; main receives that commit unchanged, with the queue's checks | A second run on main |
 | Status update, question or partial handoff | State relevant pending/failed checks if they affect the handoff | Running checks just to send a message or finish a turn |
@@ -28,9 +28,10 @@ A local completion report can say CI verification is pending. It is not a merge-
 claim. Do not wait for unrelated checks before asking a question. If no code or configuration
 changed, a read-only review does not require test execution.
 
-The fast tests are the tests of the root module and the ruleset that start no Godot process,
-their `smoke` tests included: `bazel test --config=fast //...` in each, or `aspect tests`
-([test size](verification-architecture.md#test-size)). CI runs every host's job on every run; to
+Run `aspect tests` for the root and add-on modules' fast tests, including their `smoke` tests,
+and the ruleset's fixture-independent tests. `aspect tests --tier=all` broadens the
+root and add-on selection ([test size](verification-architecture.md#test-size)). CI runs every
+host's job on every run; to
 verify one locally, run `aspect ci linux` or `aspect ci macos`, or single `aspect work`
 pieces. Do not
 repeat a successful check merely because its changes were committed.
@@ -50,7 +51,7 @@ alone does not identify the kind because tests can inspect artifacts without lau
 |---|---|---|
 | Source quality | Formatting, language/type diagnostics and repository conventions | `bazel build --config=lint` in each module, `--config=check` on any build or test, `bazel run //tools/lint:files`, `bazel run //tools/conventions` |
 | Setup validation | SDK requirements agree with consumers; the modules' shared pins agree; CI cleanup works | `bazel test //tools/android:requirements_test //tools/setup:pins_test //tools/ci:setup_action_test`, all in `aspect tests` |
-| API documentation | The registry's documentation metadata builds | `bazel test //godot/tests:bcr_docs_test` in `rules_godot/` |
+| API documentation | The standalone ruleset's API contract passes | `aspect work ruleset:fast` |
 | Analysis and focused behavior tests | Declared dependencies, error paths, build-tool behavior | `bazel test //...` in `rules_godot/` (the white-box tests), `bazel test //e2e/rules_godot/...` (the regression scenarios); individual owning Bazel test targets |
 | Source runs | GdUnit suites, native unit tests and example behavior, with the content validation of what they build | The examples' and add-on modules' test targets |
 | Artifact build | A pack, desktop app, APK/AAB or IPA can be produced for the selected target platform | The tests tagged `android` or `ios`, and desktop targets |
@@ -105,14 +106,14 @@ expand which changes need new tests: pure documentation edits, mechanical rename
 behavior-preserving moves do not by themselves require them; run the checks affected by
 changed references.
 
-Examples retain their own meaningful behavior tests under [design principle V](../../rules_godot/docs/internal/principles.md#v-examples-demonstrate-test-projects-isolate). Follow
+Examples retain their own meaningful behavior tests under [design principle V](../project-layout.md#test-ownership). Follow
 [example scope](../../examples/AGENTS.md#scope-and-design) when changing them. Do not add a
 mobile automation framework merely to complete verification.
-For tests inside an example's or user's project, read [test ownership](../../rules_godot/docs/public/project-layout.md#test-ownership).
+For tests inside an example's or user's project, read [test ownership](../project-layout.md#test-ownership).
 For the existing regression module's layout, use its [module guide](../../e2e/rules_godot/AGENTS.md).
 
 Review the diff against the user's scope and applicable AGENTS.md files; for package or target
-changes, also use the relevant [layout sections](../../rules_godot/docs/public/project-layout.md). Update rules or temporary exceptions made
+changes, also use the relevant [layout sections](../project-layout.md). Update rules or temporary exceptions made
 obsolete by the change. Check English language, example focus/public API use and documentation
 claims against the owning code. Report conflicts before implementing a conflicting decision.
 Fix findings in their source; suppression comments are for intentional exceptions with a reason.

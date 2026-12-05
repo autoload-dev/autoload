@@ -23,7 +23,10 @@ FILES = (
 
 
 RECORDS: list[Record] = [
-    {"name": "//tools:driver", "path": "rules_godot/tools/BUILD.bazel"},
+    {
+        "name": "//tools:driver",
+        "path": "rules_godot/tools/BUILD.bazel",
+    },
     {"name": "//:checks", "path": "examples/BUILD.bazel"},
     {
         "name": "//addons/sqlite/demo:run",
@@ -80,6 +83,25 @@ bazel build //path/to:target //docs/... //:consumer_snippet
             "examples/README.md": "`bazel test //:checks`",
         }
         self.assertEqual([], self.evaluate(documents, RECORDS))
+
+    def test_a_missing_explicit_ruleset_label_is_reported(self) -> None:
+        findings = self.evaluate(
+            {"README.md": "`bazel run @autoload_rules_godot//tools:missing`"},
+            RECORDS,
+        )
+        self.assertEqual(
+            [
+                (
+                    "README.md",
+                    1,
+                    (
+                        "@autoload_rules_godot//tools:missing: no rule 'missing' in "
+                        "package 'tools' of module rules_godot"
+                    ),
+                ),
+            ],
+            findings,
+        )
 
     def test_missing_targets_and_packages_are_reported_at_their_line(self) -> None:
         documents = {

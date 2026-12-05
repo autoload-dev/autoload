@@ -1,8 +1,7 @@
 # Firebase
 
 Firebase Core, Analytics and Cloud Firestore for Godot applications built with Bazel, on
-Android and iOS. Applications depend on the module and list the add-ons they use; the add-ons
-bring the Firebase SDKs.
+Android and iOS. The module provides project content, native bindings and SDK dependencies.
 
 | Add-on | Label | GDScript API | Platforms |
 | --- | --- | --- | --- |
@@ -12,8 +11,9 @@ bring the Firebase SDKs.
 
 ## Setup
 
-`MODULE.bazel` (see the [add-ons README](../README.md) for depending on a commit until the
-module is on the Bazel Central Registry):
+In `MODULE.bazel`, declare the Firebase module and Maven dependencies. Use
+the `archive_override` in the [matching release notes](https://github.com/autoload-dev/autoload/releases)
+if that version is outside your registry.
 
 ```starlark
 bazel_dep(name = "autoload_firebase", version = "0.1.0")
@@ -23,11 +23,9 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "maven",
     # The add-ons add their Android libraries to the application's Maven graph.
-    known_contributing_modules = ["autoload_firebase", "autoload_rules_godot", "protobuf"],
+    known_contributing_modules = ["autoload_firebase", "protobuf"],
     lock_file = "//third_party/maven:maven_install.json",
-    # rules_godot checks the graph against Godot's minimums, which need Gradle's resolution.
     resolver = "gradle",
-    ...
 )
 ```
 
@@ -35,6 +33,7 @@ maven.install(
 
 ```starlark
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 firebase_config(
     name = "firebase_config",
@@ -43,24 +42,24 @@ firebase_config(
     google_service_info_plist = "GoogleService-Info.plist",
 )
 
-godot_resources(
+godot_content(
     name = "main",
-    srcs = [...],
+    srcs = ["main.gd"],
     deps = ["@autoload_firebase//analytics"],
 )
-
-godot_app(
-    name = "app",
-    application_id = "com.example.game",
-    pack = ":pack",
-    # rules_godot rejects any non-empty platform_resources on desktop platforms.
-    platform_resources = select({
-        "@platforms//os:android": [":firebase_config"],
-        "@platforms//os:ios": [":firebase_config"],
-        "//conditions:default": [],
-    }),
-)
 ```
+
+Declare the Firebase autoload in `project.godot`.
+
+```ini
+[autoload]
+Firebase="*res://addons/firebase_core/firebase.gd"
+```
+
+Pass `:shared_binding` from Core and each selected Firebase service to the editor
+or Android runtime. The corresponding `firebase_<service>_android_plugin` macros
+take the application's Godot Java API. The Android product adds the resulting
+plugins and the platform resources from `:firebase_config`.
 
 GDScript:
 
@@ -82,12 +81,9 @@ for document in task.result:  # [{"id": ..., "path": ..., "data": {...}}, ...]
 
 ## Design
 
-- Each add-on is a `godot_addon` with a C++ extension (`firebase_core`, `firebase_analytics`,
-  `firebase_firestore`) whose API in `native/` is the same on every platform.
-  `native/backends/` holds one backend per platform: Android calls a Godot Android plugin in
-  Java that the extension carries in `platform_deps`, iOS calls the Firebase Apple SDK from
-  Objective-C++, and the editor and desktop platforms use the unsupported backend. Editor
-  builds never fetch an SDK.
+- Each add-on contributes a descriptor and content. Its shared binding selects
+  an Android JNI backend or a desktop stub. The native Android product adds
+  the corresponding Java plugins. The iOS backends use Objective-C++.
 - Analytics and Firestore need Core (`deps`), whose autoload `Firebase` initializes the
   default app before game code runs.
 - `FirebaseAnalytics.log_event` logs the same parameters on Android and iOS: string keys,
@@ -114,38 +110,30 @@ for document in task.result:  # [{"id": ..., "path": ..., "data": {...}}, ...]
   FirebaseFirestoreInternal, which it holds too (`header_libraries`). Firebase publishes no
   dynamic frameworks, so `third_party/ios/` links them from the static XCFrameworks and copies their
   headers, modules and privacy bundles into them.
-  The add-ons' extensions are rules_godot's default dynamic frameworks, each with its own
-  godot-cpp: an Apple backend links its product's framework, which rules_godot embeds and
-  signs in the application with the frameworks it links, once however many extensions link
-  them. Linked statically into each extension instead,
-  every extension would hold its own copy of the SDK: duplicate Objective-C classes, and
-  add-ons would not see the app Firebase Core configured.
+  Native iOS packaging still needs to embed the extensions and shared SDK
+  frameworks. Linking a copy of the Firebase SDK into every extension would
+  duplicate Objective-C classes and Firebase app state.
 - `firebase_config` (`config/`) replaces the google-services Gradle plugin: it turns
   google-services.json into Android string resources for the client of the application ID
   and checks GoogleService-Info.plist against the bundle identifier. The application passes
-  it as `platform_resources` of its `godot_app`, not as `platform_deps`.
+  the generated resources to the platform packaging rule.
 - The add-ons share one Firebase SDK and FIRApp, so they are one module with one version.
 - C++ headers are included as `firebase/<add-on>/native/...` (`include_prefix`), so they
   never clash with headers of the application or of other modules.
 
 ## Development
 
-`bazel test //...` in this directory runs the `firebase_config` tests. The example
-application in [`examples/addons/firebase/`](../../examples/addons/firebase) builds the add-ons for every platform; its headless
-test checks that they load and do nothing on desktop, and its iOS test
-(`app_embeds_firebase_frameworks_test`) that the iOS application embeds the extensions'
-frameworks and the Firebase frameworks they link. Its Firestore part talks to the
-Firebase project of the placeholder configuration unless the project setting
-`examples/firestore_emulator` names a Firestore emulator as `host:port`, such as
-`10.0.2.2:8080` from the Android emulator.
+```sh
+bazel test //examples/addons/firebase/tests:pack_build_test
+bazel run //examples/addons/firebase:edit
+```
+
+The desktop backends register the Firebase classes for editing and report the
+services unavailable. The iOS native product still needs separately embedded
+extension frameworks so each extension retains its library identity.
 
 ## Limits
 
-- **Simulator runs.** The x86_64 Simulator build of the prebuilt 4.7 engine does not run on
-  the iOS 27 Simulator, so the iOS test only builds the app and checks that it embeds each
-  Firebase framework. On a device, the example configures the default app once and starts
-  Analytics; Firebase products register with FirebaseCore when their framework loads, which
-  Godot does for all extensions before the `Firebase` autoload configures the app.
 - **Maven resolution for Android.** The gradle resolver of rules_jvm_external resolves for
   the JVM, so `MODULE.bazel` selects the Android modules of androidx.datastore and pins
   Guava's JRE flavor by hand.

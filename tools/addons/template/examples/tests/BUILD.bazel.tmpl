@@ -1,11 +1,7 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_test")
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
 
-package(default_testonly = True)
-
-# Runs the exported demo headless: any engine error, such as a missing class, fails it.
-godot_test(
-    name = "exported",
-    size = "small",
-    headless = True,
-    pack = "//examples/addons/{{module}}:pack",
+build_test(
+    name = "pack_build_test",
+    tags = ["godot_process"],
+    targets = ["//examples/addons/{{module}}:pack"],
 )

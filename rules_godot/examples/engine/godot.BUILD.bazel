@@ -1,0 +1,11 @@
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            ".github/**",
+            "bin/**",
+        ],
+    ),
+    visibility = ["//visibility:public"],
+)

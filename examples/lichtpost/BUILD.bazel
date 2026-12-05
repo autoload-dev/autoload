@@ -1,111 +1,162 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app")
+# Lichtpost keeps its authored content grouped by scene responsibility.
+# gazelle:godot_extension disabled
+
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
 load(
     "@autoload_rules_godot//godot:defs.bzl",
     "godot_editor",
-    "godot_metadata_sync",
+    "godot_engine",
+    "godot_linux_distribution",
     "godot_pack",
     "godot_project",
-    "godot_run",
-    "godot_runtime_profile",
 )
-load("//examples:releases.bzl", "android_release", "ios_release")
+load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
 
 godot_project(
     name = "lichtpost",
-    main_scene = "main/game.tscn",
-    project_file = "project.godot",
+    config = "project.godot",
+    deps = ["//examples/lichtpost/main:main_content"],
 )
 
 godot_editor(
     name = "edit",
+    editor = "@godot_stock//:editor",
     project = ":lichtpost",
-    deps = ["//examples/lichtpost/main"],
-)
-
-godot_metadata_sync(
-    name = "update",
-    size = "small",
-    project = ":lichtpost",
-    tags = ["godot_process"],
-    deps = ["//examples/lichtpost/main"],
-)
-
-# The classes and build options a smaller runtime leaves out, as Godot's detection finds them
-# in the game; `bazel run :update_profile` writes the file, `:update_profile.test` checks it.
-godot_runtime_profile(
-    name = "update_profile",
-    size = "small",
-    profile = "runtime.gdbuild",
-    project = ":lichtpost",
-    tags = ["godot_process"],
-    deps = ["//examples/lichtpost/main"],
+    tags = ["manual"],
 )
 
 godot_pack(
     name = "pack",
     project = ":lichtpost",
-    deps = ["//examples/lichtpost/main"],
 )
 
-godot_run(
-    name = "run",
-    headless = False,
+godot_linux_distribution(
+    name = "linux_app",
     pack = ":pack",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = "//examples/engines/stock:linux_template",
 )
 
-godot_app(
-    name = "app",
-    application_id = "org.example.rulesgodot.lichtpost",
-    pack = ":pack",
+genrule(
+    name = "macos_pack_resource",
+    srcs = [":pack"],
+    outs = ["macos_app_contents/game.pck"],
+    cmd = "cp $< $@",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    visibility = ["//visibility:private"],
 )
 
-# The same game with a runtime cut to what it uses: the default engine builds it from its
-# release's sources with runtime.gdbuild, which MODULE.bazel registers. Desktop only; the
-# mobile releases ship :app.
-godot_app(
-    name = "slim_app",
-    application_id = "org.example.rulesgodot.lichtpost",
-    build_profile = "runtime.gdbuild",
-    pack = ":pack",
-    # The runtime built with runtime.gdbuild is desktop-only; the web has none.
-    target_compatible_with = select({
-        "@autoload_rules_godot//godot/platforms:is_web": ["@platforms//:incompatible"],
-        "//conditions:default": [],
+macos_application(
+    name = "macos_app",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    executable_name = "game",
+    ipa_post_processor = "@autoload_rules_godot//apple:install_prebuilt_engine",
+    minimum_os_version = "12.0",
+    resources = [
+        ":macos_pack_resource",
+        "//examples/engines/stock:macos_payload",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = ["@autoload_rules_godot//apple:packaging_main"],
+)
+
+alias(
+    name = "desktop_app",
+    actual = select({
+        "@platforms//os:osx": ":macos_app",
+        "//conditions:default": ":linux_app",
     }),
+    tags = ["manual"],
+)
+
+# Omit the unused CSG and GridMap modules, which fail to build in Godot 4.7.2
+# with 3D physics disabled.
+_SLIM_RUNTIME_OPTIONS = {
+    "module_csg_enabled": "no",
+    "module_gridmap_enabled": "no",
+    "opengl3": "yes",
+}
+
+godot_engine(
+    name = "slim_runtime",
+    build_options = select({
+        "@platforms//os:linux": dict(
+            _SLIM_RUNTIME_OPTIONS,
+            debug_symbols = "yes",
+        ),
+        "//conditions:default": _SLIM_RUNTIME_OPTIONS,
+    }),
+    build_profile = "runtime.gdbuild",
+    source = "@godot_stock_source//:sources",
+    tags = ["manual"],
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:osx": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    variant = "template_release",
+    visibility = ["//visibility:private"],
+)
+
+godot_linux_distribution(
+    name = "slim_linux_app",
+    pack = ":pack",
+    split_debug_symbols = True,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    template = ":slim_runtime",
+)
+
+godot_apple_link(
+    name = "slim_macos_link",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    template = ":slim_runtime",
+    visibility = ["//visibility:private"],
+)
+
+macos_application(
+    name = "slim_macos_app",
+    bundle_id = "org.example.rulesgodot.lichtpost",
+    executable_name = "game",
+    minimum_os_version = "12.0",
+    resources = [":macos_pack_resource"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:osx"],
+    deps = [":slim_macos_link"],
+)
+
+alias(
+    name = "slim_app",
+    actual = select({
+        "@platforms//os:osx": ":slim_macos_app",
+        "//conditions:default": ":slim_linux_app",
+    }),
+    tags = ["manual"],
 )
 
 godot_project(
     name = "test_project",
-    project_file = "project.godot",
-    visibility = ["//visibility:private"],
-)
-
-godot_metadata_sync(
-    name = "test_update",
-    size = "small",
     testonly = True,
-    project = ":test_project",
-    tags = ["godot_process"],
+    config = "project.godot",
     visibility = ["//visibility:private"],
-    deps = ["//examples/lichtpost/tests:suites"],
+    deps = [
+        "//examples/lichtpost/main:main_content",
+        "//examples/lichtpost/tests:suites",
+        "@autoload_gdunit//gdunit",
+    ],
 )
 
 godot_editor(
     name = "test_edit",
     testonly = True,
+    editor = "@godot_stock//:editor",
+    plugins = ["@autoload_gdunit//gdunit:editor_plugin"],
     project = ":test_project",
-    visibility = ["//visibility:private"],
-    deps = ["//examples/lichtpost/tests:suites"],
-)
-
-android_release(
-    name = "android_release",
-    app = ":app",
-)
-
-ios_release(
-    name = "ios_release",
-    app = ":app",
+    tags = ["manual"],
 )

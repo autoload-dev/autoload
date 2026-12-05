@@ -1,0 +1,27 @@
+load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
+load("@rules_apple//apple:ios.bzl", "ios_application")
+
+godot_apple_link(
+    name = "runtime",
+    bundle_name = "Petri",
+    pack = "//examples/petri:pack",
+    tags = ["manual"],
+    template = "//examples/engines/simulation:runtime",
+)
+
+ios_application(
+    name = "app",
+    bundle_id = "org.example.rulesgodot.petri",
+    bundle_name = "Petri",
+    families = [
+        "iphone",
+        "ipad",
+    ],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "15.0",
+    tags = ["manual"],
+    deps = [
+        ":runtime",
+        "//examples/engines/ios_host:host",
+    ],
+)

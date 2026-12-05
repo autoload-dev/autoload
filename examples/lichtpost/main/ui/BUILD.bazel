@@ -1,9 +1,9 @@
-load("@autoload_rules_godot//godot:defs.bzl", "godot_resources")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 package(default_visibility = ["//examples/lichtpost:__subpackages__"])
 
-godot_resources(
-    name = "hud",
+godot_content(
+    name = "hud_content",
     srcs = [
         "hud/hud.gd",
         "hud/hud.gd.uid",
@@ -12,8 +12,8 @@ godot_resources(
     prefix = "main/ui",
 )
 
-godot_resources(
-    name = "title_dialog",
+godot_content(
+    name = "title_dialog_content",
     srcs = [
         "title_dialog/title_dialog.gd",
         "title_dialog/title_dialog.gd.uid",
@@ -22,8 +22,8 @@ godot_resources(
     prefix = "main/ui",
 )
 
-godot_resources(
-    name = "result_dialog",
+godot_content(
+    name = "result_dialog_content",
     srcs = [
         "result_dialog/result_dialog.gd",
         "result_dialog/result_dialog.gd.uid",
@@ -32,8 +32,8 @@ godot_resources(
     prefix = "main/ui",
 )
 
-godot_resources(
-    name = "options_dialog",
+godot_content(
+    name = "options_dialog_content",
     srcs = [
         "options_dialog/options_dialog.gd",
         "options_dialog/options_dialog.gd.uid",
@@ -42,8 +42,8 @@ godot_resources(
     prefix = "main/ui",
 )
 
-godot_resources(
-    name = "ui",
+godot_content(
+    name = "ui_content",
     srcs = [
         "interface/interface.gd",
         "interface/interface.gd.uid",
@@ -51,10 +51,10 @@ godot_resources(
     ],
     prefix = "main/ui",
     deps = [
-        ":hud",
-        ":options_dialog",
-        ":result_dialog",
-        ":title_dialog",
-        "//examples/lichtpost/main/shared/ui",
+        ":hud_content",
+        ":options_dialog_content",
+        ":result_dialog_content",
+        ":title_dialog_content",
+        "//examples/lichtpost/main/shared/ui:ui_content",
     ],
 )

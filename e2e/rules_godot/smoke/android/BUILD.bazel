@@ -1,38 +1,25 @@
-load("@autoload_rules_godot//godot:app.bzl", "godot_app", "godot_configured_app")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project", "godot_resources")
-load("@autoload_rules_godot//godot/extension:defs.bzl", "godot_extension", "godot_extension_library")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
+# Native extension descriptors and product dependencies are declared here.
+# gazelle:godot_extension disabled
+
+load("@autoload_app_auth//app_auth/native/backends/android:plugin.bzl", "app_auth_android_plugin")
+load("@autoload_rules_godot//android:defs.bzl", "godot_android_runtime")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_extension_binding", "godot_gdextension", "godot_pack", "godot_project")
+load("@rules_android//rules:rules.bzl", "android_application", "android_library")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//examples:android_java_deps.bzl", "GODOT_ANDROID_JAVA_DEPS")
 load("//tools/artifact_tests:android_bundle_test.bzl", "android_bundle_test")
 
-# The Android smoke path: an App Bundle whose APK packages the engine, a godot-cpp
-# extension and the pack, inspected with the public artifact test. The test is tagged
-# `android`, which CI's Linux job runs, and the other targets are manual; the bundle carries
-# its Android configuration.
+_APPLICATION_ID = "org.example.smoke.android"
 
-cc_library(
-    name = "counter_code",
-    srcs = ["native/counter.cc"],
-    tags = ["manual"],
-    deps = ["@godot_cpp"],
-)
-
-godot_extension_library(
-    name = "counter_library",
-    entry_symbol = "native_counter_init",
-    library_name = "counter",
-    tags = ["manual"],
-    deps = [":counter_code"],
-)
-
-godot_extension(
+godot_gdextension(
     name = "counter",
-    library = ":counter_library",
-    resource_path = "main/native_counter/counter.gdextension",
-    tags = ["manual"],
+    descriptor = "native/counter.gdextension",
+    entry_symbol = "native_counter_init",
+    path = "res://main/native_counter/counter.gdextension",
 )
 
-godot_resources(
-    name = "main",
+godot_project(
+    name = "android",
     srcs = [
         "main/main.gd",
         "main/main.gd.uid",
@@ -40,67 +27,136 @@ godot_resources(
         "main/native_counter/counter.gd",
         "main/native_counter/counter.gd.uid",
     ],
-    tags = ["manual"],
-    deps = [":counter"],
-)
-
-godot_project(
-    name = "android",
-    main_scene = "main/main.tscn",
-    project_file = "project.godot",
-    tags = ["manual"],
+    deps = [
+        ":counter",
+        "@autoload_app_auth//app_auth:content",
+    ],
 )
 
 godot_pack(
     name = "pack",
-    preset_settings = {"script_export_mode": "0"},
+    extensions = [
+        ":counter_editor_binding",
+        "@autoload_app_auth//app_auth:editor_binding",
+    ],
     project = ":android",
-    # The 2D counter must render on emulators without Vulkan presentation.
-    settings = {"rendering/renderer/rendering_method.mobile": '"gl_compatibility"'},
+)
+
+cc_binary(
+    name = "libcounter.so",
+    srcs = ["native/counter.cc"],
+    additional_linker_inputs = ["native/counter.lds"],
+    linkopts = ["-Wl,--version-script,$(execpath native/counter.lds)"],
+    linkshared = True,
+    linkstatic = True,
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+    deps = ["@godot_cpp"],
+)
+
+# The pack validator runs in a desktop editor and needs a host shared library.
+cc_binary(
+    name = "counter_editor_library",
+    srcs = ["native/counter.cc"],
+    linkshared = True,
+    linkstatic = True,
+    deps = ["@godot_cpp"],
+)
+
+godot_extension_binding(
+    name = "counter_editor_binding",
+    extension = ":counter",
+    mode = "shared",
+    native = ":counter_editor_library",
+)
+
+godot_extension_binding(
+    name = "counter_binding",
+    extension = ":counter",
+    mode = "shared",
+    native = ":libcounter.so",
+    tags = ["manual"],
+)
+
+godot_android_runtime(
+    name = "runtime",
+    extensions = [
+        ":counter_binding",
+        "@autoload_app_auth//app_auth:shared_binding",
+    ],
+    pack = ":pack",
+    tags = ["manual"],
+    template = "//examples/engines/stock:android_template",
+)
+
+android_library(
+    name = "host",
+    srcs = ["CounterActivity.java"],
+    tags = ["manual"],
+    deps = [":runtime"] + GODOT_ANDROID_JAVA_DEPS,
+)
+
+app_auth_android_plugin(
+    name = "app_auth_plugin",
+    godot_api = ":runtime",
+    tags = ["manual"],
+)
+
+android_application(
+    name = "bundle",
+    bundle_config_file = "BundleConfig.pb.json",
+    custom_package = _APPLICATION_ID,
+    manifest = "AndroidManifest.xml",
+    manifest_values = {
+        "appAuthRedirectScheme": _APPLICATION_ID,
+        "applicationId": _APPLICATION_ID,
+    },
+    nocompress_extensions = [".sparsepck"],
     tags = ["manual"],
     deps = [
-        ":counter",
-        ":main",
+        ":app_auth_plugin",
+        ":host",
     ],
 )
 
-godot_app(
-    name = "app",
-    application_id = "org.example.smoke.android",
-    pack = ":pack",
-    tags = ["manual"],
-)
-
-godot_configured_app(
-    name = "bundle",
-    android_format = "aab",
-    app = ":app",
-    debug_symbols = ":app.debug_symbols",
-    platform = "@autoload_rules_godot//godot/platforms:android_arm64",
-    tags = ["manual"],
+platform(
+    name = "android_arm64",
+    constraint_values = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:android",
+    ],
 )
 
 android_bundle_test(
     name = "bundle_packages_extension_and_pack_test",
     size = "medium",
+    android_platform = ":android_arm64",
     apk_libraries = [
-        "lib/arm64-v8a/libgodot_android.so",
+        "lib/arm64-v8a/libapp_auth.so",
         "lib/arm64-v8a/libcounter.so",
+        "lib/arm64-v8a/libgodot_android.so",
     ],
-    application_id = "org.example.smoke.android",
+    application_id = _APPLICATION_ID,
     bundle = ":bundle",
     bundletool = "@bundletool//file",
-    # Classes of the engine's Maven dependencies, which the bundle's dex files define.
     classes = [
         "androidx.concurrent.futures.AbstractResolvableFuture",
         "com.google.common.util.concurrent.ListenableFuture",
+        "org.example.appauth.AppAuthAndroidPlugin",
+        "org.example.smoke.android.CounterActivity",
+        "org.godotengine.godot.GodotActivity",
     ],
+    manifest_entries = [
+        "net.openid.appauth.RedirectUriReceiverActivity",
+        "org.godotengine.plugin.v2.AppAuthAndroid",
+    ],
+    native_activity = _APPLICATION_ID + ".CounterActivity",
     pck_files = [
+        "addons/app_auth/app_auth.gdextension",
+        "main/main.gd",
         "main/native_counter/counter.gd",
         "main/native_counter/counter.gdextension",
-        "main/main.gd",
     ],
-    # Tagged android: only CI's Linux job runs it (shared.bazelrc).
     tags = [
         "android",
         "godot_process",
