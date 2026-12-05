@@ -4,7 +4,8 @@ This directory of the repository's root module teaches consumers to use the publ
 through public `@autoload_rules_godot` labels only. Applications such as Lichtpost are
 projects directly in it; `addons/<module>/` holds the example application of each add-on
 module in `addons/`, whose Godot tests live in `e2e/addons/<module>/`.
-Each example's README owns its setup, commands and visible success criteria.
+Application READMEs sit with their projects. For an add-on demo, the module's README
+in `addons/<module>/` owns its setup, commands and visible success criteria.
 
 ## Common workflows
 
@@ -21,7 +22,8 @@ runs Petri. An add-on module's example runs with the module's tests
 ([add-on guidance](../addons/AGENTS.md#tests-and-ci)).
 
 No tool names an application (no-component-names-in-tooling); its own targets and tests are
-what CI runs. For a more focused test, editor or sidecar command, read that example's README.
+what CI runs. Use the README that documents the example for focused test, editor and sidecar
+commands.
 Required timing and the evidence of each host job come from the root verification policy, not
 from the existence of these commands.
 

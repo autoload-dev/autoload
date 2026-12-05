@@ -162,8 +162,8 @@ godot_android_runtime = macro(
             providers = [GodotBindingInfo],
         ),
         "pack": attr.label(
-            configurable = False,
             doc = "Base Godot pack to validate against each configured ABI and deliver as an Android asset. For a configurable choice, reference a configurable alias.",
+            configurable = False,
             providers = [GodotPackInfo],
         ),
         "staging_exec_properties": attr.string_dict(
@@ -191,7 +191,7 @@ _android_game_pack = rule(
     attrs = {
         "assets_dir": attr.string(mandatory = True),
         "pack": attr.label(mandatory = True, providers = [GodotPackInfo]),
-        "_stage_pack": attr.label(default = "//tools:stage_mobile_pack", cfg = "exec", executable = True),
+        "_stage_pack": attr.label(default = "//autoload_rules_godot_tools:stage_mobile_pack", cfg = "exec", executable = True),
     },
 )
 
@@ -206,14 +206,18 @@ _android_game_assets = rule(
 )
 
 godot_android_assets = rule(
-    implementation = _assets,
     doc = "Stage a pack as `<name>/<assets_dir>/assets.sparsepck`. Set the Android consumer's `assets_dir` to `<name>/<assets_dir>`.",
+    implementation = _assets,
     attrs = {
-        "pack": attr.label(mandatory = True, providers = [GodotPackInfo]),
+        "pack": attr.label(
+            doc = "Base Godot pack to stage as assets.sparsepck for an Android packaging rule.",
+            mandatory = True,
+            providers = [GodotPackInfo],
+        ),
         "assets_dir": attr.string(
             default = "assets",
             doc = "Relative subdirectory under the output directory named after this target.",
         ),
-        "_stage_pack": attr.label(default = "//tools:stage_mobile_pack", cfg = "exec", executable = True),
+        "_stage_pack": attr.label(default = "//autoload_rules_godot_tools:stage_mobile_pack", cfg = "exec", executable = True),
     },
 )

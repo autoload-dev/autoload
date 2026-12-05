@@ -1,4 +1,4 @@
-"""Per-application Firebase configuration as platform resources of a godot_app."""
+"""Per-application Firebase configuration for native Android and Apple packaging."""
 
 _KINDS = {
     # The Gradle plugin writes res/values/values.xml; a distinct name keeps the file
@@ -72,18 +72,19 @@ def _firebase_config_impl(name, visibility, application_id, google_services_json
 
 firebase_config = macro(
     doc = """
-    The Firebase configuration of one application, for its `platform_resources`.
+    Generate the Firebase configuration resources for a native application.
 
-    On Android, the string resources the `com.google.gms.google-services` Gradle plugin
-    writes from `google-services.json` for the client of `application_id`. On iOS,
-    `GoogleService-Info.plist` at the bundle root, checked against `application_id`.
-    Elsewhere nothing; desktop branches of `platform_resources` still stay empty.
+    On Android, the target produces string resources from the client entry in
+    `google-services.json`. Give the containing directory to the Android host's
+    resource target. On iOS, add the generated `GoogleService-Info.plist` to the
+    application's bundle resources. Both platforms check the application ID.
+    The target has no output on desktop or when its platform's input is omitted.
     """,
     implementation = _firebase_config_impl,
     inherit_attrs = "common",
     attrs = {
         "application_id": attr.string(
-            doc = "The godot_app's application_id: Android client to pick and iOS bundle identifier to check.",
+            doc = "Android application ID or iOS bundle identifier used to select and validate the Firebase configuration.",
             mandatory = True,
             configurable = False,
         ),

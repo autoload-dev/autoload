@@ -334,7 +334,7 @@ def _test(ctx):
     c = content([project.content] + [t[GodotContentInfo] for t in ctx.attr.suites])
     return _launch(ctx, "test", c)
 
-_launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = "target")
+_launcher = attr.label(default = Label("//autoload_rules_godot_tools:editor_launcher"), executable = True, cfg = "target")
 _project = attr.label(mandatory = True, providers = [GodotProjectInfo], doc = "Project whose authoring content is staged for the session.")
 _test_exec = config.exec(exec_group = "test")
 
@@ -388,6 +388,6 @@ godot_test = rule(
             """,
         ),
         suites = attr.label_list(providers = [GodotContentInfo], mandatory = True, allow_empty = False, doc = "One or more suite content targets staged with the project's authoring files."),
-        _launcher = attr.label(default = Label("//tools:editor_launcher"), executable = True, cfg = _test_exec),
+        _launcher = attr.label(default = Label("//autoload_rules_godot_tools:editor_launcher"), executable = True, cfg = _test_exec),
     ),
 )

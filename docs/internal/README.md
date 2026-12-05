@@ -1,10 +1,8 @@
 # Internal reference
 
 These are long-lived resources for contributors and agents that cover the whole repository:
-verification, conventions, releasing, the glossary and the agent setup. The ruleset's own
-references, from its design principles to its architecture and Godot pipeline catalogue, are in
-the [ruleset's internal reference](../../rules_godot/docs/verification.md).
-Use the [public guides](../../rules_godot/README.md) for supported consumer workflows.
+verification, conventions, releasing, the glossary and the agent setup.
+Use the [public ruleset guides](../../rules_godot/README.md) for consumer workflows.
 
 | Resource | Purpose | Review when |
 |---|---|---|

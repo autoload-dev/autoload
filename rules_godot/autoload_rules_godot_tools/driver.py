@@ -59,3 +59,7 @@ def main():
         sys.exit(f"Godot {args.operation}: missing required field {error}")
     except (OSError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"Godot {args.operation}: {error}")
+
+
+if __name__ == "__main__":
+    main()

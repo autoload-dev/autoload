@@ -14,35 +14,35 @@ py_test(
     name = "editor_driver_test",
     size = "small",
     srcs = ["editor_driver_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )
 
 py_test(
     name = "editor_live_test",
     size = "small",
     srcs = ["editor_live_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )
 
 py_test(
     name = "editor_retained_test",
     size = "small",
     srcs = ["editor_retained_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )
 
 py_test(
     name = "editor_state_test",
     size = "small",
     srcs = ["editor_state_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )
 
 py_test(
     name = "engine_unit_test",
     size = "small",
     srcs = ["engine_unit_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )
 
 py_test(
@@ -65,7 +65,7 @@ py_test(
     ],
     tags = ["godot_process"],
     deps = [
-        "//tools:driver_lib",
+        "//autoload_rules_godot_tools:driver_lib",
         "@rules_python//python/runfiles",
     ],
 )
@@ -74,5 +74,5 @@ py_test(
     name = "request_validation_test",
     size = "small",
     srcs = ["request_validation_test.py"],
-    deps = ["//tools:driver_lib"],
+    deps = ["//autoload_rules_godot_tools:driver_lib"],
 )

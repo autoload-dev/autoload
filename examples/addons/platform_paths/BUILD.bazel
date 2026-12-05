@@ -1,4 +1,3 @@
-# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 load("@autoload_platform_paths//platform_paths/native/backends/android:plugin.bzl", "platform_paths_android_plugin")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_editor", "godot_linux_distribution", "godot_pack", "godot_project")

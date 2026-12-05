@@ -10,7 +10,8 @@ or delivery, retry the same route or choose **New route**.
 Choose **Options** to mute sound or reduce motion. Reduced motion removes shake,
 particle bursts and bouncing animation while keeping the same controls and route.
 
-Run these commands from the repository root on macOS or Linux:
+Run these commands from the repository root on macOS or Linux with
+[Bazelisk and a host C/C++ toolchain](../README.md#getting-started):
 
 1. `bazel run //examples/lichtpost:edit -- --game` previews the game. Choose **Let's go** to play.
    Options and best scores persist for the current Git branch, or in this workspace
@@ -51,7 +52,7 @@ of the production project.
 
 ## Android
 
-1. Set up the [Android prerequisites](../../rules_godot/examples/platforms/README.md).
+1. Run `aspect work android:setup` from the repository root to prepare the Android SDK.
 2. Build the APK for a local arm64 device, or build the unsigned release AAB and its
    debug-symbol sidecar for arm64-v8a and x86_64.
 
@@ -85,7 +86,7 @@ of the production project.
    that Godot runtime from the pinned sources.
 
    ```sh
-   bazel build //examples/lichtpost/mobile/ios:app --ios_multi_cpus=sim_arm64
+   bazel build //examples/lichtpost/mobile/ios:app --config=simulator
    ```
 
 3. To build for a device, put a provisioning profile for
@@ -96,7 +97,7 @@ of the production project.
 
    ```sh
    bazel build //examples/lichtpost/mobile/ios:app \
-     --ios_multi_cpus=arm64 --define=ios_signing=local
+     --config=ios --define=ios_signing=local
    ```
 
    Find `app.ipa` under `bazel-bin/examples/lichtpost/mobile/ios/`.

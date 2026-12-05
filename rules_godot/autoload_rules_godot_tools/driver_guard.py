@@ -1,4 +1,4 @@
-"""Negotiate schema-1 extensions before sending a request to a selected driver."""
+"""Check that the selected build driver can handle the request, then run it."""
 
 import json
 import os
@@ -68,7 +68,7 @@ def _advertised_capabilities(probe):
     return []
 
 
-def negotiate(driver, path, required, env):
+def _check_capabilities(driver, path, required, env):
     probe = subprocess.run(
         [driver, "capabilities", "--request", path],
         env=env,
@@ -99,7 +99,7 @@ def main():
     }
     required = required_capabilities(operation, request)
     if required:
-        negotiate(driver, path, required, env)
+        _check_capabilities(driver, path, required, env)
     os.execvpe(driver, [driver, operation, "--request", str(path)], env)
 
 
@@ -107,4 +107,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, TypeError) as error:
-        sys.exit(f"Godot driver negotiation: {error}")
+        sys.exit(f"Godot driver: {error}")

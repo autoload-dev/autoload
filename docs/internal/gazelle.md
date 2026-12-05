@@ -44,14 +44,10 @@ claim. Use resolve directives for manually mapped paths and references provided 
 extension and add-on modules.
 Declare the GdUnit adapter and its test targets by hand.
 
-When migrating a project, remove any identity `map_kind` directive that maps
-`godot_project` to itself at `@rules_godot//godot:defs.bzl`. Gazelle generates the project
-without that directive. Custom mappings can select a different load or rule name and must
-use the current rule's attributes. Use `config` on the existing `godot_project` and convert
-old resource declarations to literal `godot_content` or `godot_import` declarations.
-Preserve additional pack entries, such as license files, in the project's or content
-target's `runtime_deps`. Run Gazelle once to write the declarations, then use
-`//tools/gazelle:root_check` to check the result.
+Gazelle loads the rules from `@autoload_rules_godot//godot:defs.bzl`, respecting the
+module's apparent repository name. Use `map_kind` when you need a custom rule name or load
+label. The custom rule must accept the same attributes. Additional pack entries, such as
+licenses, can be declared in the project's or content target's `runtime_deps`.
 
 ## Package discovery
 
@@ -148,8 +144,7 @@ generated kinds to custom rules that accept the same attributes.
 ## Design
 
 - **Placement.** The language and the Python scanner are part of the root module. The
-  scanner owns the dependency information Gazelle needs from source files. Its lexer and
-  reference handling came from the embedded ruleset's resource scanner. The Go language uses
+  scanner extracts dependency information from source files. The Go language uses
   Gazelle's module mappings for the generated loads.
 - **Reference scanning.** As in the Gazelle plugin of rules_python, the language starts the
   scanner once on its first scan, sends one JSON line per package, reads one line back and

@@ -24,7 +24,7 @@ consumes the add-ons like an external application.
 Depend on the module's release, as its README shows:
 
 ```starlark
-bazel_dep(name = "autoload_<module>", version = "0.1.0")
+bazel_dep(name = "autoload_<module>", version = "<version>")
 ```
 
 Before a module is on the Bazel Central Registry, the release notes of its tag show the
@@ -40,8 +40,9 @@ archive_override(
 )
 ```
 
-The add-ons need a rules_godot that matches them: use an override for `autoload_rules_godot`
-at the same commit until a release has what they need.
+When pinning an add-on to an unreleased commit, use a second `archive_override` for
+`autoload_rules_godot`. Use the same URL and integrity with
+`strip_prefix = "autoload-<commit>/rules_godot"`.
 
 Every module and the third-party libraries it builds in declare their identity (PURL) and
 license as [package metadata](https://github.com/bazel-contrib/supply-chain). SBOM and
@@ -67,7 +68,8 @@ spdx(
 
 ## A new add-on
 
-`bazel run //tools/addons:new -- <module>` creates a module with one add-on, and
+From the repository root, `bazel run //tools/addons:new -- <module>` creates a module
+with one add-on, and
 `bazel run //tools/addons:new -- <module> --addon <addon>` adds an add-on to a module. Both
 write from the template in
 [tools/addons/template](../tools/addons/template), which builds on Android, iOS, the editor

@@ -1,0 +1,175 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+
+package(default_visibility = ["//visibility:public"])
+
+py_library(
+    name = "python_package",
+    srcs = ["__init__.py"],
+    # Resolve the package from the ruleset module root in any consumer.
+    imports = [".."],
+    visibility = ["//visibility:private"],
+)
+
+py_library(
+    name = "bindings",
+    srcs = [
+        "binary_data.py",
+        "bindings.py",
+        "elf.py",
+        "macho.py",
+        "native_symbols.py",
+        "pe.py",
+        "wasm.py",
+    ],
+    visibility = [
+        "//android:__pkg__",
+        "//apple:__pkg__",
+        "//tests/native_symbols:__pkg__",
+        "//web:__pkg__",
+    ],
+    deps = [":python_package"],
+)
+
+py_library(
+    name = "pack_format",
+    srcs = [
+        "pack.py",
+        "pack_inputs.py",
+        "pack_inventory.py",
+        "pack_metadata.py",
+        "pack_schema.py",
+        "pack_script.py",
+        "pack_symbols.py",
+        "pck.py",
+    ],
+    visibility = ["//tests/pack:__pkg__"],
+    deps = [":python_package"],
+)
+
+py_library(
+    name = "mobile_pack",
+    srcs = ["mobile_pack.py"],
+    visibility = [
+        "//android:__pkg__",
+        "//apple:__pkg__",
+    ],
+    deps = [":pack_format"],
+)
+
+py_binary(
+    name = "stage_mobile_pack",
+    srcs = ["mobile_pack.py"],
+    main = "mobile_pack.py",
+    visibility = [
+        "//android:__pkg__",
+        "//apple:__pkg__",
+    ],
+    deps = [":pack_format"],
+)
+
+py_library(
+    name = "godot_version",
+    srcs = ["godot_version.py"],
+    visibility = ["//visibility:private"],
+    deps = [":python_package"],
+)
+
+py_library(
+    name = "driver_lib",
+    srcs = [
+        "content_dependencies.py",
+        "content_references.py",
+        "content_validation.py",
+        "desktop.py",
+        "driver.py",
+        "editor.py",
+        "editor_adapter.py",
+        "editor_config.py",
+        "editor_edits.py",
+        "editor_env.py",
+        "editor_export.py",
+        "editor_import.py",
+        "editor_process.py",
+        "editor_state.py",
+        "editor_view.py",
+        "engine.py",
+        "engine_artifacts.py",
+        "engine_linux.py",
+        "engine_source.py",
+        "gdscript_validation.py",
+    ],
+    data = ["validate_gdscript.gd"],
+    visibility = ["//tests/tools:__pkg__"],
+    deps = [
+        ":bindings",
+        ":godot_version",
+        ":pack_format",
+    ],
+)
+
+py_binary(
+    name = "driver",
+    main_module = "autoload_rules_godot_tools.driver",
+    deps = [":driver_lib"],
+)
+
+py_binary(
+    name = "editor_launcher",
+    srcs = [
+        "editor.py",
+        "editor_adapter.py",
+        "editor_config.py",
+        "editor_edits.py",
+        "editor_env.py",
+        "editor_process.py",
+        "editor_state.py",
+        "editor_view.py",
+    ],
+    main = "editor.py",
+    deps = [
+        ":bindings",
+        ":godot_version",
+        ":pack_format",
+    ],
+)
+
+py_binary(
+    name = "product_test",
+    srcs = [
+        "desktop.py",
+    ],
+    main = "desktop.py",
+    deps = [
+        ":bindings",
+        ":godot_version",
+        ":pack_format",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+py_binary(
+    name = "linux_archive",
+    srcs = ["linux_archive.py"],
+    main = "linux_archive.py",
+    deps = [":bindings"],
+)
+
+py_binary(
+    name = "linux_split_debug",
+    srcs = ["linux_split_debug.py"],
+    main = "linux_split_debug.py",
+    visibility = ["//godot/private:__pkg__"],
+)
+
+py_binary(
+    name = "driver_guard",
+    srcs = ["driver_guard.py"],
+    main = "driver_guard.py",
+)
+
+py_binary(
+    name = "generate_cpp_bindings",
+    srcs = ["generate_cpp_bindings.py"],
+    main = "generate_cpp_bindings.py",
+    visibility = ["//godot/private:__pkg__"],
+)

@@ -145,13 +145,35 @@ def _distribution(ctx):
     return [DefaultInfo(files = depset([tree]))]
 
 godot_web_distribution = rule(
+    doc = """
+    Assemble a deployable Web directory with an index.html, Godot loader and WASM,
+    the base PCK, and any downloadable packs and GDExtension side modules.
+    Serve the directory as static files. A threaded template requires cross-origin isolation.
+    """,
     implementation = _distribution,
     attrs = {
-        "template": attr.label(mandatory = True, providers = [GodotTemplateInfo]),
-        "shell": attr.label(allow_files = True),
-        "pack": attr.label(mandatory = True, providers = [GodotPackInfo]),
-        "extensions": attr.label_list(providers = [GodotBindingInfo]),
-        "downloads": attr.label_keyed_string_dict(providers = [GodotPackInfo]),
+        "template": attr.label(
+            doc = "Web wasm32 template supplying the JavaScript loader and main WASM. Use a dlink template when the packs need a native side module.",
+            mandatory = True,
+            providers = [GodotTemplateInfo],
+        ),
+        "shell": attr.label(
+            doc = "Optional files providing one HTML entry point and any assets beneath its directory. If omitted, use the template's HTML.",
+            allow_files = True,
+        ),
+        "pack": attr.label(
+            doc = "Base pack loaded when the Web game starts.",
+            mandatory = True,
+            providers = [GodotPackInfo],
+        ),
+        "extensions": attr.label_list(
+            doc = "wasm_side_module bindings for extensions required by the base or downloadable packs, one binding per descriptor.",
+            providers = [GodotBindingInfo],
+        ),
+        "downloads": attr.label_keyed_string_dict(
+            doc = "Packs to publish at the given relative paths in the Web directory. The game loads and mounts them itself.",
+            providers = [GodotPackInfo],
+        ),
         "_assemble": attr.label(default = "//web:assemble", cfg = "exec", executable = True),
     },
 )

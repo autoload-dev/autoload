@@ -146,7 +146,7 @@ godot_cpp_bindings = rule(
             values = ["single", "double"],
         ),
         "_tool": attr.label(
-            default = Label("//tools:generate_cpp_bindings"),
+            default = Label("//autoload_rules_godot_tools:generate_cpp_bindings"),
             executable = True,
             cfg = "exec",
         ),

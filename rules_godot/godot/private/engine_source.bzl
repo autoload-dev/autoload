@@ -360,8 +360,10 @@ def _godot_engine(name, visibility, variant, **kwargs):
 godot_engine = macro(
     doc = """
     Build Godot from source for the selected target platform. The editor variant
-    is runnable and provides `GodotEditorInfo`. Template variants provide
-    `GodotTemplateInfo` for platform packaging.
+    is runnable and provides `GodotEditorInfo`. Set `args` to pass default
+    arguments to Godot when running that target with `bazel run`. The built-in
+    `args` and `output_licenses` attributes apply only to the editor variant.
+    Template variants provide `GodotTemplateInfo` for platform packaging.
     An Apple template built as a static archive carries its native link
     context in `GodotTemplateInfo.link_info`. Use `godot_apple_link` to
     expose direct `CcInfo` to the Apple application.

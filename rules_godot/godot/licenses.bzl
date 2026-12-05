@@ -107,14 +107,26 @@ def _licenses(ctx):
     return ctx.repo_metadata(reproducible = True)
 
 godot_licenses = repository_rule(
+    doc = """
+    Generate a :packages target carrying package metadata for an upstream Godot
+    release and the libraries it bundles. Pass it as data to godot_prebuilt_engine
+    so an SBOM can follow the dependency. It adds no files to a product.
+    """,
     implementation = _licenses,
-    doc = "Expose :packages for an upstream Godot release using its own license files.",
     attrs = {
-        "copyright": attr.label(mandatory = True, allow_single_file = True),
-        "license_file": attr.label(mandatory = True, allow_single_file = True),
-        "version": attr.string(
+        "copyright": attr.label(
+            doc = "COPYRIGHT.txt from the pinned Godot source archive. It supplies the bundled libraries' names, licenses and license texts.",
             mandatory = True,
+            allow_single_file = True,
+        ),
+        "license_file": attr.label(
+            doc = "LICENSE.txt from the same Godot source archive, for the engine's own license.",
+            mandatory = True,
+            allow_single_file = True,
+        ),
+        "version": attr.string(
             doc = "The nonempty version of the Godot source release that supplies the license files.",
+            mandatory = True,
         ),
     },
 )

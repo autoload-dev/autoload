@@ -168,8 +168,7 @@ def _editor_precision(request, resolve, staging):
         identity = json.loads(resolve(path).read_text(encoding="utf-8"))
         if identity.get("precision") in ("single", "double"):
             return identity["precision"]
-    # Original schema-1 inspectors do not publish precision. Query the actual
-    # editor in an isolated directory before choosing a binding.
+    # If the driver omitted precision, query the editor before choosing a binding.
     with tempfile.TemporaryDirectory(prefix="godot-precision-", dir=staging) as work:
         home = Path(work)
         subprocess.run(

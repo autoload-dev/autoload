@@ -7,9 +7,9 @@ test_suite(
         "//tests/editor:editor_lifetime_test",
         "//tests/native_symbols:descriptor_test",
         "//tests/pack:pack_test",
-        "//tools/tests:editor_unit_test",
-        "//tools/tests:engine_unit_test",
-        "//tools/tests:request_validation_test",
+        "//tests/tools:editor_unit_test",
+        "//tests/tools:engine_unit_test",
+        "//tests/tools:request_validation_test",
         "//web/tests:exception_tags_test",
     ],
 )

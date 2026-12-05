@@ -104,8 +104,16 @@ symlinks. [Bazel's repository cache notes](https://github.com/bazelbuild/bazel/d
 
 ## API documentation
 
-Update the public Starlark definitions and [API reference](../../rules_godot/docs/api.md)
-together. Run `aspect work ruleset:fast` to check the API contract in the ruleset workspace.
+Run `bazel test //tests/api:contract_test` in `rules_godot/`. The
+[contract check](../../rules_godot/tests/api/README.md) compares public rules,
+macros and providers with the reviewed surface and checks documentation on
+these entries and the stock editor extension. Read the matching
+`bazel-bin/tests/api/*.textproto` when reviewing an extracted description.
+Review the local Android definitions and their upstream inherited attributes
+in source. The godot-cpp extension and license repository rule also need
+source review because they load private dependencies of `package_metadata`.
+The release currently packages the [consumer guides](../../rules_godot/README.md)
+and annotated source.
 
 ## Generated BUILD declarations
 
@@ -305,9 +313,47 @@ no mobile automation framework or Store deployment is required.
 The standalone ruleset exercises its API, build driver and native product fixtures in
 [`rules_godot/tests/`](../../rules_godot/tests) and
 [`rules_godot/examples/`](../../rules_godot/examples).
-Use the [verification results](../../rules_godot/docs/verification.md) to choose a focused
-test. Autoload's real-project scenarios in [`e2e/rules_godot/`](../../e2e/rules_godot)
-run from the repository root.
+Use the [platform verification matrix](verification-platforms.md) to choose a focused
+test. From `rules_godot/`, run `bazel test //tests:fast` for the ruleset's API, pack, and
+tool tests that need no Godot binary or SDK. Autoload's real-project scenarios in
+[`e2e/rules_godot/`](../../e2e/rules_godot) run from the repository root.
+
+### Build driver conformance
+
+Run from the `rules_godot/` workspace. The alternate driver writes the
+conformance project's PCK independently. It delegates the other operations
+to the shipped executable after checking the request format.
+
+```sh
+bazel test //tests/driver:conformance --extra_toolchains=//tests/driver:alternate
+```
+
+On macOS, the full fixture also checks stock import, export, Linux staging and
+capability checks for a macOS link closure and an authored import sidecar.
+Use the pinned stock export templates archive for the two runtime inputs.
+
+```sh
+python3 examples/stock/prepare.py /path/to/Godot_v4.7.2-stable_export_templates.tpz
+python3 examples/linux/prepare.py /path/to/Godot_v4.7.2-stable_export_templates.tpz
+tests/driver/check.sh --spawn_strategy=local
+```
+
+The Linux staging fixture consumes the ELF as data. Use a Linux x86-64 executor
+for the fixture that distinguishes the C and C++ tools and requires a sysroot
+header.
+
+```sh
+bazel build --platforms=//tests/engine/linux:linux \
+  --extra_toolchains=//tests/engine/linux:toolchain,//tests/driver:alternate \
+  //tests/engine/linux:engine
+bazel build --platforms=//tests/engine/linux:linux \
+  --extra_toolchains=//tests/engine/linux:toolchain,//tests/driver:compatible \
+  //tests/engine/linux:engine
+bazel-bin/tests/engine/linux/engine
+```
+
+The first build fails the capability check. The second builds and runs the
+engine fixture using the declared tools and sysroot.
 
 ### A project's own add-on
 
@@ -404,6 +450,6 @@ Use `--test_env=CHROME_BIN=/path/to/chromium` to select a Chromium binary explic
 
 ### Cache reuse and invalidation
 
-Use the standalone ruleset's [graph and reproducibility checks](../../rules_godot/docs/verification.md#api-graph-and-reproducibility)
-to verify which inputs invalidate a target. Compare execution logs when the task needs the
-list of actions an edit reran. See the [verification architecture](verification-architecture.md#verifications-without-precedent).
+Use `bazel cquery` to compare configured dependencies and `bazel aquery` to compare
+action inputs. Compare execution logs when the task needs the list of actions an edit reran.
+See the [verification architecture](verification-architecture.md#verifications-without-precedent).

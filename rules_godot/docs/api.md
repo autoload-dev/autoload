@@ -1,39 +1,18 @@
 # Public Starlark API
 
-Load the rules in the first table from `@autoload_rules_godot//godot:defs.bzl`.
-All entries also accept the Bazel common attributes appropriate to their
-role. Both engine macros read `variant` during expansion. To vary
-the role by configuration, select between complete engine labels at the
-consumer.
+The [Starlark API index](api-index.md) links to the public load paths and their
+declarations. This guide explains how to compose them. The consuming BUILD
+package can use the appropriate Bazel common attributes in addition to the
+declared Godot-specific attributes.
 
-Set `args` on an editor variant to supply default arguments to its runnable
+Both engine macros read `variant` during expansion. To vary the role by
+configuration, select between complete engine labels at the consumer. Set
+`args` on an editor variant to supply default arguments to its runnable
 target. The template variants are packaging inputs.
 
-| Entry | Godot-specific attributes | Result |
-| --- | --- | --- |
-| `godot_asset_set` | **`directory`**, **`manifest`** | GodotContentInfo |
-| `godot_content` | `deps`, `prefix`, `remap`, `runtime_deps`, `srcs`, `strip_prefix` | GodotContentInfo |
-| `godot_content_profile` | `feature_tags`, `script_mode`, `texture_formats` | GodotProfileInfo |
-| `godot_linux_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `split_debug_symbols` | GodotDesktopInfo |
-| `godot_editor` | **`editor`**, **`project`**, `extensions`, `plugins` | DefaultInfo |
-| `godot_editor_plugin` | **`config`**, **`root`**, `deps`, `extensions`, `runtime_deps`, `srcs` | GodotEditorPluginInfo |
-| `godot_engine` | **`source`**, **`variant`**, `build_options`, `build_profile`, `capabilities`, `modules` | GodotEditorInfo or GodotTemplateInfo |
-| `godot_export_pack` | **`editor`**, **`preset`**, **`presets`**, **`project`**, `extensions`, `inputs`, `plugins`, `profile`, `gdscript_errors`, `indirect_deps`, `unused_deps` | GodotPackInfo |
-| `godot_extension_binding` | **`extension`**, **`mode`**, **`native`**, `companions` | GodotBindingInfo |
-| `godot_gdextension` | **`descriptor`**, **`entry_symbol`**, `path` | GodotContentInfo + GodotExtensionInfo |
-| `godot_import` | **`editor`**, **`srcs`**, `config`, `deps`, `extensions`, `inputs`, `plugins`, `prefix`, `profile`, `remap`, `requires_capabilities`, `runtime_deps`, `strip_prefix` | GodotContentInfo |
-| `godot_pack` | `against`, `deps`, `editor`, `extensions`, `profile`, `project`, `requires_capabilities`, `validation_base`, `gdscript_errors`, `indirect_deps`, `unused_deps` | GodotPackInfo |
-| `godot_pack_test` | **`app`**, **`expect`**, `pack` | TestResult |
-| `godot_prebuilt_engine` | **`artifact`**, **`variant`**, **`version`**, `capabilities`, `data` | GodotEditorInfo or GodotTemplateInfo |
-| `godot_project` | `config`, `deps`, `requires_capabilities`, `runtime_deps`, `srcs` | GodotProjectInfo |
-| `godot_test` | **`adapter`**, **`editor`**, **`project`**, **`suites`**, `extensions`, `adapter_manages_selection` | TestResult |
-| `godot_web_distribution` | **`pack`**, **`template`**, `downloads`, `extensions`, `shell` | DefaultInfo |
+## Package native applications
 
-Load from `@autoload_rules_godot//apple:defs.bzl`.
-
-| Entry | Godot-specific attributes | Result |
-| --- | --- | --- |
-| `godot_apple_link` | **`template`**, `extensions`, `pack`, `bundle_name` | CcInfo |
+Load `godot_apple_link` from `@autoload_rules_godot//apple:defs.bzl`.
 
 For an iOS game, set `pack` and `bundle_name` on `godot_apple_link`. Use the
 same bundle name on `ios_application` and include the link target in its
@@ -41,12 +20,8 @@ same bundle name on `ios_application` and include the link target in its
 resource graph. Use the app's `resources` for other files, such as a privacy
 manifest. A link-only host or macOS app can omit both attributes.
 
-Load from `@autoload_rules_godot//android:defs.bzl`.
-
-| Entry | Godot-specific attributes | Result |
-| --- | --- | --- |
-| `godot_android_assets` | **`pack`**, `assets_dir` | Files |
-| `godot_android_runtime` | **`template`**, `extensions`, `pack` | AndroidLibrary |
+Load `godot_android_runtime` and `godot_android_assets` from
+`@autoload_rules_godot//android:defs.bzl`.
 
 `godot_android_runtime` supplies the generated `aar` and forwards the standard
 `aar_import` attributes, including `deps`, `exports`, `has_lint_jar`, `package`
@@ -75,15 +50,10 @@ using `assets = [":game_assets"]` sets `assets_dir = "game_assets/assets"`.
 The APK or Android App Bundle contains the pack at `assets/assets.sparsepck`
 within its app module.
 
-Load from `@autoload_rules_godot//toolchains:defs.bzl`.
+## Build packs and choose a profile
 
-| Entry | Godot-specific attributes | Result |
-| --- | --- | --- |
-| `godot_tools_toolchain` | **`tool`**, `api_version` | ToolchainInfo |
-
-Bold attributes are required. When `godot_project` omits `config`, it uses
-`:project.godot` from the package declaring the target. An explicit `config`
-can select another settings file.
+When `godot_project` omits `config`, it uses `:project.godot` from the package
+declaring the target. An explicit `config` can select another settings file.
 
 `godot_pack` has two valid modes.
 Supply `project` for a base. Supply nonempty `deps` and `against` for a DLC.
@@ -124,11 +94,8 @@ name when its content actually differs, for example when it uses a different
 content profile. If content generation runs Godot, select the compatible
 editor on `godot_import` or `godot_export_pack`. A platform `select()` in
 content dependencies can still change the bytes produced by one pack label.
-The stock Android and Web examples shipped byte-identical copies.
-[Shared project and pack](../examples/platforms/BUILD.bazel) ·
-[Android host](../examples/platforms/android/BUILD.bazel) ·
-[Web variants](../examples/platforms/web/BUILD.bazel) ·
-[Recorded artifact digests](verification.md)
+To see the complete declarations, use `rules_godot/examples/platforms/` from the
+[Autoload source checkout](../README.md#explore-the-source-checkout).
 
 ## Resource names and product files
 
@@ -162,7 +129,8 @@ The stock Android and Web examples shipped byte-identical copies.
   Each `against` covers one base/add-on pair. An application can publish
   alternatives at different download paths. A product promising simultaneous
   mounts must qualify that combination, including runtime paths, UIDs and
-  global classes. [Two mount orders and conflict probe](../examples/stock/coexistence/README.md)
+  global classes. The source example at `rules_godot/examples/stock/coexistence/`
+  qualifies two mount orders and a conflict.
 - Each Linux distribution builds one TAR.GZ for its target ABI.
   `GodotDesktopInfo.distribution`, the default files, and the `distribution`
   output group expose the same archive. `bazel run` starts the staged tree.
@@ -171,7 +139,8 @@ The stock Android and Web examples shipped byte-identical copies.
   unrelated working directory. An optional explicit `pack` must match.
   Enable `split_debug_symbols` to ship ELF files with separate debug
   information and fetch the matching symbols via the `debug_symbols`
-  output group. [Build and use Linux debug symbols](../examples/linux/README.md#separate-debug-symbols)
+  output group. See the separate debug symbols walkthrough in
+  `rules_godot/examples/linux/README.md` in the source checkout.
 - Stock and custom macOS products use the native `macos_application`.
   It owns the bundle ID, `infoplists`, resources and signing. For stock,
   use `@autoload_rules_godot//apple:packaging_main` as a dependency and set
@@ -181,7 +150,8 @@ The stock Android and Web examples shipped byte-identical copies.
   builds, use `godot_apple_link` as a native dependency. The macOS
   `godot_pack_test` requires `pack`, unpacks `AppleBundleInfo.archive`,
   reads `CFBundleExecutable` and verifies the matching PCK in
-  `Contents/Resources` before launch. [Stock BUILD and Launch Services check](../examples/stock/README.md) · [Custom link](../examples/engine/README.md)
+  `Contents/Resources` before launch. See `rules_godot/examples/stock/` and
+  `rules_godot/examples/engine/` in the source checkout for stock and custom products.
 - With a shared extension, `companions` maps single-file targets to relative
   installation paths. The Linux host installs these alongside the primary
   library and rejects conflicting destinations. For Android, add shared
@@ -286,46 +256,32 @@ path, the subresource ID when present and the line in the script. Scripts
 available only in binary resources fall outside the check. Godot's own import
 and export errors can also prevent a pack from being produced.
 
-Build [the strict content example](../examples/strict_content/BUILD.bazel)
-with `bazel build //examples/strict_content:strict`. Its `:broken` variant
-reports all three problems and fails. `:warnings` reports them and emits a
-pack. `:type_only` and `:deps_only` show independent settings.
-The [embedded-only example](../examples/strict_content/embedded/BUILD.bazel)
-has the equivalent type-check variants for text scenes and resources.
+From `rules_godot/` in the Autoload source checkout, build the strict content
+example with `bazel build //examples/strict_content:strict`. Its `:broken`
+variant reports all three problems and fails. `:warnings` reports them and emits
+a pack. `:type_only` and `:deps_only` show independent settings. The
+`//examples/strict_content/embedded` package has the equivalent type-check
+variants for text scenes and resources.
 
-For a Gazelle-managed target, regenerate its `deps` after changing static
-references. In Autoload's `examples/` and `e2e/`, run
-`bazel run //tools/gazelle:root_check` to see the diff and
-`bazel run //tools/gazelle:root` to apply it. Use `runtime_deps` for
-intentionally shipped content and resolve ambiguous references explicitly.
-Gazelle's `# keep` preserves a manual edge during generation. The pack still
-checks that edge according to the selected severity.
+Regenerate generated `deps` after changing static references. In a
+Gazelle-managed BUILD file, `# keep` preserves a manual edge during generation.
+Use `runtime_deps` for intentionally shipped content and resolve ambiguous
+references explicitly. The pack still checks each edge according to the
+selected severity.
 
 ## Public providers
 
-Load these ten providers from `@autoload_rules_godot//godot:providers.bzl`.
-
-| Provider | Fields | Meaning |
-| --- | --- | --- |
-| `GodotBindingInfo` | `extension`, `mode`, `native`, `target_abi`, `companions` | The descriptor provider, binding mode, configured native target, ABI and companion file destinations. |
-| `GodotContentInfo` | `entries`, `manifests`, `payloads`, `authoring`, `requirements`, `profiles` | Transitive depsets of path/file/owner records, tree/manifest records, payload files, authoring originals, requirements and import profiles. |
-| `GodotDesktopInfo` | `executable`, `pack`, `runtime_files`, `distribution` | Linux launcher, pack provider, staging runfiles and the release TAR.GZ. |
-| `GodotEditorInfo` | `version`, `capabilities`, `tool`, `api_digest` | An executable FilesToRunProvider and an identity output from the actual editor API. |
-| `GodotEditorPluginInfo` | `root`, `config`, `content`, `extensions` | Plugin root, config file, content provider and native bindings. |
-| `GodotExtensionInfo` | `descriptor`, `path`, `entry_symbol` | A logical descriptor file, its absolute resource URI and native entry symbol. |
-| `GodotPackInfo` | `pck`, `inventory`, `profile`, `requirements` | PCK file, inventory file, effective profile provider and requirement depset. |
-| `GodotProfileInfo` | `script_mode`, `feature_tags`, `texture_formats` | Normalized import and script settings. |
-| `GodotProjectInfo` | `config`, `content` | Settings file and content provider. Project and transitive capability IDs are in `content.requirements`. |
-| `GodotTemplateInfo` | `version`, `variant`, `platform`, `capabilities`, `abi`, `artifacts`, `link_info` | Configured ABI, platform and product roles mapped to files. Apple engine templates with a native link contract carry CcInfo in `link_info`. Pass the template to `godot_apple_link` to obtain a target with direct CcInfo for native deps. |
+Load the provider you need from
+[`@autoload_rules_godot//godot:providers.bzl`](../godot/providers.bzl).
+Read `target[GodotPackInfo].pck` and `target[GodotPackInfo].inventory` to consume
+the pack and inventory together. A rule that accepts an Apple engine template
+can find its native link context in `GodotTemplateInfo.link_info` when supplied.
+Use `godot_apple_link` to expose that context as direct `CcInfo` for native deps.
 
 Source builds determine the actual engine version from the source bundle.
 Consequently `version` can be unset in analysis. The `engine_version` output
 group supplies the version artifact. A prebuilt product carries its pinned
 version string. An editor exposes its API identity in `editor_api`.
-
-The machine-readable contract lists attribute types, defaults and output
-roles. Its accompanying test compares the exported API to the reviewed design.
-[Contract snapshot](../tests/api/contract.json) · [API check](../tests/api/compare.py)
 
 ## C++ bindings
 

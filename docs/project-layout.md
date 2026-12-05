@@ -1,9 +1,9 @@
 # Projects, add-ons and their tests
 
 A Godot application owns its `project.godot`, the BUILD target that declares its
-`godot_project` and the content that ships with it. An add-on is a reusable module
-under `addons/<module>/`. Autoload keeps its example application in
-`examples/addons/<module>/` and its integration tests in `e2e/addons/<module>/`.
+`godot_project` and the content that ships with it. Each module under `addons/<module>/`
+provides one or more add-ons. Autoload keeps that module's examples under
+`examples/addons/<module>/` and its integration tests under `e2e/addons/<module>/`.
 
 ## BUILD files and package boundaries
 

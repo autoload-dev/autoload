@@ -6,10 +6,23 @@ def _impl(ctx):
     return [platform_common.ToolchainInfo(tool = ctx.attr.tool[DefaultInfo].files_to_run, api_version = 1, guard = ctx.attr._guard[DefaultInfo].files_to_run)]
 
 godot_tools_toolchain = rule(
+    doc = """
+    Supply a custom Godot build driver through ToolchainInfo. Wrap this target in a
+    Bazel toolchain for @autoload_rules_godot//toolchains:tools_type and register that
+    toolchain for the execution platforms which can run the driver.
+    """,
     implementation = _impl,
     attrs = {
-        "tool": attr.label(executable = True, cfg = "exec", mandatory = True),
-        "api_version": attr.int(default = 1),
-        "_guard": attr.label(default = Label("//tools:driver_guard"), executable = True, cfg = "exec"),
+        "tool": attr.label(
+            doc = "Executable implementing the build driver protocol, with its runfiles. Bazel builds it for the execution platform.",
+            executable = True,
+            cfg = "exec",
+            mandatory = True,
+        ),
+        "api_version": attr.int(
+            doc = "Driver protocol version. Only 1 is supported.",
+            default = 1,
+        ),
+        "_guard": attr.label(default = Label("//autoload_rules_godot_tools:driver_guard"), executable = True, cfg = "exec"),
     },
 )

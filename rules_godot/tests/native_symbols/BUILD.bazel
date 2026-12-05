@@ -3,5 +3,5 @@ load("@rules_python//python:defs.bzl", "py_test")
 py_test(
     name = "descriptor_test",
     srcs = ["descriptor_test.py"],
-    deps = ["//tools:bindings"],
+    deps = ["//autoload_rules_godot_tools:bindings"],
 )

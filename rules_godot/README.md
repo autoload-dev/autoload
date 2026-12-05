@@ -3,8 +3,10 @@
 Autoload's third-party Bazel module builds Godot projects as Bazel targets.
 In an application's `MODULE.bazel`, use
 `bazel_dep(name = "autoload_rules_godot", version = "<published-version>")`
-for a version available in your Bazel registry. To use a local copy, follow
-one of the local Bzlmod override examples below.
+for a version available in your Bazel registry. For a release outside the
+registry, use the matching `archive_override` from the
+[Autoload release notes](https://github.com/autoload-dev/autoload/releases).
+The checkout and archive quickstarts use a local Bzlmod override.
 
 Content producers name resources under `res://`. A base pack, an editor workspace, a framework test and each native
 product can consume the same project. An engine label selects a stock binary
@@ -12,8 +14,7 @@ or a source build with project-specific modules.
 
 ## Build a first pack
 
-Use Bazel 9.3.3. Both quickstarts resolve the ruleset from the enclosing
-directory with a local Bzlmod override.
+Use Bazel 9.3.3.
 
 ### From a source checkout
 
@@ -47,8 +48,9 @@ test after checking the pack.
 
 ### In your own project
 
-A project owns `project.godot`. The default resolves in the calling BUILD
-package. The following two targets produce a standalone PCK and its inventory.
+Put this `BUILD.bazel` beside `project.godot` in a project containing
+`main.gd`, `main.gd.uid` and `main.tscn`. Use your own project file names in
+`srcs`.
 
 ```starlark
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
@@ -57,9 +59,27 @@ godot_project(name = "game", srcs = ["main.gd", "main.gd.uid", "main.tscn"])
 godot_pack(name = "base", project = ":game")
 ```
 
+From that Bazel package, run `bazel build :base` to produce `base.pck`.
+Request the `inventory` output group with
+`bazel build :base --output_groups=+inventory` to also write
+`base.inventory.json`.
+
 A normal file dependency on `:base` sees one PCK. A typed consumer can read
 `GodotPackInfo`. A `filegroup(output_group = "inventory")` exposes the release
 inventory to other tools.
+
+### Open the project in Godot
+
+Add the [stock editor setup](docs/stock-editors.md) to `MODULE.bazel`, then add
+`godot_editor` to the existing `load()` in your BUILD file and declare the
+target below. Run `bazel run :edit` from that package.
+
+```starlark
+godot_editor(name = "edit", project = ":game", editor = "@godot_stock//:editor")
+```
+
+See the [editor guide](docs/editor.md) to run the game headlessly or manage
+local editor state.
 
 ## Explore the source checkout
 
@@ -96,7 +116,8 @@ See `examples/stock/README.md` for macOS signing and Launch Services and
 
 | Task | Example and contract |
 | --- | --- |
-| Compose content, qualify DLC or consume provider fields | [Public API](docs/api.md), `examples/stock/BUILD.bazel` |
+| Compose content, choose a profile or package DLC | [Composition guide](docs/api.md) |
+| Look up a public rule, provider, or toolchain | [Starlark API index](docs/api-index.md) |
 | Fetch an official editor without building from source | [Bzlmod setup](docs/stock-editors.md) |
 | Import with a plugin, run an export hook, edit the project or run GdUnit4/GUT | [Editor and test contracts](docs/editor.md), `examples/editor/BUILD.bazel` |
 | Compile a module into a custom Godot runtime | `examples/engine/README.md` |
@@ -104,7 +125,6 @@ See `examples/stock/README.md` for macOS signing and Launch Services and
 | Build an iOS application, Android APK/AAB or Web distribution | `examples/platforms/README.md` |
 | Use a source template with a native host | `examples/engine/ports/README.md` |
 | Supply a build toolchain | [Driver protocol and conformance fixture](docs/driver.md) |
-| Inspect the evidence and its limits | [Acceptance results](docs/verification.md) |
 
 `godot_linux_distribution` exposes one release TAR.GZ per ABI. Linux
 products support `bazel run` and their startup tests unpack the archive.
@@ -122,7 +142,6 @@ bazel query 'deps(//examples/stock:desktop, 2)'
 bazel cquery //examples/stock:base --output=files
 bazel cquery //examples/stock:released_inventory --output=files
 bazel aquery 'mnemonic("GodotPack", deps(//examples/stock:desktop))'
-bazel test //tests/api:contract_test
 ```
 
 A pack propagates its profile to its project or DLC inputs. The host → pack

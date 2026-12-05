@@ -1,4 +1,3 @@
-# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_extension disabled
 # gazelle:resolve godot res res://addons/firebase_core/firebase.gd @autoload_firebase//core
 load("@autoload_firebase//analytics/native/backends/android:plugin.bzl", "firebase_analytics_android_plugin")

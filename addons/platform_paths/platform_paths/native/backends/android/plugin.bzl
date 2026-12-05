@@ -20,7 +20,7 @@ platform_paths_android_plugin = macro(
     doc = "Package the platform paths Android plugin with the application's runtime.",
     attrs = {
         "godot_api": attr.label(configurable = False, doc = "The target supplying the application's Godot Java API.", mandatory = True),
-        "tags": attr.string_list(configurable = False),
+        "tags": attr.string_list(doc = "Bazel tags forwarded to the generated Android library.", configurable = False),
     },
     implementation = _platform_paths_android_plugin,
 )

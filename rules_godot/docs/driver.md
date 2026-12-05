@@ -23,11 +23,11 @@ toolchain(
 ```
 
 Bazel invokes the tool as `my_driver <operation> --request <file>`. The
-request is a UTF-8 JSON object with integer `schema: 1`. The table lists every
-v1 build operation. A nullable member is represented by JSON `null`.
-Readers can ignore additional members that leave the operation's semantics
-intact. Extensions that require different behavior use the compatibility
-handshake below.
+request is a UTF-8 JSON object with integer `schema: 1`. This schema identifies
+the request format for `api_version = 1`. A nullable member is represented by
+JSON `null`. Readers can ignore additional members that leave the operation's
+semantics intact. When a request needs specific behavior, the ruleset checks
+the driver's capabilities before running the operation.
 
 Filesystem paths in a request are relative to the action's execroot.
 Resource URIs begin with `res://` and name files in the staged project or in
@@ -38,32 +38,36 @@ temporary state in an action-local directory, create every requested output,
 and report errors via diagnostics and a nonzero exit status. Standard output
 and standard error are ordinary build logs.
 
-## Compatibility handshake
+## Driver capabilities
 
-`api_version` stays at 1. Six build operations form the original v1 contract.
-A driver for those operations can continue to process original v1 inputs.
-For an extended request, Bazel calls the selected executable as
-`tool capabilities --request FILE` before invoking the build operation. The
-request file is the same schema-1 file the build operation will receive.
-This read-only query prints one UTF-8 JSON object to stdout.
+Two `pack` requests can both use `schema: 1` while asking the driver to do
+different work. A request with all validation modes off can assemble the pack
+directly. A request with GDScript or dependency validation enabled requires
+`content-validation` so the driver cannot silently skip those checks.
+
+When a request needs a capability, the ruleset runs the selected executable
+as `tool capabilities --request FILE` first. The same file is passed to the
+build operation after the check. The query reads the request without writing
+outputs and prints one UTF-8 JSON object to stdout. Advertise the capabilities
+the driver implements. This example advertises support for content validation
+and authored import sidecar replacement.
 
 ```json
-{"schema": 1, "capabilities": ["export-prepared-imports", "import-sidecar-replacement", "linux-toolchain-actions", "macos-link-closure"]}
+{"schema": 1, "capabilities": ["content-validation", "import-sidecar-replacement"]}
 ```
 
-The driver can advertise any supported subset. Unknown names can be ignored.
-A legacy driver can leave the query unimplemented. If the driver fails the
-query or omits a required capability, the guard rejects the request before
-invoking the build operation. The guard bypasses the query for original
-requests.
+The ruleset ignores extra capability names. It stops before the build
+operation if the query fails or its result is missing a required capability.
+Requests that need none of the capabilities below skip the query.
 
 | Capability | Required when |
 | --- | --- |
-| `macos-link-closure` | `engine-build` requests the macOS link response file alongside the archive and executable. |
+| `content-validation` | A content request carries a `validation` object, such as a `pack` with GDScript or dependency checks enabled. |
+| `export-prepared-imports` | `export-pack` receives prepared runtime imports in `imported_manifests`. |
+| `import-sidecar-replacement` | An input entry names the `.import` sidecar of a requested root, or an input manifest entry names that sidecar or carries a `replaces` record. |
 | `linux-toolchain-actions` | `engine-build` supplies explicit C, C++ and link actions in `linux_toolchain`. |
 | `linux-toolchain-link-arguments` | The explicit Linux `LINK` action supplies an `argument_index`. |
-| `export-prepared-imports` | `export-pack` receives prepared runtime imports. |
-| `import-sidecar-replacement` | `import` sees an authored sidecar for one of its roots, or a content operation consumes a manifest containing a `replaces` record. |
+| `macos-link-closure` | `engine-build` requests the macOS link response file alongside the archive and executable. |
 
 ## Operations
 
@@ -97,7 +101,7 @@ this operation. `options` maps SCons option names to string values. Set
 derive capabilities and outputs. The profile cannot override these three options.
 `jobs` is the maximum worker count reserved for the action by Bazel's local
 scheduler. Use that budget for SCons and the Android Gradle packaging phase.
-Original requests that omit it have a budget of eight workers.
+The default budget is eight workers when the request omits `jobs`.
 `scons` is a runnable tool path. With `linux-toolchain-actions`, the
 `linux_toolchain` member carries a
 nullable `sysroot` path and a `tools` map for `CC`, `CXX` and `LINK`.
@@ -106,8 +110,7 @@ resolved C++ toolchain action. If `LINK` supplies an `argument_index`, insert
 SCons's arguments at that zero-based position in `flags`. Otherwise, append
 SCons's arguments after `flags`. Resolve these paths from the execroot before
 running SCons in the staged source directory. The nullable `compiler` member
-identifies the C tool for original v1 requests. Explicit toolchain actions
-take precedence when supplied.
+identifies the C tool when the request supplies no explicit toolchain actions.
 
 Apple engine actions use Bazel's selected Xcode and platform SDK. The executor
 resolves them to `DEVELOPER_DIR` and `SDKROOT`. Use the resolved SDK for SCons
@@ -133,9 +136,9 @@ For `inspect`, execute `binary` with its runfiles. Check the expected
 `{"schema": 1, "version": "<actual>", "sha256": "<digest>"}`. The digest is
 lowercase hex SHA-256 of the UTF-8 encoding of the parsed extension API,
 reserialized as ASCII-escaped JSON with recursively sorted keys and compact
-separators. The optional
-`precision` field comes from the actual editor API's header. The editor
-launcher measures precision separately when an original inspector omits it.
+separators. The optional `precision` field comes from the actual editor API's
+header. The editor launcher queries the editor separately when the result
+omits this field.
 
 ### Content payloads and inventories
 
@@ -195,7 +198,10 @@ For `pack`, `against` is either null (base) or the path to the released
 base inventory (DLC). Compare content profiles, preserve symbol identity and
 reject DLC collisions with released paths, UIDs or global classes. Validate
 static references against the visible namespace. Use the actual PCK bytes to
-compute its inventory hash.
+compute its inventory hash. If a `validation` object is present, apply its
+`modes` for `gdscript_errors`, `indirect_deps` and `unused_deps`. The object
+supplies the pack's owner and dependency graph, and can supply an editor, its
+identity, native bindings and a base PCK for GDScript validation.
 
 The PCK is an unencrypted Godot standalone pack for the supported engine.
 The inventory is a JSON object with these members.
@@ -238,44 +244,18 @@ Editor GUI launchers, framework test adapters, desktop startup-marker tests,
 and native Apple, Android and Web packaging have their own entry points.
 The v1 driver operations above cover the build actions they consume.
 
-## Independent conformance fixture
+## Check your driver
 
-Use ordinary Bazel toolchain resolution to build a project with an
-independent alternate PCK writer and check its actual PCK and inventory.
-
-```sh
-bazel test //tests/driver:conformance --extra_toolchains=//tests/driver:alternate
-```
-
-Prepare the pinned macOS editor and runtime, and stage the pinned Linux
-template with the [Linux example's preparation command](../examples/linux/README.md).
-The macOS host can build the Linux archive because staging consumes the
-declared ELF bytes. The archive build does not run that binary.
+Use the toolchain target declared above in your own workspace. The
+`--extra_toolchains` flag gives it priority for this invocation. Choose a
+small `godot_pack` that exercises the capabilities your driver implements.
 
 ```sh
-tests/driver/check.sh --spawn_strategy=local
+bazel build --extra_toolchains=//build:godot_driver --output_groups=+inventory //path/to:pack
+bazel aquery --extra_toolchains=//build:godot_driver 'mnemonic("GodotPack", //path/to:pack)'
 ```
 
-The original driver writes the small `pack` project using a separate PCK writer
-with no rules_godot implementation imports. For other original operations it
-validates the envelope and invokes the shipped executable as a black box. The
-script exercises real import and export products and Linux `stage`, then
-checks old-driver rejection and new-driver success for a Mac link closure and
-an import that replaces a checked-in sidecar. The newer fixture implements its
-own capability advertisement.
-
-On a Linux x86-64 executor, check N03 with the fixture that distinguishes the
-C and C++ tools and requires a sysroot header.
-
-```sh
-bazel build --platforms=//tests/engine/linux:linux \
-  --extra_toolchains=//tests/engine/linux:toolchain,//tests/driver:alternate \
-  //tests/engine/linux:engine
-bazel build --platforms=//tests/engine/linux:linux \
-  --extra_toolchains=//tests/engine/linux:toolchain,//tests/driver:compatible \
-  //tests/engine/linux:engine
-bazel-bin/tests/engine/linux/engine
-```
-
-The first build fails the capability check. The second builds and runs the
-engine fixture using the declared tools and sysroot.
+The action command line lists your executable, either directly or passed
+to the capability checker. The build should produce the PCK and its JSON
+inventory. If the driver lacks a required capability, the checker names
+it and stops before running `pack`.

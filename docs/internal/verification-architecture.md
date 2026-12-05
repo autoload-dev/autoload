@@ -97,8 +97,8 @@ code.
 
 ### Build-tool unit test
 
-- **Location**: The ruleset module, in the `tests/` subpackage of the tool's
-  package, such as `tools/tests/` or `android/tests/`.
+- **Location**: The ruleset module, in a test package such as `tests/tools/` or
+  `android/tests/`.
 - **Form**: `py_test`.
 - **Allowed dependencies**: The tool's library and test data. No Godot binary.
 - **May prove**: The tool's logic and its error messages on given inputs.
@@ -258,7 +258,7 @@ stay out of them with a small scope.
 | Rule | Statement | Enforcement | Exceptions |
 |---|---|---|---|
 | B1 | A consumer module loads and depends on public API labels only. Public API is what the [API reference](../../rules_godot/docs/api.md) documents. | Bazel load visibility on private `.bzl` files and package visibility on private targets | None |
-| B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Bazel visibility: `//godot:__subpackages__`, `//tools:__subpackages__` or load visibility | None |
+| B2 | A `tests` package of the ruleset is visible only inside the ruleset module. | Package-private Bazel visibility, visibility granted only to specific ruleset packages, or load visibility | None |
 | B3 | No module but the ruleset loads one of its `private` modules. | There are no such loads: the only private modules with public load visibility are those generated repositories load. Review keeps it so. | None |
 | C1 | No two consumer scenarios make the same claim. A smoke path exists once per platform. | Review. The claim is semantic, so no checker can compare it. | None |
 | L1 | Each test has exactly one owning module and runs wherever its tags select it. Ruleset tests run in the ruleset's `bazel test`, repository-tooling tests in the root module's. A consumer scenario that needs a mobile operating system's toolchains carries the tag `android` or `ios`. A host job does not select another host's mobile tests. | Review, and the tag filters of the configs in `shared.bazelrc`. [Host jobs and execution](verification-platforms.md#host-jobs-and-execution) describes the selection. | None |

@@ -1,4 +1,3 @@
-# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 # gazelle:godot_import_editor @godot_stock//:editor
 
 load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")

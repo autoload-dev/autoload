@@ -6,7 +6,7 @@ load("//toolchains:defs.bzl", "godot_tools_toolchain")
 py_binary(
     name = "alternate_driver",
     srcs = ["alternate_driver.py"],
-    data = ["//tools:driver"],
+    data = ["//autoload_rules_godot_tools:driver"],
     deps = ["@rules_python//python/runfiles"],
 )
 
@@ -82,7 +82,7 @@ py_binary(
         "alternate_driver.py",
         "compatible_driver.py",
     ],
-    data = ["//tools:driver"],
+    data = ["//autoload_rules_godot_tools:driver"],
     imports = ["."],
     deps = ["@rules_python//python/runfiles"],
 )

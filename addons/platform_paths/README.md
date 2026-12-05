@@ -85,7 +85,7 @@ of the other categories.
 
 ## Mobile builds
 
-After [platform setup](../../rules_godot/examples/platforms/README.md), compose the
-mobile product with the native packaging rules. Use the Android binding and plugin
-together. For iOS, pass the static binding to `godot_apple_link` for the
-selected device or simulator template.
+Use the Android binding and plugin together. For iOS, pass the static binding
+to `godot_apple_link` for the selected device or simulator template.
+See `rules_godot/examples/platforms/README.md` in the
+[Autoload source checkout](https://github.com/autoload-dev/autoload) for SDK setup.

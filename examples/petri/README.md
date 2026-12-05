@@ -6,7 +6,7 @@ rings or dividing spots. Petri shows an application on a **source-built engine w
 module**: the simulation is `GrayScottField`, a class that the `reaction_diffusion` module of
 the engine `simulation` adds, and the application packages that engine instead of the
 official build. The engine lives apart from Petri, in
-[`examples/engines/simulation/`](../engines/simulation), where any application can name it.
+[`examples/engines/simulation/`](../engines/simulation), with targets visible to Petri.
 
 ```gdscript
 var field := GrayScottField.new()
@@ -29,10 +29,12 @@ top right shows the field size, the steps per frame and the frame rate.
 
 ## Getting started
 
-Run these commands from the repository root on macOS or Linux. The checkout
-contains the ruleset. The pack imports its two fonts with the pinned stock
-Godot 4.7.2 editor. The first editor or desktop application build compiles
-its `simulation` binary and Bazel reuses it on subsequent builds.
+Run these commands from the repository root on macOS or Linux with
+[Bazelisk and a host C/C++ toolchain](../README.md#getting-started). The pinned
+stock Godot editor imports the two fonts. The first editor or pack build also
+compiles the `simulation` editor, which validates the pack's GDScript. Desktop
+packaging compiles the corresponding runtime. Bazel reuses these builds when
+their inputs stay the same.
 
 1. `bazel run //examples/petri:edit -- --game` opens the dish from sources. Tap to drop a culture.
 2. `bazel build //examples/petri:pack` writes `pack.pck` to `bazel-bin/examples/petri/`.
@@ -46,7 +48,7 @@ its `simulation` binary and Bazel reuses it on subsequent builds.
    `examples/petri/`. Declare them in Bazel before the next build. See the
    [editor workflow](../../rules_godot/docs/editor.md#editor-workflow-and-source-ownership).
 5. `bazel test //examples/petri/tests:tests` runs the field, dish, layout and scene suites
-   through the existing GdUnit adapter. `:test_edit` opens the GdUnit test context.
+   through GdUnit. `bazel run //examples/petri:test_edit` opens the GdUnit test context.
    Keep test-only plugin settings out of the shared `project.godot`.
 
 Use `bazel run //examples/petri:edit -- --sidecars write` to create missing
@@ -59,7 +61,8 @@ for the suites. `bazel test //examples/petri/tests:test_sidecars_test` checks th
 
 The native mobile products use the same `:pack` and `simulation:runtime` targets as the desktop products.
 
-1. For Android, set `JAVA_HOME` to a JDK 17. The source engine uses Android SDK 36, NDK
+1. For Android, set `JAVA_HOME` to a JDK 17 and run `aspect work android:setup`.
+   The source engine uses Android SDK 36, NDK
    29.0.14206865 and the Gradle wrapper from Godot. Set `GRADLE_USER_HOME` to a cache with the
    wrapper distribution and its Maven dependencies when building offline.
 
@@ -74,15 +77,16 @@ The native mobile products use the same `:pack` and `simulation:runtime` targets
 
    Install the APK on an arm64 device or emulator with
    `adb install -r bazel-bin/examples/petri/mobile/android/apk.apk`.
-   To produce an unsigned App Bundle, build `//examples/petri/mobile/android:bundle` with
-   `--config=android --android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64` and look for
+   To produce an unsigned App Bundle, run the same build command with
+   `//examples/petri/mobile/android:bundle` and
+   `--android_platforms=@rules_android//:arm64-v8a,@rules_android//:x86_64`. Look for
    `bundle_unsigned.aab` in the same directory.
 
 2. For the iOS Simulator on an Apple silicon Mac with Xcode, build the app and unpack its IPA.
    Boot a simulator before running the install and launch commands.
 
    ```sh
-   bazel build //examples/petri/mobile/ios:app --ios_multi_cpus=sim_arm64
+   bazel build //examples/petri/mobile/ios:app --config=simulator
    petri_sim_dir=$(mktemp -d)
    unzip -q bazel-bin/examples/petri/mobile/ios/app.ipa -d "$petri_sim_dir"
    xcrun simctl install booted "$petri_sim_dir/Payload/Petri.app"

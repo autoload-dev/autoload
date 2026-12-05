@@ -13,7 +13,8 @@ in its own directory and is released on its own:
 
 The repository root holds only what the components share: the tooling in `tools/`, the CI in
 `.github/`, the task configuration in `.aspect/` and the pinned tools, and the maintainer
-documentation in `docs/`.
+documentation in `docs/`. The [examples](examples/README.md) show how to open, test and
+package an application using the rules and add-ons.
 
 ## Contributing
 

@@ -1,4 +1,3 @@
-# gazelle:map_kind godot_project godot_project @autoload_rules_godot//godot:defs.bzl
 load("@autoload_gdunit//gdunit:defs.bzl", "gdunit_test")
 load("@autoload_rules_godot//godot:defs.bzl", "godot_content", "godot_pack", "godot_project")
 

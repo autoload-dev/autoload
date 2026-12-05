@@ -43,10 +43,10 @@ class SourceEngineChangesTest(unittest.TestCase):
             f"{RULESET}/godot/private/engine.bzl",
             f"{RULESET}/godot/private/engine_runtime.bzl",
             f"{RULESET}/godot/private/engine_source.bzl",
-            f"{RULESET}/tools/autoload_rules_godot_tools/engine.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/engine_artifacts.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/engine_linux.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/engine_source.py",
+            f"{RULESET}/autoload_rules_godot_tools/engine.py",
+            f"{RULESET}/autoload_rules_godot_tools/engine_artifacts.py",
+            f"{RULESET}/autoload_rules_godot_tools/engine_linux.py",
+            f"{RULESET}/autoload_rules_godot_tools/engine_source.py",
             f"{RULESET}/engine_support/scons.BUILD.bazel",
             "examples/engines/simulation/BUILD.bazel",
             "engines.MODULE.bazel",
@@ -56,7 +56,10 @@ class SourceEngineChangesTest(unittest.TestCase):
             self.write(path)
         self.assertEqual(
             changed,
-            reaching(changed + ["rules_godot/tools/engine/pin.py"], watched(self.root)),
+            reaching(
+                changed + [f"{RULESET}/tests/tools/engine_unit_test.py"],
+                watched(self.root),
+            ),
         )
 
     def test_driver_dependencies_and_build_configuration_reach_the_workflow(self) -> None:
@@ -70,12 +73,12 @@ class SourceEngineChangesTest(unittest.TestCase):
             f"{RULESET}/godot/private/content.bzl",
             f"{RULESET}/toolchains/BUILD.bazel",
             f"{RULESET}/toolchains/defs.bzl",
-            f"{RULESET}/tools/BUILD.bazel",
-            f"{RULESET}/tools/autoload_rules_godot_tools/driver.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/driver_guard.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/elf.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/pack_inventory.py",
-            f"{RULESET}/tools/autoload_rules_godot_tools/godot_version.py",
+            f"{RULESET}/autoload_rules_godot_tools/BUILD.bazel",
+            f"{RULESET}/autoload_rules_godot_tools/driver.py",
+            f"{RULESET}/autoload_rules_godot_tools/driver_guard.py",
+            f"{RULESET}/autoload_rules_godot_tools/elf.py",
+            f"{RULESET}/autoload_rules_godot_tools/pack_inventory.py",
+            f"{RULESET}/autoload_rules_godot_tools/godot_version.py",
         ]
         self.assertEqual(
             changed,

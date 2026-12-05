@@ -7,6 +7,11 @@ _CC = [
 ]
 
 _DEPS = {
+    "stock": [
+        "@bazel_tools//tools/build_defs/repo:cache.bzl",
+        "@bazel_tools//tools/build_defs/repo:http.bzl",
+        "@bazel_tools//tools/build_defs/repo:utils.bzl",
+    ],
     "godot": [
         "@apple_support//lib:apple_support",
         "@rules_apple//apple:providers",
@@ -32,6 +37,7 @@ _DEPS = {
         "godot": "//godot:defs.bzl",
         "providers": "//godot:providers.bzl",
         "apple": "//apple:defs.bzl",
+        "stock": "//godot:stock.bzl",
         "toolchain": "//toolchains:defs.bzl",
     }.items()
 ]
@@ -50,6 +56,7 @@ py_test(
         "apple",
         "godot",
         "providers",
+        "stock",
         "toolchain",
     ]],
     main = "compare.py",

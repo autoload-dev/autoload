@@ -10,7 +10,7 @@ exports_files(
         "scene_services.tscn",
         "services.gd",
     ],
-    visibility = ["//tools/tests:__pkg__"],
+    visibility = ["//tests/tools:__pkg__"],
 )
 
 godot_content(

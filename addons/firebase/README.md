@@ -11,8 +11,9 @@ Android and iOS. The module provides project content, native bindings and SDK de
 
 ## Setup
 
-`MODULE.bazel` (see the [add-ons README](../README.md) for depending on a commit until the
-module is on the Bazel Central Registry):
+In `MODULE.bazel`, declare the Firebase module and Maven dependencies. Use
+the `archive_override` in the [matching release notes](https://github.com/autoload-dev/autoload/releases)
+if that version is outside your registry.
 
 ```starlark
 bazel_dep(name = "autoload_firebase", version = "0.1.0")
@@ -25,7 +26,6 @@ maven.install(
     known_contributing_modules = ["autoload_firebase", "protobuf"],
     lock_file = "//third_party/maven:maven_install.json",
     resolver = "gradle",
-    ...
 )
 ```
 
@@ -33,6 +33,7 @@ maven.install(
 
 ```starlark
 load("@autoload_firebase//config:defs.bzl", "firebase_config")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_content")
 
 firebase_config(
     name = "firebase_config",
@@ -43,7 +44,7 @@ firebase_config(
 
 godot_content(
     name = "main",
-    srcs = [...],
+    srcs = ["main.gd"],
     deps = ["@autoload_firebase//analytics"],
 )
 ```

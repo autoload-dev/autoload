@@ -112,6 +112,6 @@ platforms and Bazel versions wait for a registry maintainer to start the presubm
 
 ## Supporting a Godot release
 
-Use the [standalone verification results](../../rules_godot/docs/verification.md) for
-the tested engine versions and products. Qualify the affected platform when refreshing an
-engine input. Treat a C++ binding baseline change as a separate rebuild.
+Use the [platform verification matrix](verification-platforms.md) to select tests for the
+affected platforms when refreshing an engine input. Treat a C++ binding baseline change as
+a separate rebuild.

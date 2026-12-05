@@ -144,8 +144,10 @@ def _godot_prebuilt_engine(name, visibility, variant, artifact, version, **kwarg
 godot_prebuilt_engine = macro(
     doc = """
     Adapt a pinned Godot executable or template artifact to the engine contract.
-    The editor variant is runnable and provides `GodotEditorInfo`. Template
-    variants provide `GodotTemplateInfo` for platform packaging.
+    The editor variant is runnable and provides `GodotEditorInfo`. Set `args`
+    to pass default arguments to Godot when running that target with `bazel run`.
+    The built-in `args` and `output_licenses` attributes apply only to the editor
+    variant. Template variants provide `GodotTemplateInfo` for platform packaging.
     A native Apple static archive supplies its link context through
     `GodotTemplateInfo.link_info`. Pass the template to `godot_apple_link`
     to expose that context as direct `CcInfo` for an Apple application's deps.
@@ -187,11 +189,28 @@ def _extension(ctx):
         GodotExtensionInfo(descriptor = descriptor, path = uri, entry_symbol = symbol),
     ]
 
-godot_gdextension = rule(implementation = _extension, attrs = {
-    "descriptor": attr.label(mandatory = True, allow_single_file = [".gdextension"]),
-    "path": attr.string(),
-    "entry_symbol": attr.string(mandatory = True),
-})
+godot_gdextension = rule(
+    doc = """
+    Add a GDExtension descriptor to a project and identify the extension's native entry point.
+    Add this target to content dependencies. Give each editor or packaged runtime a
+    matching godot_extension_binding for its platform and ABI.
+    """,
+    implementation = _extension,
+    attrs = {
+        "descriptor": attr.label(
+            doc = "The .gdextension configuration file listing the extension's native libraries.",
+            mandatory = True,
+            allow_single_file = [".gdextension"],
+        ),
+        "path": attr.string(
+            doc = "Absolute res:// URI ending in .gdextension. Required for a generated descriptor. For a source descriptor, defaults to its path relative to the BUILD package.",
+        ),
+        "entry_symbol": attr.string(
+            doc = "Native initialization symbol named by the descriptor's entry_symbol. Use a C identifier exported by each binding.",
+            mandatory = True,
+        ),
+    },
+)
 
 def _check_binding_target(native, mode):
     if mode == "static":

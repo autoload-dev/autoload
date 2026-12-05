@@ -63,7 +63,7 @@ _ios_pack = rule(
     attrs = {
         "pack": attr.label(mandatory = True, providers = [GodotPackInfo], cfg = "exec"),
         "bundle_name": attr.string(mandatory = True),
-        "_stage_pack": attr.label(default = "//tools:stage_mobile_pack", cfg = "exec", executable = True),
+        "_stage_pack": attr.label(default = "//autoload_rules_godot_tools:stage_mobile_pack", cfg = "exec", executable = True),
     },
 )
 

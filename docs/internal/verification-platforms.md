@@ -7,9 +7,9 @@ verification tooling. The [verification policy](verification.md) owns timing, TD
 ## Supported verification matrix
 
 This is the maintained representative verification set, not a Cartesian product. Product
-support and acquisition availability remain in [platform setup](../../rules_godot/examples/platforms/README.md),
-[versions](../../rules_godot/docs/verification.md) and [engines](../../rules_godot/README.md). A missing matrix cell
-creates no automatic obligation to add it. Do not infer that all CPUs or upstream
+support and acquisition availability remain in [platform setup](../../rules_godot/examples/platforms/README.md)
+and the [public ruleset guide](../../rules_godot/README.md). A missing matrix cell creates no
+automatic obligation to add it. Do not infer that all CPUs or upstream
 Godot features are covered from one passing cell.
 
 | Target / workflow | Where it runs | Representative engine/configuration | Required evidence when affected |
@@ -69,7 +69,7 @@ needs Linux's Android toolchains is tagged `android`, one that needs macOS's iOS
 `ios`. Their tests can inspect the shipped archive. Tests without either tag run on both
 hosts where compatible. See the [mobile artifact checks](verification-recipes.md#mobile-artifact-checks).
 The root and add-on test invocation runs before the ruleset's own
-[`//tests:fast` suite](../../rules_godot/docs/verification.md#fast-tests) in its own workspace
+[`//tests:fast` suite](../../rules_godot/tests/BUILD.bazel) in its own workspace
 (`aspect work ruleset:fast`). Two servers that fetch the same repository at once can fail to
 move it into the shared repository contents cache. The standalone editor and engine examples
 depend on separately prepared fixtures. On Linux the formatter, the checks that are no Bazel

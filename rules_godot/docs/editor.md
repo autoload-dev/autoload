@@ -32,9 +32,7 @@ the original import roots or the whole `.godot` workspace cache. Its separate
 authoring closure retains the original inputs. The runtime sidecar keeps the UID
 Godot used during import, whether supplied by a declared sidecar or generated
 by the editor. The pack indexes that UID at the logical source path so that
-compiled scenes can resolve their external resources. The
-[glTF regression test](../tests/import_uid/BUILD.bazel) loads a compiled scene
-from its PCK and checks both its atlas UID and the material's texture.
+compiled scenes can resolve their external resources.
 
 An import inherits the pack's effective profile. Building the import directly
 uses its own pinned profile if present, or the portable default. Two different
@@ -85,28 +83,14 @@ constrains the default group. Use `editor_build.`-prefixed keys in
 `exec_properties` for group-specific overrides.
 [Execution groups in Bazel](https://bazel.build/extending/exec-groups)
 
-## Public build driver requests
-
-The tools toolchain uses `tool import --request FILE` and
-`tool export-pack --request FILE`. Both schema-1 JSON requests contain
-`entries` (the `file`, `path`, and `owner` fields), `manifests`
-(`tree`, `manifest`, `owner`), and the ordered `plugins` list of
-`res://addons/.../plugin.cfg` paths. `requires` holds the effective
-capability IDs. `bindings` has the descriptor file, its logical `path`,
-`entry_symbol`, `mode`, the native binary, and `target_abi`. The
-`editor` executable, optional version string, optional `version_file`
-and `api` identity files, and `profile` are explicit inputs.
-All physical request paths are execroot-relative. Launch/test actions have
-their own launcher manifest and do not invoke the build driver.
-
-For import, `roots` names the subset of entries to collect, `config` may
-be null, and `tree` and `manifest` name the required outputs. Export
-requests carry `presets`, `preset`, the `extra_inputs` physical file and
-workspace-relative path records, and the declared `pck` and `inventory`
-outputs. The driver reports invalid paths and action errors with a nonzero
-exit status; import/export are not tools that read undeclared workspace files.
+If you implement an alternative build driver, see the
+[build driver protocol](driver.md) for the import and export-pack requests.
 
 ## Editor workflow and source ownership
+
+Run the following examples from `rules_godot/` in the
+[Autoload source checkout](../README.md#explore-the-source-checkout).
+Substitute your own `godot_editor` target when working in your project.
 
 ```sh
 bazel run //examples/editor:edit

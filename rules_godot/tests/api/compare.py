@@ -6,21 +6,6 @@ import re
 import sys
 from pathlib import Path
 
-DOCUMENTED_RULES = {
-    "godot_asset_set",
-    "godot_content",
-    "godot_content_profile",
-    "godot_editor",
-    "godot_editor_plugin",
-    "godot_export_pack",
-    "godot_import",
-    "godot_linux_distribution",
-    "godot_pack",
-    "godot_pack_test",
-    "godot_project",
-    "godot_test",
-}
-
 
 def documented(body, indent):
     doc = re.search(rf"^{indent}doc_string: (.*)$", body, re.M)
@@ -44,9 +29,7 @@ def _macro_attribute(kind, label, body):
 
 
 def _documented_attributes(name, body, kind):
-    check_docs = name in DOCUMENTED_RULES
-    if check_docs:
-        assert documented(body, "  "), (name, "missing rule documentation")
+    assert documented(body, "  "), (name, "missing API documentation")
     attributes = {}
     nonconfigurable = set()
     for attr in re.findall(
@@ -57,7 +40,7 @@ def _documented_attributes(name, body, kind):
             continue
         if not _macro_attribute(kind, label, attr):
             continue
-        if check_docs:
+        if "    natively_defined: true" not in attr:
             assert documented(attr, "    "), (
                 name,
                 label,
@@ -76,9 +59,11 @@ def _documented_attributes(name, body, kind):
 
 def stardoc(path):
     rules, providers = {}, {}
+    source = path.read_text()
+    assert re.search(r'^module_docstring: ".+"$', source, re.M), path
     for kind, body in re.findall(
         r"^(rule_info|macro_info|func_info|provider_info) \{\n(.*?)^\}",
-        path.read_text(),
+        source,
         re.M | re.S,
     ):
         name = re.search(r'^  \w+_name: "(.*?)"', body, re.M)[1]
@@ -107,6 +92,27 @@ def _attribute_settings(definition):
     return (attr_type.upper(), None if mandatory else formatted), configurable
 
 
+def _stock_docs(path):
+    source = path.read_text()
+    assert re.search(r'^module_docstring: ".+"$', source, re.M), path
+    extension = re.search(r"^module_extension_info \{\n(.*?)^\}", source, re.M | re.S)[1]
+    assert '  extension_name: "stock"' in extension
+    assert documented(extension, "  "), "missing stock extension documentation"
+    tag = re.search(r"^  tag_class \{\n(.*?)^  \}", extension, re.M | re.S)[1]
+    assert '    tag_name: "editors"' in tag
+    assert documented(tag, "    "), "missing stock.editors tag documentation"
+    for attr in re.findall(r"^    attribute \{\n(.*?)^    \}", tag, re.M | re.S):
+        assert documented(attr, "      "), ("missing stock.editors attribute docs", attr)
+
+
+def _assert_source_doc(keywords, name):
+    doc = next((kw.value for kw in keywords if kw.arg == "doc"), None)
+    assert isinstance(doc, ast.Constant) and doc.value.strip(), (
+        name,
+        "missing documentation",
+    )
+
+
 def _android_attributes(declarations):
     attributes = {}
     nonconfigurable = set()
@@ -117,6 +123,7 @@ def _android_attributes(declarations):
         if isinstance(definition, ast.Constant) and definition.value is None:
             excluded.add(key.value)
             continue
+        _assert_source_doc(definition.keywords, key.value)
         attributes[key.value], configurable = _attribute_settings(definition)
         if not configurable:
             nonconfigurable.add(key.value)
@@ -124,6 +131,7 @@ def _android_attributes(declarations):
 
 
 def _android_rule(node):
+    _assert_source_doc(node.value.keywords, node.targets[0].id)
     options = {kw.arg: kw.value for kw in node.value.keywords}
     attributes, nonconfigurable, excluded = _android_attributes(options["attrs"])
     rule = {
@@ -233,6 +241,7 @@ def main():
     }.items():
         modules[module], _ = stardoc(directory / (name + ".textproto"))
     _, fields = stardoc(directory / "providers.textproto")
+    _stock_docs(directory / "stock.textproto")
     modules["@autoload_rules_godot//android:defs.bzl"] = android(Path(sys.argv[2]))
     compare(contract, modules, fields)
     print(

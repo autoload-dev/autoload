@@ -132,10 +132,6 @@ bazel test @autoload_app_auth//app_auth/native/tests  # only validation and ID-t
 ```
 
 To test your own game's use of `AppAuthLogin` and `AppAuthResult` with GdUnit suites, follow
-the [GdUnit add-on](../gdunit/README.md#setup).
-
-The parts table at the top maps the repository. The
-[extension guide](../../rules_godot/docs/api.md#c-bindings) and the
-[platform guide](../../rules_godot/examples/platforms/README.md) own the rules for
-platform libraries; [project layout](../../docs/project-layout.md) owns where demo and
-test projects live.
+the [GdUnit add-on setup](https://github.com/autoload-dev/autoload/blob/main/addons/gdunit/README.md#setup).
+For the native platform examples, see `rules_godot/examples/platforms/` in the
+[Autoload source checkout](https://github.com/autoload-dev/autoload).

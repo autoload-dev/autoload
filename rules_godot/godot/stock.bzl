@@ -83,12 +83,26 @@ godot_prebuilt_engine(
     return ctx.extension_metadata(reproducible = True)
 
 stock = module_extension(
-    doc = "Expose official, integrity-pinned editor archives using a platform-selected editor label.",
+    doc = """
+    Fetch official, integrity-pinned editor binaries for macOS (universal) and Linux
+    (x86_64 or arm64). Declare stock.editors and call use_repo with its name. Pass
+    @<name>//:editor to a rule that needs the editor for its configured platform.
+    Repeat a name across Bzlmod modules to share its editor repository.
+    """,
     implementation = _stock,
     tag_classes = {
-        "editors": tag_class(attrs = {
-            "name": attr.string(mandatory = True, doc = "Editor repository name. It must not be an archive repository name generated for another editor."),
-            "version": attr.string(mandatory = True),
-        }),
+        "editors": tag_class(
+            doc = "Expose one pinned editor version behind a repository name used by use_repo.",
+            attrs = {
+                "name": attr.string(
+                    doc = "Name of the generated repository providing :editor. Names must not collide with any generated <name>_macos_universal, <name>_linux_x86_64 or <name>_linux_arm64 repository.",
+                    mandatory = True,
+                ),
+                "version": attr.string(
+                    doc = "Godot editor release to fetch. This ruleset pins 4.7.2. For other releases, supply an artifact to godot_prebuilt_engine.",
+                    mandatory = True,
+                ),
+            },
+        ),
     },
 )

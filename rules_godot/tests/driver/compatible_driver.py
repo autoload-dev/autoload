@@ -1,10 +1,10 @@
-"""Independent schema-1 capability advertisement for the protocol fixture."""
+"""Advertise driver capabilities independently of the shipped driver."""
 
 import json
 from pathlib import Path
 import sys
 
-from alternate_driver import main as legacy_main
+from alternate_driver import main as run_operation
 
 
 def main():
@@ -27,7 +27,7 @@ def main():
             )
         )
         return
-    legacy_main()
+    run_operation()
 
 
 if __name__ == "__main__":

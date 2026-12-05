@@ -5,7 +5,7 @@ bazel=${BAZEL:-bazel}
 alternate=--extra_toolchains=//tests/driver:alternate
 compatible=--extra_toolchains=//tests/driver:compatible
 
-# The legacy driver still receives the original six operation envelopes.
+# The alternate driver handles requests that need no advertised capabilities.
 "$bazel" test "$alternate" --nocache_test_results \
     //tests/driver:conformance \
     //tests/driver:runtime_test \

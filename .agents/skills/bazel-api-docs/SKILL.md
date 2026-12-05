@@ -1,141 +1,74 @@
 ---
 name: bazel-api-docs
-description: Document and maintain rules_godot's Bazel APIs and the registry's documentation metadata. Use when adding, changing, reviewing or removing public Starlark rules, macros, providers, aspects, repository rules, module extensions, tag classes, toolchains or configuration APIs.
+description: Write or review consumer documentation for public Bazel APIs in Autoload. Use for changed Starlark definitions, Bzlmod setup, toolchains, generated targets, or gaps in extracted rules_godot reference.
 ---
 
-# Bazel API documentation
+# Document a public Bazel API
 
-Treat the Starlark definitions as the API documentation's source of truth: the
-API inventory points to their extracted contracts. Write English
-documentation using Bazel's `.bzl` style and Stardoc conventions. Read
-[upstream practices](references/upstream.md) when changing this standard or
-its tooling; use [the maintenance guide](../../../rules_godot/docs/api-index.md)
-for public entrypoints and metadata details, and the
-[API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
-for its checks.
+Start with the call site. Find a BUILD file, MODULE.bazel, or rule implementation
+that uses the API through its supported load path. Identify what the caller is
+trying to produce, what they must supply, and how they tell it worked. Read that
+example and the implementation before writing the contract.
 
-## Organize and cover the complete surface
+For the ruleset, use the [Starlark API index](../../../rules_godot/docs/api-index.md)
+to find the supported entry point. For an add-on, start with its README and
+`bcr/smoke/BUILD.bazel`. A generated repository may load implementation files
+externally. Document the consumer's Bzlmod tags and generated target labels,
+and preserve the implementation files' required load visibility.
 
-- Give public consumers clear, task-oriented entrypoints. Keep core project
-  APIs in `godot:defs.bzl`; use dedicated extension, platform, engine,
-  toolchain, repository and provider modules for those tasks. Keep platform
-  dependency boundaries rather than forcing every API into one facade.
-- List public entrypoints in the [API inventory](../../../rules_godot/docs/api-index.md).
-- Give each symbol exactly one public load path, also under another name.
-  Re-export private implementations only through their intended entrypoint.
-- Keep implementation modules under `private/` and restrict their actual
-  Starlark load visibility. Directory names and BUILD source visibility alone
-  do not enforce Starlark load visibility.
-- Helpers loaded by generated repositories are implementation details, not
-  consumer APIs: omit them from the public inventory. Keep useful
-  implementation explanations in source comments and docstrings. Never export
-  them through public consumer entrypoints, even under a different name.
-- Generated repositories can have caller-chosen names. Their implementation
-  modules therefore need explicit public load visibility for cross-repository
-  loads, despite being outside the supported public API. Preserve this
-  technical access when changing them.
-- Document repository configuration and the library targets consumers actually
-  use. For godot-cpp, document the `cpp` module extension and the generated
-  `@godot_cpp//:godot_cpp` dependency of an extension's `cc_library` documented; its
-  binding-generation rule is an implementation detail.
-- Breaking changes are fine (root `AGENTS.md`): when moving an API, update all
-  loads, examples, tests and generated BUILD files directly, without retaining
-  previous load paths or adding compatibility exports.
-- Cover all public rules, legacy and symbolic macros, functions, providers,
-  aspects, repository rules, module extensions and their tag classes. Include
-  supported constants, structs, transitions or build settings when introduced.
-- Keep a module docstring in every `.bzl`, including private implementation
-  modules. Private helpers need explanations where their contracts are subtle;
-  they are not part of the registry's documentation.
-- Document consumer-facing target labels and the `ToolchainInfo.godot`
-  contract as well as callable Starlark APIs. Examples, tests, generated
-  artifacts and files in private packages are not automatically public APIs.
+## Add or change an API
 
-## Write entries for independent lookup
+Write the reference on the definition so Bazel can extract it from the public
+load path. Prefer a single public load path per symbol. When one moves, update
+the index, examples, tests and generators using the old path.
 
-API documentation is a reference. Readers often arrive directly at one rule,
-attribute, parameter or provider field, with little context beyond basic Bazel
-knowledge. Each entry should let them quickly understand what the element is,
-why it exists and what effect it has when used.
+| If the caller uses | Put the contract here |
+| --- | --- |
+| A rule, aspect or symbolic macro | Declaration `doc` and each public `attr.*(doc = ...)` |
+| A public function or legacy macro | Docstring with `Args:` and `Returns:` when it returns a value |
+| A provider | `provider(doc = ..., fields = {...})`, including each field's type or shape, optionality and purpose |
+| A repository rule or module extension | Declaration `doc`, each tag's `tag_class(doc = ...)` and the public attributes |
+| A build setting, generated label or toolchain type | Its declaration where supported and the usage guide for its label, setup and valid values |
 
-Lead with the element's purpose and meaning from the consumer's perspective.
-Describe concretely what a value represents or controls, which inputs or
-outputs it affects, and when a caller would use it. Explain necessary domain
-terms locally and use a short example when it makes the intention clearer.
-Restating the identifier or describing only an implementation mechanism does
-not explain the contract.
+Describe the effect at the point of use. For example, `runtime_deps` names
+content targets whose resources must ship because code loads them dynamically.
+Give the required providers, the caller-visible outputs or generated targets,
+and the conditions that change the result. Explain empty/default behavior when
+it matters. State where a path is rooted, which platform configures an input,
+and whether a parameter accepts `select()` when the distinction affects the
+caller. Follow the repository's `doc` placement and docstring conventions.
 
-For example, describe `runtime_deps` as resource targets whose files must be
-included in the project because scripts load them dynamically, such as through
-`load()`. State that their files become project members, just like `deps`.
-This explains both the attribute's purpose and its effect.
+For attributes inherited by symbolic macros, inspect the merged interface. Keep
+the upstream description for a truly forwarded attribute. Document any local
+override, explicitly excluded attribute, or forwarded attribute with a different
+effect. Link to Bazel for unchanged common attributes. Explain generated repo
+names, `use_repo` and registration at a Bzlmod entry point so consumers can
+actually use what it declares.
 
-Keep the essential meaning in the entry itself. Readers should not need to
-inspect source code, read entries in order or follow a guide link to understand
-it. Links can provide deeper context and workflows; the entry should remain
-concise enough to scan as a reference.
+## Write or repair a usage guide
 
-Place `doc` first among the named arguments of Starlark API definitions and
-attributes, before implementation details and configuration options.
+Keep setup, composition and troubleshooting in the guide. Give a maintained
+example with its file context, prerequisites, command and observable result.
+Use consumer labels such as `@autoload_rules_godot//godot:defs.bzl`. If a
+demonstration needs the Autoload checkout, say so and give its package location.
+Keep links usable when the module README and guides are read from a release
+archive. Use the best existing example instead of copying source signatures
+or maintaining an attribute table by hand.
 
-Follow the source layout in `AGENTS.md`: multiline documentation starts below
-its opening triple quotes. Align its first text line with the remaining prose
-and closing quotes at the surrounding block's indentation, including function
-docstrings and rule/attribute `doc` strings. Keep parameter descriptions and
-examples indented relative to that prose. Keep short docstrings on one line.
-Use the [verification policy](../../../docs/internal/verification.md) for verification timing
-and the [API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
-for its checks.
+## Review or verify a contract
 
-## Write the contract where Bazel can extract it
+1. Compare the public load paths and generated labels to the index and example.
+   Check the effective attrs, including overrides and inherited attrs. Check
+   each provider field and each extension tag as an independent lookup.
+2. Run `bazel test //tests/api:contract_test` in `rules_godot/` for the
+   reviewed ruleset contract. Inspect the corresponding
+   `bazel-bin/tests/api/*.textproto` when a signature or annotation changes.
+   Read the definition and its inherited source for entries Bazel cannot
+   extract, such as the Android macro with the upstream private library.
+3. For an add-on, inspect its public declarations and the BUILD or MODULE
+   call site that exercises the change. Verify the smallest meaningful
+   consumer command when the usage or behavior changes.
 
-| API kind | Documentation source | Required contract |
-| --- | --- | --- |
-| Module | Leading docstring | Purpose, supported entrypoints and relevant setup/guide links |
-| Rule, aspect, symbolic macro | `doc` and each public `attr.*(doc = ...)` | Inputs, accepted providers, returned providers, execution or configuration behavior, constraints |
-| Legacy macro or public function | Docstring with `Args:`; `Returns:` when returning a value | Every parameter, forwarding through `**kwargs`, created targets/visibility or return value |
-| Provider | `provider(doc = ..., fields = {name: description})` | Purpose, every field's type/shape, optionality, meaning and producer/consumer relationships |
-| Repository rule | `doc` and each public attribute's `doc` | Acquisition/pinning, generated repositories/targets, host tools, environment inputs, failure conditions |
-| Module extension and tags | `module_extension(doc = ...)`, `tag_class(doc = ...)`, attribute docs | Root/transitive conflict resolution, generated names, `use_repo`, registration and version constraints |
-| Other exported value | Supported Starlark doc comments (`#:`) or a supported extraction mechanism | Type and meaning; ensure the extracted metadata actually includes it |
-
-Document every public parameter and attribute, including tiny functions and
-inherited/shared attribute dictionaries. Buildifier's short-function exemptions
-are weaker than this repository's standard. If a provider has an initialization
-callback exposed in its schema, document its parameters too.
-
-Let Bazel generate signatures, attribute types, required/default values and
-canonical load statements. Explain what those values *mean*: empty values,
-`None`, path roots, units, accepted enums, mutual exclusion and platform/version
-restrictions where relevant. Do not maintain a second handwritten signature or
-attribute table in a guide. Shared attribute definitions should share their docs;
-explicit overrides must retain accurate documentation.
-
-Give each public operation a small realistic example or a direct link to a
-maintained example covering it. A provider module may share one consumption
-pattern across its providers. Distinguish `MODULE.bazel`, `BUILD.bazel` and rule
-implementation contexts. Name prerequisite targets and setup; mark placeholder
-artifacts as illustrative. Prefer existing tested examples to new untested
-mini-projects.
-
-Explain custom providers and runtime/runfiles behavior when consumers use them.
-Toolchains must distinguish
-execution platform from target platform; packaging APIs must state relevant
-SDK, signing and native-linking requirements. Describe actual error conditions.
-Document deprecations with their replacement and migration implications.
-
-Keep guides for setup, composition, architecture and troubleshooting. Link from
-the reference instead of duplicating long explanations. Use plain prose and
-small tables/examples; use diagrams only for relationships that need them.
-
-## Verify the API contract
-
-Update the public inventory, maintained examples and API tests with the Starlark definitions.
-In `rules_godot/`, run `bazel test //tests/api:contract_test`. See the
-[API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
-and [verification policy](../../../docs/internal/verification.md) for the corresponding checks.
-
-Buildifier's docstring warnings check only module and function docstrings, and
-exempt short functions. The documentation of rules, macros, aspects, attributes,
-provider fields and tag classes, accurate behavior, useful examples,
-compatibility implications and explanatory quality require source review.
+See the [API documentation recipe](../../../docs/internal/verification-recipes.md#api-documentation)
+for current extraction coverage and the [upstream references](references/upstream.md)
+when changing documentation tooling.

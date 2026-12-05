@@ -166,5 +166,5 @@ bazel run //examples/addons/dart:edit
 bazel build //examples/addons/dart:pack
 ```
 
-The [project layout guide](../../docs/project-layout.md) explains the separate
-add-on, demo and test packages.
+The demo lives in `examples/addons/dart/` in the
+[Autoload source checkout](https://github.com/autoload-dev/autoload).
