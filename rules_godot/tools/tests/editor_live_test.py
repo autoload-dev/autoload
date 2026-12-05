@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoload_rules_godot_tools import editor
+from autoload_rules_godot_tools import editor, editor_edits
 from autoload_rules_godot_tools.editor_edits import _WorktreeEdits
 
 
@@ -73,6 +73,12 @@ def _request(fake, workspace, generated):
         "plugins": ["res://addons/test/plugin.cfg"],
         "bindings": [],
     }
+
+
+def _write_scene_preserving_directory_mtime(scene):
+    before = scene.parent.stat()
+    scene.write_bytes(b"new scene")
+    os.utime(scene.parent, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
 class LiveEditorTest(unittest.TestCase):
@@ -142,13 +148,28 @@ class LiveEditorTest(unittest.TestCase):
             with self.subTest(conflict=conflict):
                 self._run_live_fixture(conflict)
 
+    def test_live_scan_rediscovers_resources_with_unchanged_directory_mtime(self):
+        root = self.base / "project"
+        root.mkdir()
+        scene = root / "new.tscn"
+        with patch.object(editor_edits, "monotonic", return_value=0) as clock:
+            edits = _WorktreeEdits(root, self.base, Path("game"))
+            _write_scene_preserving_directory_mtime(scene)
+            edits.publish_new()
+            self.assertFalse(scene.is_symlink())
+            clock.return_value = 2
+            edits.publish_new()
+        self.assertTrue(scene.is_symlink())
+        self.assertEqual((self.base / "game/new.tscn").read_bytes(), b"new scene")
+
     def test_new_resources_in_a_project_from_another_repository_stay_recoverable(self):
         root = self.base / "project"
         root.mkdir()
-        edits = _WorktreeEdits(root, self.base, None)
         scene = root / "new.tscn"
-        scene.write_bytes(b"new scene")
-        edits.publish_new()
+        with patch.object(editor_edits, "monotonic", return_value=0):
+            edits = _WorktreeEdits(root, self.base, None)
+            _write_scene_preserving_directory_mtime(scene)
+            editor._run_live_editor([sys.executable, "-c", "pass"], os.environ, edits)
         self.assertIn(Path("new.tscn"), edits.failed)
         self.assertEqual(scene.read_bytes(), b"new scene")
         self.assertFalse((self.base / "new.tscn").exists())

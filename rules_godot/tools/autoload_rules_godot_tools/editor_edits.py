@@ -6,6 +6,7 @@ import sys
 import tempfile
 from contextlib import suppress
 from pathlib import Path
+from time import monotonic
 
 from autoload_rules_godot_tools.editor_config import _enabled_setting, _settings_text
 from autoload_rules_godot_tools.editor_view import _digest, _rel, _write_json
@@ -227,6 +228,8 @@ def _new_live_view(workspace):
     return Path(tempfile.mkdtemp(prefix=".godot-view-", dir=workspace))
 
 
+_FULL_RESOURCE_SCAN_INTERVAL = 2.0
+
 _NEW_RESOURCE_EXTENSIONS = (
     ".tscn",
     ".scn",
@@ -248,6 +251,7 @@ class _WorktreeEdits:
         # Files created by preparation (including plugin import output) stay
         # in the view alongside the generated and external Bazel inputs.
         self.staged = set(self._changed_resources())
+        self.next_full_scan = monotonic() + _FULL_RESOURCE_SCAN_INTERVAL
         self.created = set()
         self.failed = set()
 
@@ -328,7 +332,13 @@ class _WorktreeEdits:
         else:
             self.created.add(rel)
 
-    def publish_new(self):
+    def publish_new(self, *, final=False):
+        now = monotonic()
+        if final or now >= self.next_full_scan:
+            # Several saves can share a directory timestamp. Revisit unchanged
+            # directories periodically and before the launcher discards the view.
+            self.directories.clear()
+            self.next_full_scan = now + _FULL_RESOURCE_SCAN_INTERVAL
         # Publish each resource before its optional UID, including on exit.
         candidates = (
             set(self._changed_resources()) - self.staged - self.created - self.failed

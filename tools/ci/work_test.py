@@ -103,7 +103,7 @@ class CallersTest(unittest.TestCase):
     def test_ruleset_fast_uses_its_own_suite(self) -> None:
         self.assertEqual(
             KNOWN["ruleset:fast"].steps(),
-            [In("rules_godot", "bazel test //tests:fast")],
+            [In("rules_godot", "bazel test --test_output=errors //tests:fast")],
         )
 
     def test_local_source_engine_work_skips_extended_cases(self) -> None:

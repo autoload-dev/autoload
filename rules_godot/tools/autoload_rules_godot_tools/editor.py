@@ -37,7 +37,7 @@ def _run_live_editor(command, env, edits):
                 except subprocess.TimeoutExpired:
                     edits.publish_new()
     finally:
-        edits.publish_new()
+        edits.publish_new(final=True)
 
 
 def _launch_worktree(request, workspace, forwarded, state):

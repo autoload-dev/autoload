@@ -72,7 +72,7 @@ SOURCE_ENGINE_TESTS = "bazel test --config=source-engine -- //..."
 # (.aspect/develop.axl); the checks are tasks of their own.
 WORK = (
     # The ruleset owns the test selection in its own workspace.
-    Work("ruleset:fast", RULESET_DIR, ("bazel test //tests:fast",)),
+    Work("ruleset:fast", RULESET_DIR, ("bazel test --test_output=errors //tests:fast",)),
     # The add-on generator's self-test: a fresh module from the template, whose tests this
     # host's CI config selects (tools/addons/selftest.py). Its declaration changes the root's
     # module graph, which would discard the analysis of the server it runs in.
