@@ -2,8 +2,9 @@
 
 The public `godot_tools_toolchain` constructor selects the executable for six
 build actions. A project can register its implementation in `MODULE.bazel`
-with `register_toolchains("//build:godot_driver")`. Exec platform constraints
-belong on the Bazel `toolchain` declaration. For example, an editor action
+with `register_toolchains("//path/to/driver:godot_driver")`, using the package
+containing the declarations below. Exec platform constraints belong on the
+Bazel `toolchain` declaration. For example, an editor action
 can run on Linux while its content is destined for Android.
 
 ```starlark
@@ -246,13 +247,16 @@ The v1 driver operations above cover the build actions they consume.
 
 ## Check your driver
 
-Use the toolchain target declared above in your own workspace. The
-`--extra_toolchains` flag gives it priority for this invocation. Choose a
-small `godot_pack` that exercises the capabilities your driver implements.
+Replace `//path/to/driver:godot_driver` with the toolchain label in your
+workspace and `//path/to/game:pack` with a small `godot_pack` that exercises
+your driver. The `--extra_toolchains` flag gives the toolchain priority for
+this invocation.
 
 ```sh
-bazel build --extra_toolchains=//build:godot_driver --output_groups=+inventory //path/to:pack
-bazel aquery --extra_toolchains=//build:godot_driver 'mnemonic("GodotPack", //path/to:pack)'
+bazel build --extra_toolchains=//path/to/driver:godot_driver \
+  --output_groups=+inventory //path/to/game:pack
+bazel aquery --extra_toolchains=//path/to/driver:godot_driver \
+  'mnemonic("GodotPack", //path/to/game:pack)'
 ```
 
 The action command line lists your executable, either directly or passed
