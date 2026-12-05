@@ -1,16 +1,16 @@
 """Verify the source engine version against Godot's executable banner."""
 
 import json
-from pathlib import Path
-from subprocess import CompletedProcess
 import tempfile
 import unittest
+from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from autoload_rules_godot_tools import engine
-from autoload_rules_godot_tools.editor_process import _verify_version
-from autoload_rules_godot_tools.engine import _version, build, editor_api
-from autoload_rules_godot_tools.godot_version import version_matches
+import engine
+from editor_process import _verify_version
+from engine import _version, build, editor_api
+from godot_version import version_matches
 
 
 class EngineVersionTest(unittest.TestCase):

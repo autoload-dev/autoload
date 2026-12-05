@@ -13,7 +13,7 @@ FILES = (
     "BUILD.bazel",
     "rules_godot/MODULE.bazel",
     "rules_godot/BUILD.bazel",
-    "rules_godot/autoload_rules_godot_tools/BUILD.bazel",
+    "rules_godot/tools/BUILD.bazel",
     "examples/MODULE.bazel",
     "examples/BUILD.bazel",
     "examples/addons/sqlite/demo/BUILD.bazel",
@@ -24,8 +24,8 @@ FILES = (
 
 RECORDS: list[Record] = [
     {
-        "name": "//autoload_rules_godot_tools:driver",
-        "path": "rules_godot/autoload_rules_godot_tools/BUILD.bazel",
+        "name": "//tools:driver",
+        "path": "rules_godot/tools/BUILD.bazel",
     },
     {"name": "//:checks", "path": "examples/BUILD.bazel"},
     {
@@ -74,7 +74,7 @@ bazel build //path/to:target //docs/... //:consumer_snippet
     def test_resolves_all_command_styles_in_their_owning_module(self) -> None:
         documents = {
             "README.md": "`bazel build //:consumer_template`\n"
-            "`bazel run @autoload_rules_godot//autoload_rules_godot_tools:driver`\n"
+            "`bazel run @autoload_rules_godot//tools:driver`\n"
             "`bazel run //addons/sqlite/demo:run`",
             "rules_godot/docs/public/project-layout.md": "cd examples\n"
             "bazel run //addons/sqlite/demo:all",
@@ -86,9 +86,7 @@ bazel build //path/to:target //docs/... //:consumer_snippet
 
     def test_a_missing_explicit_ruleset_label_is_reported(self) -> None:
         findings = self.evaluate(
-            {
-                "README.md": "`bazel run @autoload_rules_godot//autoload_rules_godot_tools:missing`"
-            },
+            {"README.md": "`bazel run @autoload_rules_godot//tools:missing`"},
             RECORDS,
         )
         self.assertEqual(
@@ -97,8 +95,8 @@ bazel build //path/to:target //docs/... //:consumer_snippet
                     "README.md",
                     1,
                     (
-                        "@autoload_rules_godot//autoload_rules_godot_tools:missing: no rule 'missing' in "
-                        "package 'autoload_rules_godot_tools' of module rules_godot"
+                        "@autoload_rules_godot//tools:missing: no rule 'missing' in "
+                        "package 'tools' of module rules_godot"
                     ),
                 ),
             ],
@@ -107,7 +105,7 @@ bazel build //path/to:target //docs/... //:consumer_snippet
 
     def test_missing_targets_and_packages_are_reported_at_their_line(self) -> None:
         documents = {
-            "README.md": "Intro.\n`bazel run //autoload_rules_godot_tools:missing //missing:target`",
+            "README.md": "Intro.\n`bazel run //tools:missing //missing:target`",
             "examples/README.md": "`bazel run //addons/sqlite/demo:missing`",
         }
         self.assertEqual(
@@ -116,7 +114,7 @@ bazel build //path/to:target //docs/... //:consumer_snippet
                     "README.md",
                     2,
                     (
-                        "//autoload_rules_godot_tools:missing: no rule 'missing' in package 'autoload_rules_godot_tools' of "
+                        "//tools:missing: no rule 'missing' in package 'tools' of "
                         "module rules_godot"
                     ),
                 ),
@@ -142,9 +140,9 @@ bazel build //path/to:target //docs/... //:consumer_snippet
 
     def test_package_in_several_modules_is_ambiguous_from_the_root(self) -> None:
         findings = self.evaluate(
-            {"README.md": "`bazel run //autoload_rules_godot_tools:driver`"},
+            {"README.md": "`bazel run //tools:driver`"},
             RECORDS,
-            ("examples/autoload_rules_godot_tools/BUILD.bazel",),
+            ("examples/tools/BUILD.bazel",),
         )
         self.assertEqual(1, len(findings))
         self.assertTrue(findings[0][2].endswith("found 2"))

@@ -9,8 +9,8 @@ from hashlib import file_digest
 from html import escape
 from pathlib import Path
 
-from autoload_rules_godot_tools.bindings import destination, install_bindings
-from autoload_rules_godot_tools.wasm import TAG, metadata
+from bindings import destination, install_bindings
+from wasm import TAG, metadata
 
 
 def add_file(root, source, destination):

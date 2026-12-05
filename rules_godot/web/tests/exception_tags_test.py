@@ -1,10 +1,10 @@
 """Exception-tag linkage for modules in their actual load order."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from autoload_rules_godot_tools.wasm import TAG
+from wasm import TAG
 from web.assemble import load_side_module
 
 # Binaries assembled from the three WebAssembly text modules described below.

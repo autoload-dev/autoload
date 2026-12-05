@@ -1,13 +1,13 @@
 import contextlib
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from autoload_rules_godot_tools.desktop import read_expectation
-from autoload_rules_godot_tools.driver import main
+from desktop import read_expectation
+from driver import main
 
 
 class RequestValidationTest(unittest.TestCase):

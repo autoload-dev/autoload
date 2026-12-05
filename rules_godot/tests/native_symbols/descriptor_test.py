@@ -1,10 +1,10 @@
 """Match explicit Godot ConfigFile variants from declared native host features."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from autoload_rules_godot_tools.bindings import destination, native_features
+from bindings import destination, native_features
 
 
 class DescriptorTest(unittest.TestCase):

@@ -4,5 +4,5 @@ py_test(
     name = "pack_test",
     srcs = ["test_pack.py"],
     main = "test_pack.py",
-    deps = ["//autoload_rules_godot_tools:pack_format"],
+    deps = ["//tools:pack_format"],
 )

@@ -1,8 +1,9 @@
 """Check the platform validators against the cross-compiled fixture libraries."""
 
-from pathlib import Path
 import sys
-from autoload_rules_godot_tools.native_symbols import verify_library
+from pathlib import Path
+
+from native_symbols import verify_library
 
 p = Path(sys.argv[1])
 cases = [

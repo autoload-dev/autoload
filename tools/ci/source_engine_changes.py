@@ -25,7 +25,7 @@ from tools.setup.modules import RULESET
 
 # A directory ends with a slash so it also selects changes below it.
 _RULESET = RULESET.as_posix()
-_DRIVER = f"{_RULESET}/autoload_rules_godot_tools"
+_DRIVER = f"{_RULESET}/tools"
 ENGINE_PATHS = (
     f"{_RULESET}/engine_support/",
     f"{_RULESET}/godot/defs.bzl",
@@ -41,7 +41,6 @@ ENGINE_PATHS = (
     f"{_RULESET}/apple/defs.bzl",
     f"{_RULESET}/toolchains/",
     f"{_DRIVER}/BUILD.bazel",
-    f"{_DRIVER}/__init__.py",
     f"{_DRIVER}/binary_data.py",
     f"{_DRIVER}/bindings.py",
     f"{_DRIVER}/content_dependencies.py",

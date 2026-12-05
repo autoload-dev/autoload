@@ -191,7 +191,7 @@ _android_game_pack = rule(
     attrs = {
         "assets_dir": attr.string(mandatory = True),
         "pack": attr.label(mandatory = True, providers = [GodotPackInfo]),
-        "_stage_pack": attr.label(default = "//autoload_rules_godot_tools:stage_mobile_pack", cfg = "exec", executable = True),
+        "_stage_pack": attr.label(default = "//tools:stage_mobile_pack", cfg = "exec", executable = True),
     },
 )
 
@@ -218,6 +218,6 @@ godot_android_assets = rule(
             default = "assets",
             doc = "Relative subdirectory under the output directory named after this target.",
         ),
-        "_stage_pack": attr.label(default = "//autoload_rules_godot_tools:stage_mobile_pack", cfg = "exec", executable = True),
+        "_stage_pack": attr.label(default = "//tools:stage_mobile_pack", cfg = "exec", executable = True),
     },
 )

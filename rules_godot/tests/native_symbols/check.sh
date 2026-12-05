@@ -21,4 +21,4 @@ for arch in aarch64 x86_64 i686; do
     "$llvm/lld-link" /dll /noentry "$out/$arch.obj" /out:"$out/$arch.dll"
 done
 
-PYTHONPATH="$repo" python3 "$here/check.py" "$out"
+PYTHONPATH="$repo/tools" python3 "$here/check.py" "$out"

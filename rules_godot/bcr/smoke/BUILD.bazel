@@ -1,4 +1,5 @@
 load("@autoload_rules_godot//godot:defs.bzl", "godot_pack", "godot_project")
+load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 godot_project(
@@ -17,4 +18,16 @@ sh_test(
     srcs = ["pack_smoke_test.sh"],
     args = ["$(rootpath :pack)"],
     data = [":pack"],
+)
+
+py_test(
+    name = "driver_smoke_test",
+    size = "small",
+    srcs = [
+        "driver_smoke_test.py",
+        "tools/__init__.py",
+    ],
+    args = ["$(rlocationpath @autoload_rules_godot//tools:driver)"],
+    data = ["@autoload_rules_godot//tools:driver"],
+    deps = ["@rules_python//python/runfiles"],
 )

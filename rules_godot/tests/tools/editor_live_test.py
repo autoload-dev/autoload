@@ -9,8 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoload_rules_godot_tools import editor, editor_edits
-from autoload_rules_godot_tools.editor_edits import _WorktreeEdits
+import editor
+import editor_edits
+from editor_edits import _WorktreeEdits
 
 
 def _save(path, data):
@@ -99,7 +100,7 @@ class LiveEditorTest(unittest.TestCase):
                 os.environ,
                 BUILD_WORKSPACE_DIRECTORY=str(workspace),
                 HOME=str(self.base / "user"),
-                PYTHONPATH=str(Path(editor.__file__).parent.parent),
+                PYTHONPATH=str(Path(editor.__file__).parent),
                 XDG_STATE_HOME="",
             ),
             patch.object(editor, "_runfile", side_effect=Path),

@@ -2,22 +2,24 @@
 
 import json
 import os
-from pathlib import Path
 import struct
-from subprocess import CompletedProcess
 import tempfile
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
 
-from autoload_rules_godot_tools import bindings, editor_adapter, editor_view
-from autoload_rules_godot_tools.editor_adapter import _check_report, editor_test
-from autoload_rules_godot_tools.editor_config import _sections, _set_settings
-from autoload_rules_godot_tools.editor_edits import _generated_sidecars
-from autoload_rules_godot_tools.editor_export import _read_export_metadata
-from autoload_rules_godot_tools.editor_import import _import_members
-from autoload_rules_godot_tools.editor_view import _digest, _stage, _view
-from autoload_rules_godot_tools.pack import collect
+import bindings
+import editor_adapter
+import editor_view
+from editor_adapter import _check_report, editor_test
+from editor_config import _sections, _set_settings
+from editor_edits import _generated_sidecars
+from editor_export import _read_export_metadata
+from editor_import import _import_members
+from editor_view import _digest, _stage, _view
+from pack import collect
 
 
 class EditorDriverTest(unittest.TestCase):

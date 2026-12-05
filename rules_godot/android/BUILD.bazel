@@ -16,7 +16,7 @@ py_library(
     srcs = ["stage.py"],
     visibility = ["//android/tests:__pkg__"],
     deps = [
-        "//autoload_rules_godot_tools:bindings",
-        "//autoload_rules_godot_tools:mobile_pack",
+        "//tools:bindings",
+        "//tools:mobile_pack",
     ],
 )

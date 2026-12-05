@@ -163,9 +163,9 @@ godot_linux_distribution = rule(
     toolchains = [DRIVER],
     exec_groups = {"split_debug": exec_group(toolchains = [config_common.toolchain_type(_CC_TOOLCHAIN, mandatory = False)])},
     attrs = dict(TARGET_CPU_ATTRS, **{
-        "_archive": attr.label(default = "//autoload_rules_godot_tools:linux_archive", executable = True, cfg = "exec"),
+        "_archive": attr.label(default = "//tools:linux_archive", executable = True, cfg = "exec"),
         "_linux": attr.label(default = "@platforms//os:linux"),
-        "_split_debug": attr.label(default = "//autoload_rules_godot_tools:linux_split_debug", executable = True, cfg = config.exec(exec_group = "split_debug")),
+        "_split_debug": attr.label(default = "//tools:linux_split_debug", executable = True, cfg = config.exec(exec_group = "split_debug")),
         "template": attr.label(doc = "Godot executable template for the target Linux ABI.", mandatory = True, providers = [GodotTemplateInfo]),
         "pack": attr.label(doc = "Base game pack to install next to the executable as game.pck.", mandatory = True, providers = [GodotPackInfo]),
         "extensions": attr.label_list(doc = "Shared GDExtension bindings for the target Linux ABI, covering the base and download pack requirements.", providers = [GodotBindingInfo]),
@@ -234,6 +234,6 @@ godot_pack_test = rule(
         "app": attr.label(mandatory = True, providers = [[GodotDesktopInfo], [AppleBundleInfo]], doc = "Linux distribution or macOS application archive to exercise."),
         "pack": attr.label(providers = [GodotPackInfo], doc = "Pack whose inventory qualifies the installed PCK. Required for macOS. Omit for Linux to use the distribution's pack, or specify the same PCK."),
         "expect": attr.label(mandatory = True, allow_single_file = True, doc = "Schema-1 JSON expectation with a fresh `user://` marker path and optional `equals` and `at_least` maps. Invalid expectations fail before launch."),
-        "_runner": attr.label(default = Label("//autoload_rules_godot_tools:product_test"), executable = True, cfg = config.exec(exec_group = "test")),
+        "_runner": attr.label(default = Label("//tools:product_test"), executable = True, cfg = config.exec(exec_group = "test")),
     },
 )

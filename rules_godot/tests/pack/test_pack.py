@@ -1,11 +1,11 @@
 """Regressions for resource ownership and schema-1 validation."""
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from autoload_rules_godot_tools.pack import (
+from pack import (
     collect,
     digest,
     inspect_pck,

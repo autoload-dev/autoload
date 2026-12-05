@@ -7,7 +7,7 @@ from pathlib import Path
 from subprocess import CompletedProcess, run
 from unittest.mock import patch
 
-from autoload_rules_godot_tools import editor
+import editor
 
 
 class EditorStateTest(unittest.TestCase):

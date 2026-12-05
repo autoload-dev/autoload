@@ -1,16 +1,14 @@
 """Regression for Godot type analysis in a project with an autoload."""
 
-from contextlib import chdir
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import chdir
+from pathlib import Path
 
+from content_validation import ContentValidation
 from python.runfiles import runfiles
-
-from autoload_rules_godot_tools.content_validation import ContentValidation
-
 
 _FILES = (
     "project.godot",

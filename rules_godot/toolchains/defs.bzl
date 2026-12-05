@@ -23,6 +23,6 @@ godot_tools_toolchain = rule(
             doc = "Driver protocol version. Only 1 is supported.",
             default = 1,
         ),
-        "_guard": attr.label(default = Label("//autoload_rules_godot_tools:driver_guard"), executable = True, cfg = "exec"),
+        "_guard": attr.label(default = Label("//tools:driver_guard"), executable = True, cfg = "exec"),
     },
 )

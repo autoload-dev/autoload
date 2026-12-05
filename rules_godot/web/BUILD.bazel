@@ -10,7 +10,7 @@ py_library(
     name = "assemble_lib",
     srcs = ["assemble.py"],
     visibility = ["//web/tests:__pkg__"],
-    deps = ["//autoload_rules_godot_tools:bindings"],
+    deps = ["//tools:bindings"],
 )
 
 exports_files(

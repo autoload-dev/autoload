@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from autoload_rules_godot_tools.bindings import destination, native_features
-from autoload_rules_godot_tools.mobile_pack import check_descriptors
-from autoload_rules_godot_tools.native_symbols import elf_header, verify_library
+from bindings import destination, native_features
+from mobile_pack import check_descriptors
+from native_symbols import elf_header, verify_library
 
 
 def write_file(archive, name, source):

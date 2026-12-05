@@ -11,8 +11,8 @@ py_binary(
     name = "validate",
     srcs = ["validate.py"],
     deps = [
-        "//autoload_rules_godot_tools:bindings",
-        "//autoload_rules_godot_tools:mobile_pack",
+        "//tools:bindings",
+        "//tools:mobile_pack",
     ],
 )
 

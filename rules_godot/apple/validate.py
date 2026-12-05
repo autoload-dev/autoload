@@ -2,11 +2,11 @@
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
-from autoload_rules_godot_tools.bindings import destination, native_features
-from autoload_rules_godot_tools.mobile_pack import check_descriptors
+from bindings import destination, native_features
+from mobile_pack import check_descriptors
 
 
 def main():

@@ -135,7 +135,7 @@ def main():
         _encode_fixture(request)
         return
     print(f"alternate protocol v1 validated {args.operation}", flush=True)
-    reference = runfiles.Create().Rlocation("_main/autoload_rules_godot_tools/driver")
+    reference = runfiles.Create().Rlocation("_main/tools/driver")
     subprocess.run([reference, args.operation, "--request", args.request], check=True)
 
 
