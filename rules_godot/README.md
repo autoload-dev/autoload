@@ -135,6 +135,38 @@ Native application rules own SDK dependencies, manifests, signing and final
 packaging. Platform inputs can be prepared independently. For Android,
 `--config=android` selects the local SDK/NDK toolchains for those builds.
 
+## Engine parallelism
+
+Each configured editor or template runs one `GodotEngineBuild` action. For
+local-only actions the default job count comes from `hw.logicalcpu` on macOS
+or `nproc` on Linux, with one job if detection is unavailable. To give each
+of two builds up to nine jobs on an 18-CPU Mac, run from the ruleset checkout
+
+```sh
+bazel build --local_resources=cpu=18 --repo_env=RULES_GODOT_ENGINE_JOBS=9 \
+  //examples/engine:probe_editor //examples/engine:probe_template
+```
+
+The rule reports nine CPUs per action to Bazel's local scheduler. SCons
+receives `-j9` and Android Gradle uses the same limit for `--max-workers`.
+The bundled driver lowers both limits to the CPU count visible to the process,
+including CPU affinity and Linux cgroup v2 quotas. Bazel's CPU estimate allows
+overlap. For a strict aggregate limit, enforce it on the worker. If you reduce
+`--local_resources=cpu`, set the per-action limit too. The rule cannot read
+that flag or the number of free CPUs.
+
+Actions eligible for remote execution default to one job, even when run
+locally. Set `--repo_env=RULES_GODOT_REMOTE_ENGINE_JOBS=4` for a pool that
+provides at least four CPUs per action. Configure that capacity on the
+executor separately. Size the budget for the smallest eligible slot, since
+an executor can expose more CPUs than the slot owns. An explicit local limit
+also caps this value so the same request can run on local fallback.
+
+Both settings take positive integers. Put the flags in a personal Bazel rc
+file to reuse them. The effective budget is part of the engine request and
+changing it invalidates that action. Automatic local CPU detection stays out
+of remote requests.
+
 ## Inspect configured boundaries
 
 ```sh

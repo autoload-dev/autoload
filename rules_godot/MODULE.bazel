@@ -11,6 +11,10 @@ bazel_dep(name = "rules_shell", version = "0.6.1")
 
 register_toolchains("//toolchains:default")
 
+engine_jobs = use_repo_rule("//engine_support:jobs.bzl", "engine_jobs_repository")
+
+engine_jobs(name = "godot_engine_jobs")
+
 stock = use_extension("//godot:stock.bzl", "stock")
 stock.editors(
     name = "godot_stock",

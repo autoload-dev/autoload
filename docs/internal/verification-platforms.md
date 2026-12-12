@@ -124,8 +124,9 @@ covers the examples' Linux source-engine paths.
 
 The macOS job uses Fabric's advertised Xcodes to select the Xcode build and SDK for
 each engine action. It requires remote execution for `GodotEngineBuild` on cache
-misses. Each engine action occupies one Fabric slot and SCons can schedule up to
-eight jobs within it. The macOS job temporarily uses uncompressed cache transfers
+misses. Each engine action occupies one Fabric slot. Set the
+[remote job budget](../../rules_godot/README.md#engine-parallelism)
+to the CPU capacity guaranteed per slot. The macOS job temporarily uses uncompressed cache transfers
 while NativeLink rejects compressed engine input uploads with out-of-order offsets.
 
 The workflow runs on a pull request whose changes reach those tests, on the `source-engine`

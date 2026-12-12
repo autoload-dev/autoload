@@ -5,12 +5,11 @@ load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//engine_support:jobs.bzl", "EngineJobsInfo")
 load("//godot:providers.bzl", "GodotTemplateInfo")
 load(":content.bzl", "DRIVER", "driver_command")
 load(":engine_runtime.bzl", "EditorBuildInfo", "MACRO_CAPABILITIES_DOC", "MACRO_VARIANT_DOC", "PLATFORM_ATTRS", "VARIANTS", "VARIANT_ATTRS", "engine_platform", "engine_runfiles", "make_editor", "make_template", "template_result")
 load(":features.bzl", "target_abi")
-
-_ENGINE_JOBS = 8
 
 _APPLE_PLATFORMS = ["ios", "macos", "tvos", "visionos"]
 _APPLE_TOOL_OVERRIDES = [
@@ -170,25 +169,24 @@ def _source_capabilities(ctx, platform, options):
             fail("%s: %s conflicts with engine build_options" % (ctx.label, cap))
     return sorted(depset(known + ctx.attr.capabilities).to_list())
 
-def _engine_resources(_os, _inputs):
-    return {"cpu": _ENGINE_JOBS}
-
-def _run_source_engine(ctx, platform, build, **action_args):
-    execution_requirements = {} if build.sdk_identity else {"no-remote": "1"}
+def _remote_capable(ctx, platform, build):
+    if build.sdk_identity:
+        return True
     if platform not in _APPLE_PLATFORMS:
-        ctx.actions.run(execution_requirements = execution_requirements, **action_args)
-        return
-
+        return False
     xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
     options = build.options
     custom_tools = options.get("macports_clang", "no").lower() != "no" or any([options.get(name) for name in _APPLE_TOOL_OVERRIDES])
-    if not custom_tools and xcode_config.availability() in ["both", "remote"]:
-        execution_requirements = {}
+    return not custom_tools and xcode_config.availability() in ["both", "remote"]
+
+def _run_source_engine(ctx, platform, **action_args):
+    if platform not in _APPLE_PLATFORMS:
+        ctx.actions.run(**action_args)
+        return
     apple_support.run(
         actions = ctx.actions,
         apple_platform_info = apple_support.platform_info_from_rule_ctx(ctx),
-        xcode_config = xcode_config,
-        execution_requirements = execution_requirements,
+        xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig],
         **action_args
     )
 
@@ -229,15 +227,15 @@ def _sdk_identity(ctx):
         fail("RULES_GODOT_SDK_ID must be an immutable sha256:<64 lowercase hex characters> identity")
     return value
 
-def _write_build_request(ctx, target, build, outputs):
+def _write_build_request(ctx, build, outputs, jobs):
     modules = [_bundle(module, "SCsub") for module in ctx.attr.modules]
     source = _bundle(ctx.attr.source, "SConstruct")
     profile = ctx.file.build_profile
     spec = ctx.actions.declare_file(ctx.label.name + ".engine.request.json")
     ctx.actions.write(spec, json.encode(dict(
         schema = 1,
-        platform = target.platform,
-        abi = target.abi,
+        platform = build.platform,
+        abi = build.abi,
         simulator = ctx.target_platform_has_constraint(ctx.attr._simulator[platform_common.ConstraintValueInfo]),
         variant = ctx.attr.variant,
         source = source,
@@ -248,19 +246,21 @@ def _write_build_request(ctx, target, build, outputs):
         linux_toolchain = build.cc_spec,
         sdk_identity = build.sdk_identity or None,
         scons = ctx.executable._scons.path,
-        jobs = _ENGINE_JOBS,
+        jobs = jobs,
         version_file = outputs.version.path,
         artifacts = {key: value.path for key, value in outputs.artifacts.items()},
     )))
     return spec
 
-def _register_build(ctx, target, build, outputs):
-    spec = _write_build_request(ctx, target, build, outputs)
+def _register_build(ctx, build, outputs):
+    remote = _remote_capable(ctx, build.platform, build)
+    budget = ctx.attr._jobs[EngineJobsInfo]
+    jobs = budget.remote if remote else budget.local
+    spec = _write_build_request(ctx, build, outputs, jobs)
     command = driver_command(ctx.toolchains[DRIVER], "engine-build", spec, guard = build.cc_spec != None or "engine_link_args" in outputs.artifacts)
     _run_source_engine(
         ctx,
-        target.platform,
-        build,
+        build.platform,
         executable = command.executable,
         arguments = command.arguments,
         inputs = depset([spec] + ctx.files.build_profile, transitive = [ctx.attr.source.files] + ([build.cc.all_files] if build.cc else []) + [t.files for t in ctx.attr.modules]),
@@ -268,7 +268,8 @@ def _register_build(ctx, target, build, outputs):
         outputs = outputs.artifacts.values() + [outputs.version],
         use_default_shell_env = True,
         mnemonic = "GodotEngineBuild",
-        resource_set = _engine_resources,
+        execution_requirements = {} if remote else {"no-remote": "1"},
+        resource_set = {"cpu": jobs},
         toolchain = DRIVER,
     )
 
@@ -291,7 +292,7 @@ def _engine_link_info(ctx, cc, artifacts):
     )
     return CcInfo(linking_context = cc_common.create_linking_context(linker_inputs = depset([linker_input])))
 
-def _source_result(ctx, target, build, outputs):
+def _source_result(ctx, build, outputs):
     version = outputs.version
     artifacts = outputs.artifacts
     capabilities = build.capabilities
@@ -305,9 +306,9 @@ def _source_result(ctx, target, build, outputs):
     template = GodotTemplateInfo(
         version = None,
         variant = ctx.attr.variant,
-        platform = target.platform,
+        platform = build.platform,
         capabilities = capabilities,
-        abi = target.abi,
+        abi = build.abi,
         artifacts = artifacts,
         link_info = _engine_link_info(ctx, build.cc, artifacts),
     )
@@ -327,11 +328,18 @@ def _source_engine(ctx):
     needs_cc = platform not in ["android", "web"]
     cc = find_cc_toolchain(ctx, mandatory = needs_cc)
     cc_spec = _linux_toolchain(ctx, cc) if platform == "linux" else None
-    target = struct(platform = platform, abi = abi)
-    build = struct(options = options, capabilities = capabilities, cc = cc, cc_spec = cc_spec, sdk_identity = _sdk_identity(ctx))
+    build = struct(
+        platform = platform,
+        abi = abi,
+        options = options,
+        capabilities = capabilities,
+        cc = cc,
+        cc_spec = cc_spec,
+        sdk_identity = _sdk_identity(ctx),
+    )
     outputs = struct(artifacts = artifacts, version = version)
-    _register_build(ctx, target, build, outputs)
-    return _source_result(ctx, target, build, outputs)
+    _register_build(ctx, build, outputs)
+    return _source_result(ctx, build, outputs)
 
 _SOURCE_ATTRS = apple_support.action_required_attrs() | apple_support.platform_constraint_attrs() | dict(
     PLATFORM_ATTRS,
@@ -341,6 +349,7 @@ _SOURCE_ATTRS = apple_support.action_required_attrs() | apple_support.platform_c
         modules = attr.label_list(allow_files = True),
         build_profile = attr.label(allow_single_file = [".gdbuild"]),
         build_options = attr.string_dict(),
+        _jobs = attr.label(default = Label("@godot_engine_jobs//:jobs"), providers = [EngineJobsInfo]),
         _scons = attr.label(default = Label("//engine_support:scons"), cfg = "exec", executable = True),
         _simulator = attr.label(default = Label("@apple_support//constraints:simulator")),
     )

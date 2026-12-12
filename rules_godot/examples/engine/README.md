@@ -11,6 +11,8 @@ bazel build //examples/engine:probe_template --output_groups=+engine_version
 bazel test //examples/engine/product:probe_test
 ```
 
+See [engine parallelism](../../README.md#engine-parallelism) to set the CPU budget per action.
+
 ## Native macOS application
 
 `probe_template` exports the objects and static libraries used by its normal

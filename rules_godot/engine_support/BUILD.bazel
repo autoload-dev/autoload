@@ -10,6 +10,9 @@ py_binary(
 )
 
 exports_files(
-    ["scons.BUILD.bazel"],
+    [
+        "jobs.bzl",
+        "scons.BUILD.bazel",
+    ],
     visibility = ["//visibility:public"],
 )
