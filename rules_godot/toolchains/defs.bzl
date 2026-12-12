@@ -3,7 +3,12 @@
 def _impl(ctx):
     if ctx.attr.api_version != 1:
         fail("unsupported driver protocol: %s" % ctx.attr.api_version)
-    return [platform_common.ToolchainInfo(tool = ctx.attr.tool[DefaultInfo].files_to_run, api_version = 1, guard = ctx.attr._guard[DefaultInfo].files_to_run)]
+    return [platform_common.ToolchainInfo(
+        incremental_engine = ctx.attr.incremental_engine,
+        tool = ctx.attr.tool[DefaultInfo].files_to_run,
+        api_version = 1,
+        guard = ctx.attr._guard[DefaultInfo].files_to_run,
+    )]
 
 godot_tools_toolchain = rule(
     doc = """
@@ -13,6 +18,9 @@ godot_tools_toolchain = rule(
     """,
     implementation = _impl,
     attrs = {
+        "incremental_engine": attr.bool(
+            doc = "Use engine-prepare, engine-compile and engine-link for Linux and macOS source engines. The driver must support all three operations.",
+        ),
         "tool": attr.label(
             doc = "Executable implementing the build driver protocol, with its runfiles. Bazel builds it for the execution platform.",
             executable = True,

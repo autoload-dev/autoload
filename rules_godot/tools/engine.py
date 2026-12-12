@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import engine_incremental
 import engine_jobs
 import engine_linux
 import engine_source
@@ -52,6 +53,9 @@ def _build_env(staging):
         "JAVA_RUNFILES",
         "PYTHON_RUNFILES",
         "SCONSFLAGS",
+        "RULES_GODOT_STAGING",
+        "RULES_GODOT_OBJECTS",
+        "RULES_GODOT_RECORDS",
     ):
         environment.pop(name, None)
     if not environment.get("PATH"):
@@ -221,38 +225,48 @@ def _assemble_aar(source, request, environment, jobs):
     )
 
 
-def build(request):
-    """Build one Godot variant with declared source, module and tool inputs."""
-    launcher = Path(request["scons"]).absolute()
-    version_file = Path(request["version_file"]).absolute()
-    outputs = {key: Path(value).absolute() for key, value in request["artifacts"].items()}
+def _stage_engine(request, staging, environment):
     options = _build_options(request)
-    jobs = engine_jobs.worker_count(request)
     if request["platform"] == "ios":
         options["simulator"] = "yes" if request["simulator"] else "no"
+    _apple_sdk_options(request["platform"], options, environment)
+    source = engine_source.bundle(request["source"], staging / "source", "SConstruct")
+    if request["platform"] == "macos" and "engine_archive" in request["artifacts"]:
+        options["library_type"] = "executable"
+        _capture_macos_link_inputs(source)
+    modules = engine_source.modules(request["modules"], staging)
+    if modules:
+        options["custom_modules"] = modules
+    if request["platform"] == "linux":
+        _configure_linux(request, staging, source, options)
+    return source, [f"{key}={value}" for key, value in sorted(options.items())]
+
+
+def build(request, phase="engine-build"):
+    """Build one Godot variant with declared source, module and tool inputs."""
+    launcher = Path(request["scons"]).absolute()
+    jobs = engine_jobs.worker_count(request)
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)
-        _apple_sdk_options(request["platform"], options, environment)
-        source = engine_source.bundle(request["source"], staging / "source", "SConstruct")
-        if request["platform"] == "macos" and "engine_archive" in outputs:
-            options["library_type"] = "executable"
-            _capture_macos_link_inputs(source)
-        modules = engine_source.modules(request["modules"], staging)
-        if modules:
-            options["custom_modules"] = modules
-        if request["platform"] == "linux":
-            _configure_linux(request, staging, source, options)
-        arguments = [f"{key}={value}" for key, value in sorted(options.items())]
+        if phase != "engine-build":
+            engine_incremental.configure(request, phase, staging, environment)
+        source, arguments = _stage_engine(request, staging, environment)
         subprocess.run(
             [launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True
         )
+        if phase == "engine-prepare":
+            engine_incremental.write_plan(request, staging, source)
+            return
         if request["platform"] == "linux":
             _verify_linux_link(request, staging)
         if request["platform"] == "android":
             _assemble_aar(source, request, environment, jobs)
+        outputs = {
+            key: Path(value).absolute() for key, value in request["artifacts"].items()
+        }
         _artifacts(source, request, outputs)
-        version_file.write_text(
+        Path(request["version_file"]).write_text(
             json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n",
             encoding="utf-8",
         )

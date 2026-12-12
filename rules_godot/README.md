@@ -135,9 +135,34 @@ Native application rules own SDK dependencies, manifests, signing and final
 packaging. Platform inputs can be prepared independently. For Android,
 `--config=android` selects the local SDK/NDK toolchains for those builds.
 
+## Incremental engine builds
+
+To cache native objects independently for Linux or macOS, select the
+incremental driver for a build of your existing `godot_engine` targets.
+For example, from the ruleset checkout on Apple silicon run
+
+```sh
+bazel build --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
+  --subcommands //examples/engine:probe_template
+```
+
+Change the return value in `examples/engine/custom_modules/build_probe/register_types.cpp`
+and repeat. Look for one `GodotEngineCompile` for that file, plus
+`GodotEnginePrepare` and `GodotEngineLink`. Restore the change afterwards.
+In a consumer workspace, use the same flag with your application target.
+The default toolchain and other target operating systems keep the single
+`GodotEngineBuild` action.
+
+Bazel schedules each C, C++, Objective-C, Objective-C++ or assembly object
+as a one-CPU action. SCons still plans the build, runs generators and
+assembles the final products. Changes to the sources can rerun those steps.
+The [driver protocol](docs/driver.md#incremental-engine-builds) describes
+the plan and how to inspect it. Use the same toolchain selection on repeated
+builds to reuse the compiled objects.
+
 ## Engine parallelism
 
-Each configured editor or template runs one `GodotEngineBuild` action. For
+With the default driver each configured editor or template runs one `GodotEngineBuild` action. For
 local-only actions the default job count comes from `hw.logicalcpu` on macOS
 or `nproc` on Linux, with one job if detection is unavailable. To give each
 of two builds up to nine jobs on an 18-CPU Mac, run from the ruleset checkout
@@ -162,6 +187,8 @@ executor separately. Size the budget for the smallest eligible slot, since
 an executor can expose more CPUs than the slot owns. An explicit local limit
 also caps this value so the same request can run on local fallback.
 
+With the incremental driver these limits apply to preparation and linking.
+Bazel schedules the object actions under its own CPU and job limits.
 Both settings take positive integers. Put the flags in a personal Bazel rc
 file to reuse them. The effective budget is part of the engine request and
 changing it invalidates that action. Automatic local CPU detection stays out

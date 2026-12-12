@@ -15,6 +15,18 @@ toolchain(
     toolchain_type = ":tools_type",
 )
 
+godot_tools_toolchain(
+    name = "incremental_driver",
+    incremental_engine = True,
+    tool = "//tools:driver",
+)
+
+toolchain(
+    name = "incremental",
+    toolchain = ":incremental_driver",
+    toolchain_type = ":tools_type",
+)
+
 exports_files(
     ["defs.bzl"],
     visibility = ["//visibility:public"],

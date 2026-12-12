@@ -1,0 +1,13 @@
+load("//godot:defs.bzl", "godot_engine")
+
+godot_engine(
+    name = "editor",
+    source = ":source",
+    tags = ["manual"],
+    variant = "editor",
+)
+
+filegroup(
+    name = "source",
+    srcs = glob(["src/**"]),
+)

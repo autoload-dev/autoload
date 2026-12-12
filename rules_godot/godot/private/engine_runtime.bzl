@@ -67,7 +67,11 @@ def _editor_facade(ctx):
     return [
         DefaultInfo(executable = executable, runfiles = engine_runfiles(ctx, [tool.executable], [ctx.attr.tool])),
         GodotEditorInfo(version = metadata.version, capabilities = metadata.capabilities, tool = tool, api_digest = identity),
-        OutputGroupInfo(editor_api = depset([identity]), engine_version = version_files),
+        OutputGroupInfo(
+            editor_api = depset([identity]),
+            engine_version = version_files,
+            engine_plan = getattr(ctx.attr.tool[OutputGroupInfo], "engine_plan", depset()),
+        ),
     ]
 
 _editor_rule = rule(

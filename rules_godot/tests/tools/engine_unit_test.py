@@ -8,6 +8,7 @@ from subprocess import CompletedProcess
 from unittest.mock import patch
 
 import engine
+import engine_incremental
 from editor_process import _verify_version
 from engine import _version, build, editor_api
 from godot_version import version_matches
@@ -102,6 +103,69 @@ class EngineVersionTest(unittest.TestCase):
                     json.dumps({"schema": 1, "version": source_version}), encoding="utf-8"
                 )
                 self._check_editor_version(version_file, banner, matches)
+
+
+class IncrementalEngineTest(unittest.TestCase):
+    def test_plan_separates_object_inputs_and_keeps_job_count_out_of_commands(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source = root / "source"
+            records = root / "records"
+            source.mkdir()
+            records.mkdir()
+            headers = [f"h{i}.h" for i in range(65)]
+            for name in ["main.cc", "value.cc", *headers]:
+                (source / name).write_text(name)
+            for name, inputs in [
+                ("main", ["main.cc"]),
+                ("value", ["value.cc", *headers]),
+            ]:
+                record = {
+                    "inputs": ["source/" + path for path in inputs],
+                    "output": name + ".o",
+                }
+                (records / (name + ".o.json")).write_text(json.dumps(record))
+            plan = root / "plan"
+            request = {"jobs": 9, "options": {}, "plan": str(plan), "objects": "objects"}
+            engine_incremental.write_plan(request, root, source)
+            files = sorted((plan / "files/source").iterdir())
+            for name, expected in [
+                ("main", {"main.cc"}),
+                ("value", {"value.cc", *headers}),
+            ]:
+                markers = (plan / "inputs" / (name + ".o")).iterdir()
+                actual = {
+                    files[int(i)].name
+                    for marker in markers
+                    for i in marker.name.split(",")
+                }
+                self.assertEqual(actual, expected)
+                command = json.loads(
+                    (plan / "commands" / (name + ".o.json")).read_bytes()
+                )
+                self.assertEqual(command["object"], "objects/" + name + ".o")
+                self.assertNotIn("jobs", command)
+
+    def test_linux_compile_uses_declared_tool(self):
+        request = {
+            "arguments": ["@STAGING@/compile_cxx", "-c", "a.cpp", "-o", "a.o"],
+            "directory": "source",
+            "root": "plan/files",
+            "object": "objects/a.o",
+            "output": "a.o",
+            "linux_toolchain": {"tools": {}},
+            "use_llvm": False,
+        }
+        with (
+            patch(
+                "engine_linux.compilers", return_value={"CXX": Path("/tools/compile_cxx")}
+            ),
+            patch("subprocess.run") as run,
+        ):
+            engine_incremental.compile_object(request)
+            args = run.call_args.args[0]
+            self.assertEqual(args[0], "/tools/compile_cxx")
+            self.assertEqual(args[-1], str(Path("objects/a.o").absolute()))
 
 
 class EngineBuildTest(unittest.TestCase):

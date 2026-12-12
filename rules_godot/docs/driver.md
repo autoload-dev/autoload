@@ -1,6 +1,6 @@
 # Build driver protocol v1
 
-The public `godot_tools_toolchain` constructor selects the executable for six
+The public `godot_tools_toolchain` constructor selects the executable for the
 build actions. A project can register its implementation in `MODULE.bazel`
 with `register_toolchains("//path/to/driver:godot_driver")`, using the package
 containing the declarations below. Exec platform constraints belong on the
@@ -66,6 +66,7 @@ Requests that need none of the capabilities below skip the query.
 | `content-validation` | A content request carries a `validation` object, such as a `pack` with GDScript or dependency checks enabled. |
 | `export-prepared-imports` | `export-pack` receives prepared runtime imports in `imported_manifests`. |
 | `import-sidecar-replacement` | An input entry names the `.import` sidecar of a requested root, or an input manifest entry names that sidecar or carries a `replaces` record. |
+| `incremental-engine` | The toolchain selects incremental engine builds. The guard checks this capability and the applicable engine capabilities before preparation. |
 | `linux-toolchain-actions` | `engine-build` supplies explicit C, C++ and link actions in `linux_toolchain`. |
 | `linux-toolchain-link-arguments` | The explicit Linux `LINK` action supplies an `argument_index`. |
 | `macos-link-closure` | `engine-build` requests the macOS link response file alongside the archive and executable. |
@@ -75,6 +76,9 @@ Requests that need none of the capabilities below skip the query.
 | Name | Request members in addition to `schema` | Declared outputs |
 | --- | --- | --- |
 | `engine-build` | `platform`, `abi`, `simulator`, `variant`, `source`, `modules`, `profile`, `options`, `compiler`, `scons`, `jobs`, `artifacts`, `version_file` | Each path in `artifacts` and `version_file` |
+| `engine-prepare` | The `engine-build` request plus `plan` and `objects` | The `plan` directory |
+| `engine-compile` | One object request produced by `engine-prepare` | The requested object under `objects` |
+| `engine-link` | The same request as `engine-prepare`, with the populated `objects` tree as an input | Each path in `artifacts` and `version_file` |
 | `inspect` | `binary`, `version`, `version_file`, `capabilities`, `output` | Editor identity JSON at `output` |
 | `import` | `editor`, `version`, `version_file`, `api`, `config`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `roots`, `owner`, `tree`, `manifest` | Runtime tree at `tree` and a tree manifest at `manifest` |
 | `export-pack` | `editor`, `version`, `version_file`, `api`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `presets`, `preset`, `extra_inputs`, `owner`, `pck`, `inventory` | Godot-exported standalone PCK and its inventory |
@@ -145,6 +149,36 @@ reserialized as ASCII-escaped JSON with recursively sorted keys and compact
 separators. The optional `precision` field comes from the actual editor API's
 header. The editor launcher queries the editor separately when the result
 omits this field.
+
+### Incremental engine builds
+
+`godot_tools_toolchain(incremental_engine = True)` selects three operations
+for Linux and macOS. The bundled `//toolchains:incremental` toolchain uses
+the pinned SCons executor to collect compiler commands and dependencies.
+The default toolchain continues to use `engine-build`. SDK identity, execution
+requirements, capabilities and final products are the same for both drivers.
+
+Preparation writes a directory tree. Use the `engine_plan` output group to
+inspect it without compiling the engine. Each object has a unique relative
+path such as `source/bin/obj/main.o`. The tree contains three kinds of files.
+
+- `files/<path>` holds a staged input, including generated headers.
+- `commands/<object>.json` holds the schema 1 request for one compile.
+  The driver owns the payload. Its output must be `objects/<object>`.
+- `inputs/<object>/<indices>` is an empty marker. Sort the paths under
+  `files/` lexicographically and number them from zero. Each marker name is
+  a comma-separated list of decimal indices into that list. Split long lists
+  across markers. Include every source and header the compile reads.
+
+Bazel expands the plan with `actions.map_directory`. Each compile receives
+its command file, the selected files, the C++ toolchain files and the driver.
+Keep individual commands independent of sandbox paths and planning job counts.
+The bundled driver supplements SCons's literal include scan with compiler
+dependency output for macro includes. It supports the pinned SCons native
+object builders with a single source, one `.o` output and a POSIX compiler
+command using `-o`. Custom builders outside this model should use the default
+toolchain. The link operation stages the original sources and substitutes
+the compiled objects while SCons runs its generators, archive and link steps.
 
 ### Content payloads and inventories
 

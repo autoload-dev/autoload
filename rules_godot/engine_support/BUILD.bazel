@@ -4,7 +4,11 @@ package(default_visibility = ["//visibility:public"])
 
 py_binary(
     name = "scons",
-    srcs = ["scons_main.py"],
+    srcs = [
+        "incremental.py",
+        "scons_main.py",
+    ],
+    imports = ["."],
     main = "scons_main.py",
     deps = ["@godot_scons//:scons_lib"],
 )

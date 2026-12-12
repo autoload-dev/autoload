@@ -118,6 +118,9 @@ and the iOS Simulator archive.
 
 ## Reproduce incremental RBE
 
+The following measurement uses the default driver. For per-object execution,
+see [incremental engine builds](../../README.md#incremental-engine-builds).
+
 Use a compatible NativeLink macOS/arm64 worker and advertise its Xcode in
 Bazel's Xcode configuration. The example execution platform declares Xcode
 build `27B52`. Use separate output bases so Bazel must consult the execution

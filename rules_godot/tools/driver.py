@@ -12,27 +12,41 @@ _CAPABILITIES = [
     "content-validation",
     "export-prepared-imports",
     "import-sidecar-replacement",
+    "incremental-engine",
     "linux-toolchain-actions",
     "linux-toolchain-link-arguments",
     "macos-link-closure",
 ]
 
 
-def dispatch(operation, request_file):
+def _read_request(request_file):
     request = json.loads(request_file.read_bytes())
     if not isinstance(request, dict):
         raise ValueError("driver request must be a JSON object")
     schema = request.get("schema")
     if type(schema) is not int or schema != 1:
         raise ValueError("unsupported driver request schema: expected integer 1")
+    return request
+
+
+def dispatch(operation, request_file):
+    request = _read_request(request_file)
     if operation == "capabilities":
         print(json.dumps({"schema": 1, "capabilities": _CAPABILITIES}))
     elif operation == "pack":
         pack(request, sandbox_roots=sandbox_roots_for_request(request_file))
-    elif operation in ("engine-build", "inspect"):
-        from engine import build, editor_api
+    elif operation in ("engine-build", "engine-prepare", "engine-link"):
+        from engine import build
 
-        (build if operation == "engine-build" else editor_api)(request)
+        build(request, operation)
+    elif operation == "engine-compile":
+        from engine_incremental import compile_object
+
+        compile_object(request)
+    elif operation == "inspect":
+        from engine import editor_api
+
+        editor_api(request)
     elif operation in ("import", "export-pack"):
         from editor_export import export_pack
         from editor_import import import_project
