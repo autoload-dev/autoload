@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+from contextlib import suppress
 from pathlib import Path
 
 import engine_linux
@@ -17,12 +18,23 @@ def configure(request, phase, staging, environment):
         environment["RULES_GODOT_OBJECTS"] = str(Path(request["objects"]).absolute())
 
 
+def _publish(source, dest):
+    # SCons has exited. The private staged copies now live only until cleanup.
+    # A symlink must be materialized before its target disappears.
+    if not source.is_symlink():
+        # Fall back to copying across filesystems and on read-only mounts.
+        with suppress(OSError):
+            dest.hardlink_to(source)
+            return
+    shutil.copyfile(source, dest)
+
+
 def _stage_files(records, staging, plan):
     files = sorted({path for item in records.values() for path in item["inputs"]})
     for path in files:
         dest = plan / "files" / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(staging / path, dest)
+        _publish(staging / path, dest)
     return {path: i for i, path in enumerate(files)}
 
 

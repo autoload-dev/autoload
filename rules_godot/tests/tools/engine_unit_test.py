@@ -106,6 +106,29 @@ class EngineVersionTest(unittest.TestCase):
 
 
 class IncrementalEngineTest(unittest.TestCase):
+    def test_plan_reuses_private_files_and_materializes_symlinks(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            staging = root / "staging"
+            staging.mkdir()
+            source = staging / "source.cc"
+            source.write_text("original")
+            alias = staging / "alias.cc"
+            alias.symlink_to(source)
+            plan = root / "plan"
+            records = {"object": {"inputs": ["source.cc", "alias.cc"]}}
+            engine_incremental._stage_files(records, staging, plan)
+            files = plan / "files"
+            self.assertTrue((files / "source.cc").samefile(source))
+            self.assertFalse((files / "alias.cc").is_symlink())
+            with patch("os.link", side_effect=OSError("cross-device link")):
+                engine_incremental._publish(source, files / "fallback.cc")
+            self.assertEqual((files / "fallback.cc").read_text(), "original")
+            alias.unlink()
+            source.unlink()
+            for name in ("source.cc", "alias.cc"):
+                self.assertEqual((files / name).read_text(), "original")
+
     def test_plan_separates_object_inputs_and_keeps_job_count_out_of_commands(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

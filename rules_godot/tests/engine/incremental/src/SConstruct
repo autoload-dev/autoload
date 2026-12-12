@@ -9,6 +9,8 @@ for tool in ("CC", "CXX", "LINK"):
 
 
 def generate(target, source, env):
+    if "RULES_GODOT_OBJECTS" in os.environ:
+        raise RuntimeError("linking a compiled object must not regenerate its header")
     value = Path(str(source[0])).read_text().strip()
     header = Path("factor.h").absolute()
     Path(str(target[0])).write_text(f'#include "{header}"\n#define VALUE {value}\n')
@@ -16,6 +18,7 @@ def generate(target, source, env):
 
 env.Command("shader.gen.h", "shader.txt", generate)
 library = env.StaticLibrary("probe", ["value.cpp"])
-env.Program(
+program = env.Program(
     "bin/godot.{platform}.{target}.{arch}".format(**ARGUMENTS), ["main.cpp", library]
 )
+env.Default(program)

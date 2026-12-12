@@ -13,6 +13,7 @@ from SCons.Executor import Executor
 from SCons.Subst import escape_list
 
 _EXECUTE = Executor.__call__
+_SCAN_SOURCES = Executor.scan_sources
 _NATIVE = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".s", ".S"}
 
 
@@ -40,7 +41,6 @@ def _command(executor, root):
     return shlex.split(" ".join(map(str, args)).replace(str(root), "@STAGING@"))
 
 
-@cache
 def _macro_include(path):
     return re.search(rb"(?m)^\s*#\s*include\s+[A-Za-z_]", path.read_bytes()) is not None
 
@@ -60,17 +60,27 @@ def _scan(arguments, root):
             yield path.relative_to(root).as_posix()
 
 
+@cache
+def _input(path, root):
+    # The same header is a child of many objects in one SCons run. SCons
+    # schedules its producer before the consumer, so inspect it only once.
+    file = Path(path)
+    if file.suffix in (".o", ".a") or not file.is_relative_to(root):
+        return None
+    if not file.is_file():
+        return None
+    return file.relative_to(root).as_posix(), _macro_include(file)
+
+
 def _dependencies(executor, root, arguments):
-    paths = set()
+    inputs = set()
     for node in executor.get_all_children():
-        if not hasattr(node, "get_abspath"):
-            continue
-        path = Path(node.get_abspath())
-        if path.suffix in (".o", ".a"):
-            continue
-        if path.is_relative_to(root) and path.is_file():
-            paths.add(path.relative_to(root).as_posix())
-    if any(_macro_include(root / path) for path in paths):
+        if hasattr(node, "get_abspath"):
+            entry = _input(node.get_abspath(), root)
+            if entry:
+                inputs.add(entry)
+    paths = {path for path, _ in inputs}
+    if any(macro for _, macro in inputs):
         paths.update(_scan(arguments, root))
     return sorted(paths)
 
@@ -144,5 +154,14 @@ def _execute(executor, target, **kwargs):
     return status
 
 
+def _link_scan(executor, scanner):
+    # Bazel already compiled these objects. Their headers, including generated
+    # headers, are needed only at prepare time. Keep archive and linker scans.
+    if not _native_object(executor.get_all_targets(), executor.get_all_sources()):
+        _SCAN_SOURCES(executor, scanner)
+
+
 def install():
     Executor.__call__ = _execute
+    if "RULES_GODOT_OBJECTS" in os.environ:
+        Executor.scan_sources = _link_scan
