@@ -1,5 +1,6 @@
 """Test engine build limits, profiles and editor version checks."""
 
+import base64
 import json
 import tempfile
 import unittest
@@ -9,6 +10,8 @@ from unittest.mock import patch
 
 import engine
 import engine_incremental
+import engine_products
+import engine_scan
 from editor_process import _verify_version
 from engine import _version, build, editor_api
 from godot_version import version_matches
@@ -106,6 +109,63 @@ class EngineVersionTest(unittest.TestCase):
 
 
 class IncrementalEngineTest(unittest.TestCase):
+    def test_scan_tracks_include_changes_without_implementation_bodies(self):
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "main.cpp"
+            output = Path(work) / "includes.json"
+            request = {"files": [str(source)], "output": str(output)}
+
+            def project(header, value):
+                source.write_text(f'#include "{header}"\nint f() {{return {value};}}\n')
+                engine_scan.scan(request)
+                return output.read_bytes()
+
+            self.assertEqual(project("a.h", 1), project("a.h", 2))
+            self.assertNotEqual(project("a.h", 2), project("b.h", 2))
+
+    def test_directives_keep_continuations_and_multiline_comments(self):
+        body = b"#define NAME " + bytes([92]) + b'\n "value.h"\n#include NAME\n'
+        projected = engine_scan._projection(body + b"int value;\n")
+        self.assertEqual(base64.b64decode(projected), body)
+        comment = b"#if 1 /* multiple\nlines */\n#endif\n"
+        self.assertEqual(base64.b64decode(engine_scan._projection(comment)), comment)
+
+    def test_archive_members_are_separate_from_direct_link_inputs(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "records").mkdir()
+            (root / "archives").mkdir()
+            for name in ("main.o", "a.o", "b.o"):
+                (root / "records" / (name + ".json")).write_text(
+                    json.dumps({"output": name})
+                )
+            for name in ("a", "b"):
+                archive = {"output": name + ".a", "sources": [name + ".o"]}
+                (root / "archives" / (name + ".json")).write_text(json.dumps(archive))
+            (root / "program.json").write_text(json.dumps({"sources": ["main.o"]}))
+            plan = root / "plan"
+            link = root / "link.json"
+            request = {
+                "archive_plan": str(plan),
+                "link_request": str(link),
+                "objects": "objects",
+                "libraries": "libs",
+                "direct": "direct",
+                "options": {},
+                "artifacts": {"executable": "editor"},
+                "version_file": "version",
+            }
+            engine_products.write_products(request, root, root, "4.7.2")
+            self.assertEqual(
+                set(json.loads(link.read_bytes())["inputs"]), {"main.o", "a.a", "b.a"}
+            )
+            for index, name in enumerate(("a", "b")):
+                archive = json.loads(
+                    (plan / "commands" / (name + ".a.json")).read_bytes()
+                )
+                self.assertEqual(list(archive["inputs"]), [name + ".o"])
+                self.assertTrue((plan / "inputs" / (name + ".a") / str(index)).is_file())
+
     def test_plan_reuses_private_files_and_materializes_symlinks(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
@@ -173,7 +233,7 @@ class IncrementalEngineTest(unittest.TestCase):
         request = {
             "arguments": ["@STAGING@/compile_cxx", "-c", "a.cpp", "-o", "a.o"],
             "directory": "source",
-            "root": "plan/files",
+            "inputs": {"source/a.cpp": "input.cpp"},
             "object": "objects/a.o",
             "output": "a.o",
             "linux_toolchain": {"tools": {}},

@@ -76,9 +76,11 @@ Requests that need none of the capabilities below skip the query.
 | Name | Request members in addition to `schema` | Declared outputs |
 | --- | --- | --- |
 | `engine-build` | `platform`, `abi`, `simulator`, `variant`, `source`, `modules`, `profile`, `options`, `compiler`, `scons`, `jobs`, `artifacts`, `version_file` | Each path in `artifacts` and `version_file` |
-| `engine-prepare` | The `engine-build` request plus `plan` and `objects` | The `plan` directory |
-| `engine-compile` | One object request produced by `engine-prepare` | The requested object under `objects` |
-| `engine-link` | The same request as `engine-prepare`, with the populated `objects` tree as an input | Each path in `artifacts` and `version_file` |
+| `engine-scan` | `files`, `output` | A summary of the files' preprocessor directives at `output` |
+| `engine-prepare` | The `engine-build` request plus `scans`, `plan`, `objects`, `direct`, `archive_plan`, `libraries` and `link_request` | The `plan` and `archive_plan` trees and the `link_request` file |
+| `engine-compile` | One compile request from `plan` | One object under `objects` or `direct` |
+| `engine-archive` | One archive request from `archive_plan` | One static archive under `libraries` |
+| `engine-link` | The request from `link_request` | Each path in `artifacts` and `version_file` |
 | `inspect` | `binary`, `version`, `version_file`, `capabilities`, `output` | Editor identity JSON at `output` |
 | `import` | `editor`, `version`, `version_file`, `api`, `config`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `roots`, `owner`, `tree`, `manifest` | Runtime tree at `tree` and a tree manifest at `manifest` |
 | `export-pack` | `editor`, `version`, `version_file`, `api`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `presets`, `preset`, `extra_inputs`, `owner`, `pck`, `inventory` | Godot-exported standalone PCK and its inventory |
@@ -147,33 +149,56 @@ omits this field.
 
 ### Incremental engine builds
 
-`godot_tools_toolchain(incremental_engine = True)` selects three operations
-for Linux and macOS. The bundled `//toolchains:incremental` toolchain uses
-the pinned SCons executor to collect compiler commands and dependencies.
-The default toolchain continues to use `engine-build`. SDK identity, execution
-requirements, capabilities and final products are the same for both drivers.
+`godot_tools_toolchain(incremental_engine = True)` selects five operations
+on Linux and macOS. To inspect the two plans and the final link request
+without compiling, run this from the ruleset checkout on Apple silicon.
 
-Preparation writes a directory tree. Use the `engine_plan` output group to
-inspect it without compiling the engine. Each object has a unique relative
-path such as `source/bin/obj/main.o`. The tree contains three kinds of files.
+```sh
+bazel build --extra_toolchains=//toolchains:incremental \
+  --output_groups=engine_plan //examples/engine:probe_template
+```
 
-- `files/<path>` holds a staged input, including generated headers.
-- `commands/<object>.json` holds the schema 1 request for one compile.
-  The driver owns the payload. Its output must be `objects/<object>`.
+**Scan and prepare.** Each `engine-scan` reads a batch of loose native
+sources and headers. Its private output format must let `engine-prepare`
+recreate the information needed for include discovery at each original
+bundle path. The rule passes the summaries in `scans` in place of the scanned
+files. The bundled driver retains preprocessor directives with continuations
+and keeps the full file for ambiguous multiline directive comments.
+Vendored files under `thirdparty/`, shader headers under `/shaders/` and
+opaque bundles remain full preparation inputs. The pinned SCons executor
+runs generators, expands commands and resolves transitive includes, using
+compiler dependency output for computed includes.
+
+Use this mode when SCons configuration and generators depend only on the
+names and directives of the scanned files. If a custom generator reads
+native implementation bodies, use the default toolchain. The incremental
+driver supports one native executable, single-source POSIX compiles with
+one `.o` output and `-o`, and static archives of objects. Builders with
+additional post-link steps require the default toolchain.
+
+**Compile.** The rule expands `plan` with `actions.map_directory`. A driver
+defines the payload of each schema 1 command. The directory layout specifies
+which files the rule supplies.
+
+- `files/<path>` holds a staged input. For a scanned file this represents
+  the original loose file, which Bazel supplies to the compile instead.
+  Paths start with `source/` or `modules/<name>/` for loose bundles.
+- `commands/<object>.json` produces `objects/<object>` for archive members.
+  `direct/<object>.json` produces `direct/<object>` for direct link inputs.
 - `inputs/<object>/<indices>` is an empty marker. Sort the paths under
   `files/` lexicographically and number them from zero. Each marker name is
   a comma-separated list of decimal indices into that list. Split long lists
   across markers. Include every source and header the compile reads.
 
-Bazel expands the plan with `actions.map_directory`. Each compile receives
-its command file, the selected files, the C++ toolchain files and the driver.
-Keep individual commands independent of sandbox paths and planning job counts.
-The bundled driver supplements SCons's literal include scan with compiler
-dependency output for macro includes. It supports the pinned SCons native
-object builders with a single source, one `.o` output and a POSIX compiler
-command using `-o`. Custom builders outside this model should use the default
-toolchain. The link operation stages the original sources and substitutes
-the compiled objects while SCons runs its generators, archive and link steps.
+**Archive and link.** The second expansion reads `archive_plan`. Its
+`commands/<archive>.json` produces `libraries/<archive>`. Its markers use
+the same format, indexing the sorted relative paths under `objects/`.
+The command preserves the member order chosen by SCons. An object can
+belong to several archives or be a direct link input. The final action
+receives only `link_request`, `direct`, `libraries`, the toolchain and driver.
+It must preserve the configured link order, version and native macOS link
+closure. Keep all commands independent of sandbox paths and planning job
+counts. Include the SDK identity when supplied.
 
 ### Content payloads and inventories
 

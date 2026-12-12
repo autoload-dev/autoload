@@ -37,10 +37,15 @@ class RequestValidationTest(unittest.TestCase):
 
     def test_driver_dispatches_engine_phases(self):
         request = {"schema": 1}
-        for phase in ("engine-build", "engine-prepare", "engine-link"):
+        for phase in ("engine-build", "engine-prepare"):
             with self.subTest(phase=phase), patch("engine.build") as build:
                 self.run_driver(phase, request)
                 build.assert_called_once_with(request, phase)
+        for phase in ("scan", "archive", "link"):
+            module = "engine_scan" if phase == "scan" else "engine_products"
+            with self.subTest(phase=phase), patch(module + "." + phase) as run:
+                self.run_driver("engine-" + phase, request)
+                run.assert_called_once_with(request)
         with patch("engine_incremental.compile_object") as compile_object:
             self.run_driver("engine-compile", request)
             compile_object.assert_called_once_with(request)

@@ -1,10 +1,9 @@
-"""Intercept native objects in pinned SCons while retaining Godot's generators and link."""
+"""Intercept native objects in pinned SCons and record the archive and program commands."""
 
 import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 from functools import cache
 from pathlib import Path
@@ -13,7 +12,6 @@ from SCons.Executor import Executor
 from SCons.Subst import escape_list
 
 _EXECUTE = Executor.__call__
-_SCAN_SOURCES = Executor.scan_sources
 _NATIVE = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".s", ".S"}
 
 
@@ -30,10 +28,8 @@ def _compiler(executor, source):
     return ("$SH" if shared else "$") + variable
 
 
-def _command(executor, root):
+def _command(executor, root, command):
     env = executor.get_build_env()
-    source = Path(str(executor.get_all_sources()[0]))
-    command = _compiler(executor, source)
     (args,) = env.subst_list(command, executor=executor)
     # SCons's POSIX spawn joins escaped arguments for the shell. Preserve
     # quoted defines while making the command independent of this sandbox.
@@ -89,12 +85,10 @@ def _object(executor, target, root):
     obj = _relative(target, root)
     output = Path(target.get_abspath())
     output.parent.mkdir(parents=True, exist_ok=True)
-    if os.environ.get("RULES_GODOT_OBJECTS"):
-        shutil.copyfile(Path(os.environ["RULES_GODOT_OBJECTS"]) / obj, output)
-        return
     record = Path(os.environ["RULES_GODOT_RECORDS"]) / (obj + ".json")
     record.parent.mkdir(parents=True, exist_ok=True)
-    arguments = _command(executor, root)
+    source = Path(str(executor.get_all_sources()[0]))
+    arguments = _command(executor, root, _compiler(executor, source))
     data = {
         "arguments": arguments,
         "inputs": _dependencies(executor, root, arguments),
@@ -127,11 +121,38 @@ def _relocate(path, root):
         path.write_text(relocated)
 
 
-def _placeholder(targets):
-    for output in targets:
-        path = Path(output.get_abspath())
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
+def _archive_commands(executor, root):
+    env = executor.get_build_env()
+    commands = [_command(executor, root, "$ARCOM")]
+    if env.get("RANLIBCOM") and env.get("RANLIB"):
+        commands.append(_command(executor, root, "$RANLIBCOM"))
+    return commands
+
+
+def _product(executor, root, kind):
+    (target,) = executor.get_all_targets()
+    sources = executor.get_all_sources()
+    env = executor.get_build_env()
+    record = {
+        "output": str(target),
+        "sources": [str(item) for item in sources],
+    }
+    directory = Path(os.environ["RULES_GODOT_RECORDS"]).parent
+    if kind == "archive":
+        record["commands"] = _archive_commands(executor, root)
+        dest = directory / "archives" / (_relative(target, root) + ".json")
+    else:
+        record["arguments"] = _command(executor, root, "$LINKCOM")
+        capture = getattr(target.attributes, "rules_godot_closure", None)
+        if capture:
+            record["closure"] = capture([target], sources, env)
+        dest = directory / "program.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("x") as stream:
+        json.dump(record, stream)
+    output = Path(target.get_abspath())
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.touch()
 
 
 def _execute(executor, target, **kwargs):
@@ -140,12 +161,11 @@ def _execute(executor, target, **kwargs):
     if _native_object(targets, executor.get_all_sources()):
         _object(executor, targets[0], root)
         return 0
-    if "RULES_GODOT_RECORDS" not in os.environ:
-        return _EXECUTE(executor, target, **kwargs)
-    if str(target).endswith(".a") or str(target).startswith(
-        ("bin/godot.", "bin/libgodot.")
-    ):
-        _placeholder(targets)
+    if str(target).endswith(".a"):
+        _product(executor, root, "archive")
+        return 0
+    if str(target).startswith("bin/godot."):
+        _product(executor, root, "program")
         return 0
     status = _EXECUTE(executor, target, **kwargs)
     for output in targets:
@@ -154,14 +174,5 @@ def _execute(executor, target, **kwargs):
     return status
 
 
-def _link_scan(executor, scanner):
-    # Bazel already compiled these objects. Their headers, including generated
-    # headers, are needed only at prepare time. Keep archive and linker scans.
-    if not _native_object(executor.get_all_targets(), executor.get_all_sources()):
-        _SCAN_SOURCES(executor, scanner)
-
-
 def install():
     Executor.__call__ = _execute
-    if "RULES_GODOT_OBJECTS" in os.environ:
-        Executor.scan_sources = _link_scan

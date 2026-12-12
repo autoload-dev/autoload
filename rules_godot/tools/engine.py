@@ -10,6 +10,8 @@ from pathlib import Path
 
 import engine_incremental
 import engine_linux
+import engine_products
+import engine_scan
 import engine_source
 from engine_artifacts import install as _artifacts
 from godot_version import version_matches
@@ -81,6 +83,7 @@ def _build_env(staging):
 # nodes are still available. The archive preserves precisely that executable's
 # sources, including the platform main.
 _MACOS_LINK_CAPTURE = r"""
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -105,6 +108,8 @@ def rules_godot_link_inputs(target, source, env):
             raise ValueError(f"external SDK libraries must come from the native Apple link inputs: {flag}")
         else:
             system.append(flag)
+    if "RULES_GODOT_RECORDS" in os.environ:
+        return {"native": [os.path.relpath(item) for item in native], "system": system}
     bin_dir = Path(target[0].get_abspath()).parent
     response = bin_dir / "rules-godot-link.rsp"
     # apple_support's wrapped_clang expands one argument per response-file line.
@@ -119,7 +124,10 @@ def rules_godot_link_inputs(target, source, env):
     if sum(line.endswith(" T _main") for line in exports.splitlines()) != 1:
         raise ValueError("the macOS closure must contain exactly one native main")
 
-env.AddPostAction(prog, env.Run(rules_godot_link_inputs))
+if "RULES_GODOT_RECORDS" in os.environ:
+    prog[0].attributes.rules_godot_closure = rules_godot_link_inputs
+else:
+    env.AddPostAction(prog, env.Run(rules_godot_link_inputs))
 """
 
 
@@ -255,13 +263,16 @@ def build(request, phase="engine-build"):
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)
-        if phase != "engine-build":
-            engine_incremental.configure(request, phase, staging, environment)
+        if phase == "engine-prepare":
+            engine_scan.configure(request, staging, environment)
         source, arguments = _stage_engine(request, staging, environment)
         subprocess.run(
             [launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True
         )
         if phase == "engine-prepare":
+            engine_products.write_products(
+                request, staging, source, _version(source, environment)
+            )
             engine_incremental.write_plan(request, staging, source)
             return
         if request["platform"] == "linux":

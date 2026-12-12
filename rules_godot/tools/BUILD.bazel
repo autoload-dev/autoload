@@ -89,6 +89,8 @@ py_library(
         "engine_artifacts.py",
         "engine_incremental.py",
         "engine_linux.py",
+        "engine_products.py",
+        "engine_scan.py",
         "engine_source.py",
         "gdscript_validation.py",
     ],

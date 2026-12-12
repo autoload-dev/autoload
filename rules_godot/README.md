@@ -147,18 +147,22 @@ bazel build --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
 ```
 
 Change the return value in `examples/engine/custom_modules/build_probe/register_types.cpp`
-and repeat. Look for one `GodotEngineCompile` for that file, plus
-`GodotEnginePrepare` and `GodotEngineLink`. Restore the change afterwards.
-In a consumer workspace, use the same flag with your application target.
-The default toolchain and other target operating systems keep the single
-`GodotEngineBuild` action.
+and repeat. Expect one `GodotEngineScan`, one `GodotEngineCompile` for the
+changed file, one `GodotEngineArchive` for its module and `GodotEngineLink`.
+Restore the change afterwards. Use the same flag with your application
+target in a consumer workspace.
 
-Bazel schedules each C, C++, Objective-C, Objective-C++ or assembly object
-as a one-CPU action. SCons still plans the build, runs generators and
-assembles the final products. Changes to the sources can rerun those steps.
-The [driver protocol](docs/driver.md#incremental-engine-builds) describes
-the plan and how to inspect it. Use the same toolchain selection on repeated
-builds to reuse the compiled objects.
+SCons configures the engine and runs its generators during `GodotEnginePrepare`.
+Bazel schedules independent compiles and static archives, then links the
+archives and direct objects. A function body edit in a loose source file can
+reuse the preparation step. Changing an include, build option or generator
+input can rerun it. Archive and directory source bundles keep their original
+invalidation boundary for preparation.
+
+Use the default toolchain for custom builders or generators that read native
+source bodies during configuration. It runs one `GodotEngineBuild` action,
+as do other target operating systems. See the [driver protocol](docs/driver.md#incremental-engine-builds)
+for the supported inputs and the plan format.
 
 ## Inspect configured boundaries
 

@@ -35,14 +35,22 @@ def dispatch(operation, request_file):
         print(json.dumps({"schema": 1, "capabilities": _CAPABILITIES}))
     elif operation == "pack":
         pack(request, sandbox_roots=sandbox_roots_for_request(request_file))
-    elif operation in ("engine-build", "engine-prepare", "engine-link"):
+    elif operation in ("engine-build", "engine-prepare"):
         from engine import build
 
         build(request, operation)
-    elif operation == "engine-compile":
-        from engine_incremental import compile_object
+    elif operation in ("engine-scan", "engine-compile", "engine-archive", "engine-link"):
+        import engine_incremental
+        import engine_products
+        import engine_scan
 
-        compile_object(request)
+        operations = {
+            "engine-scan": engine_scan.scan,
+            "engine-compile": engine_incremental.compile_object,
+            "engine-archive": engine_products.archive,
+            "engine-link": engine_products.link,
+        }
+        operations[operation](request)
     elif operation == "inspect":
         from engine import editor_api
 

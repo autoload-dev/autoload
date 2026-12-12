@@ -19,7 +19,7 @@ godot_tools_toolchain = rule(
     implementation = _impl,
     attrs = {
         "incremental_engine": attr.bool(
-            doc = "Use engine-prepare, engine-compile and engine-link for Linux and macOS source engines. The driver must support all three operations.",
+            doc = "Use engine-scan, engine-prepare, engine-compile, engine-archive and engine-link for Linux and macOS source engines. The default uses engine-build.",
         ),
         "tool": attr.label(
             doc = "Executable implementing the build driver protocol, with its runfiles. Bazel builds it for the execution platform.",

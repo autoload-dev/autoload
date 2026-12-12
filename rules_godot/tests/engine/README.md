@@ -39,6 +39,13 @@ commands. The executable should print `43`. Only `value.o` should have a
 include relocated from the generator's sandbox and a macro include.
 The `main.o` action stays cached. Restore `shader.txt` afterwards.
 
+Next change only the return expression in `src/value.cpp` under that fixture.
+The scan should run and reuse the SCons plan. Expect a single compile, the
+`libprobe.a` archive and the link. Add a comment to `src/offset.h` instead
+and check that the compile runs while an identical object keeps both
+archive and link cached. Changing the include itself should rerun
+`GodotEnginePrepare`. Restore the fixture after each check.
+
 ## Linux toolchain and remote cache
 
 `//tests/engine/linux:toolchain` declares two unrelated tool names, target

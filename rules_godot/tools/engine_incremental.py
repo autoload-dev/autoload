@@ -8,14 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 
 import engine_linux
-
-
-def configure(request, phase, staging, environment):
-    environment["RULES_GODOT_STAGING"] = str(staging)
-    if phase == "engine-prepare":
-        environment["RULES_GODOT_RECORDS"] = str(staging / "records")
-    else:
-        environment["RULES_GODOT_OBJECTS"] = str(Path(request["objects"]).absolute())
+from engine_products import mount
 
 
 def _publish(source, dest):
@@ -58,16 +51,25 @@ def write_plan(request, staging, source):
         raise ValueError("incremental engine build found no native objects")
     plan = Path(request["plan"])
     indices = _stage_files(records, staging, plan)
+    originals = request.get("originals", {})
     for obj, record in records.items():
+        paths = record["inputs"]
         inputs = [indices[path] for path in record.pop("inputs")]
         _markers(plan / "inputs" / obj, inputs)
-        command = plan / "commands" / (obj + ".json")
+        kind = (
+            "direct"
+            if record["output"] in request.get("direct_objects", ())
+            else "commands"
+        )
+        command = plan / kind / (obj + ".json")
         command.parent.mkdir(parents=True, exist_ok=True)
         record.update(
             schema=1,
-            root=str(plan / "files"),
             directory=source.relative_to(staging).as_posix(),
-            object=str(Path(request["objects"]) / obj),
+            object=str(Path(request["direct" if kind == "direct" else "objects"]) / obj),
+            inputs={
+                path: originals.get(path, str(plan / "files" / path)) for path in paths
+            },
             linux_toolchain=request.get("linux_toolchain"),
             sdk_identity=request.get("sdk_identity"),
             use_llvm=request["options"].get("use_llvm") == "yes",
@@ -88,7 +90,6 @@ def _linux_compiler(request, temp, program):
 
 def compile_object(request):
     """Run one recorded compile with the action's own execroot and toolchain."""
-    root = Path(request["root"]).absolute()
     output = Path(request["object"]).absolute()
     args = request["arguments"].copy()
     output_index = args.index("-o") + 1
@@ -98,5 +99,7 @@ def compile_object(request):
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         if request["linux_toolchain"]:
             args[0] = _linux_compiler(request, temp, args[0])
+        root = Path(temp) / "tree"
+        mount(root, request["inputs"])
         args = [arg.replace("@STAGING@", str(root)) for arg in args]
         subprocess.run(args, cwd=root / request["directory"], check=True)
