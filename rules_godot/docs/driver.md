@@ -100,14 +100,9 @@ Preserve each destination path inside its bundle. The engine bundle has
 this operation. `options` maps SCons option names to string values. Set
 `precision`, `threads` and Web `dlink_enabled` in `options` so Bazel can
 derive capabilities and outputs. The profile cannot override these three options.
-
-`jobs` is a positive integer limiting parallel jobs within one engine action.
-The rule reports the same number as the CPU estimate to Bazel's local scheduler.
-Use at most that many workers for SCons and the Android Gradle packaging phase.
-Reduce the count to fit the executor's CPU capacity. A request without `jobs`
-allows one worker. See [engine parallelism](../README.md#engine-parallelism)
-for local and remote budgets.
-
+`jobs` is the maximum worker count reserved for the action by Bazel's local
+scheduler. Use that budget for SCons and the Android Gradle packaging phase.
+The default budget is eight workers when the request omits `jobs`.
 `scons` is a runnable tool path. With `linux-toolchain-actions`, the
 `linux_toolchain` member carries a
 nullable `sysroot` path and a `tools` map for `CC`, `CXX` and `LINK`.

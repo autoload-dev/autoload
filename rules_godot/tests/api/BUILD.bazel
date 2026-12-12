@@ -13,7 +13,6 @@ _DEPS = {
         "@bazel_tools//tools/build_defs/repo:utils.bzl",
     ],
     "godot": [
-        "//engine_support:jobs.bzl",
         "@apple_support//lib:apple_support",
         "@rules_apple//apple:providers",
         "//godot:providers.bzl",

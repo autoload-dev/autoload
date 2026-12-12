@@ -8,7 +8,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import engine_jobs
 import engine_linux
 import engine_source
 from engine_artifacts import install as _artifacts
@@ -195,8 +194,8 @@ def _verify_linux_link(request, staging):
         )
 
 
-def _assemble_aar(source, request, environment, jobs):
-    launcher = Path(request["scons"]).absolute()
+def _assemble_aar(source, request, launcher, environment):
+    jobs = request.get("jobs", 8)
     java = source / "platform/android/java"
     gradle = [java / "gradlew.bat"] if os.name == "nt" else [java / "gradlew"]
     build_type = request["variant"].removeprefix("template_").capitalize()
@@ -227,7 +226,9 @@ def build(request):
     version_file = Path(request["version_file"]).absolute()
     outputs = {key: Path(value).absolute() for key, value in request["artifacts"].items()}
     options = _build_options(request)
-    jobs = engine_jobs.worker_count(request)
+    jobs = request.get("jobs", 8)
+    if type(jobs) is not int or jobs < 1:
+        raise ValueError("engine-build jobs must be a positive integer")
     if request["platform"] == "ios":
         options["simulator"] = "yes" if request["simulator"] else "no"
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
@@ -250,7 +251,7 @@ def build(request):
         if request["platform"] == "linux":
             _verify_linux_link(request, staging)
         if request["platform"] == "android":
-            _assemble_aar(source, request, environment, jobs)
+            _assemble_aar(source, request, launcher, environment)
         _artifacts(source, request, outputs)
         version_file.write_text(
             json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n",

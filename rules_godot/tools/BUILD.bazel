@@ -87,7 +87,6 @@ py_library(
         "editor_view.py",
         "engine.py",
         "engine_artifacts.py",
-        "engine_jobs.py",
         "engine_linux.py",
         "engine_source.py",
         "gdscript_validation.py",
