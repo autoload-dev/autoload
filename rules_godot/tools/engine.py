@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 
 import engine_incremental
-import engine_jobs
 import engine_linux
 import engine_source
 from engine_artifacts import install as _artifacts
@@ -242,10 +241,17 @@ def _stage_engine(request, staging, environment):
     return source, [f"{key}={value}" for key, value in sorted(options.items())]
 
 
+def _job_count(request):
+    jobs = request.get("jobs", 8)
+    if type(jobs) is not int or jobs < 1:
+        raise ValueError("engine-build jobs must be a positive integer")
+    return jobs
+
+
 def build(request, phase="engine-build"):
     """Build one Godot variant with declared source, module and tool inputs."""
     launcher = Path(request["scons"]).absolute()
-    jobs = engine_jobs.worker_count(request)
+    jobs = _job_count(request)
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)

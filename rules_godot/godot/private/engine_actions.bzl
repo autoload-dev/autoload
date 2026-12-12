@@ -1,9 +1,9 @@
 """Register a single SCons action or expand its configured object graph."""
 
 load("@apple_support//lib:apple_support.bzl", "apple_support")
-load("//engine_support:jobs.bzl", "EngineJobsInfo")
 load(":content.bzl", "DRIVER", "driver_command")
 
+_ENGINE_JOBS = 8
 _APPLE_PLATFORMS = ["ios", "macos", "tvos", "visionos"]
 _APPLE_TOOL_OVERRIDES = [
     "MACOS_SDK_PATH",
@@ -198,10 +198,8 @@ def register_engine_actions(ctx, build, outputs):
     """
     request = _build_request(ctx, build, outputs)
     remote = _remote_capable(ctx, request)
-    budget = ctx.attr._jobs[EngineJobsInfo]
-    jobs = budget.remote if remote else budget.local
     spec = ctx.actions.declare_file(ctx.label.name + ".engine.request.json")
-    request = dict(request, jobs = jobs)
+    request = dict(request, jobs = _ENGINE_JOBS)
     inputs = depset(
         [spec] + ctx.files.build_profile,
         transitive = [ctx.attr.source.files] + ([build.cc.all_files] if build.cc else []) + [t.files for t in ctx.attr.modules],
@@ -228,7 +226,7 @@ def register_engine_actions(ctx, build, outputs):
         use_default_shell_env = True,
         mnemonic = "GodotEngineBuild",
         execution_requirements = requirements,
-        resource_set = {"cpu": jobs},
+        resource_set = {"cpu": _ENGINE_JOBS},
         toolchain = DRIVER,
     )
 

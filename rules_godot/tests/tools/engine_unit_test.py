@@ -169,38 +169,6 @@ class IncrementalEngineTest(unittest.TestCase):
 
 
 class EngineBuildTest(unittest.TestCase):
-    def test_worker_cpu_limits(self):
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work)
-            child = root / "worker"
-            child.mkdir()
-            (root / "cpu.max").write_text("250000 100000")
-            (child / "cpu.max").write_text("max 100000")
-            self.assertEqual(engine.engine_jobs.cgroup_limit(root, "/worker"), 2)
-            (child / "cpu.max").write_text("50000 100000")
-            self.assertEqual(engine.engine_jobs.cgroup_limit(root, "/worker"), 1)
-
-    def test_worker_affinity_and_quota_bound_the_request(self):
-        with (
-            patch("os.cpu_count", return_value=16),
-            patch("os.sched_getaffinity", return_value={2, 4, 6}, create=True),
-            patch("sys.platform", "linux"),
-            patch.object(engine.engine_jobs, "_linux_quota", return_value=None) as quota,
-        ):
-            request = {"jobs": 9}
-            self.assertEqual(engine.engine_jobs.worker_count(request), 3)
-            quota.return_value = 2
-            self.assertEqual(engine.engine_jobs.worker_count(request), 2)
-
-    def test_missing_and_invalid_jobs(self):
-        self.assertEqual(engine.engine_jobs.worker_count({}), 1)
-        for invalid in [True, 0, -1, "8"]:
-            with (
-                self.subTest(jobs=invalid),
-                self.assertRaisesRegex(ValueError, "positive integer"),
-            ):
-                engine.engine_jobs.worker_count({"jobs": invalid})
-
     def test_scons_uses_declared_jobs_and_rejects_profile_overrides(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
@@ -230,7 +198,6 @@ class EngineBuildTest(unittest.TestCase):
             with (
                 patch.object(engine.subprocess, "run") as run,
                 patch.object(engine, "_artifacts"),
-                patch.object(engine.engine_jobs, "capacity", return_value=6) as capacity,
             ):
                 with self.assertRaisesRegex(
                     ValueError, "set threads in godot_engine.build_options"
@@ -243,12 +210,6 @@ class EngineBuildTest(unittest.TestCase):
                 build(request)
                 self.assertEqual(run.call_args.args[0][1], "-j3")
                 self.assertIn("threads=yes", run.call_args.args[0])
-
-                request.update(platform="android", variant="template_release")
-                capacity.return_value = 2
-                build(request)
-                self.assertIn("-j2", run.call_args_list[-2].args[0])
-                self.assertIn("--max-workers=2", run.call_args.args[0])
 
 
 if __name__ == "__main__":

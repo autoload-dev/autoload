@@ -2,7 +2,6 @@
 
 load("@apple_support//lib:apple_support.bzl", "apple_support")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
-load("//engine_support:jobs.bzl", "EngineJobsInfo")
 load("//godot:providers.bzl", "GodotTemplateInfo")
 load(":content.bzl", "DRIVER")
 load(":engine_actions.bzl", "register_engine_actions")
@@ -92,7 +91,6 @@ _SOURCE_ATTRS = apple_support.action_required_attrs() | apple_support.platform_c
         modules = attr.label_list(allow_files = True),
         build_profile = attr.label(allow_single_file = [".gdbuild"]),
         build_options = attr.string_dict(),
-        _jobs = attr.label(default = Label("@godot_engine_jobs//:jobs"), providers = [EngineJobsInfo]),
         _scons = attr.label(default = Label("//engine_support:scons"), cfg = "exec", executable = True),
         _simulator = attr.label(default = Label("@apple_support//constraints:simulator")),
     )
