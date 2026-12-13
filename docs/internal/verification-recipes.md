@@ -430,11 +430,15 @@ The [Linux distribution](../../rules_godot/examples/engine/README.md#linux-distr
 needs `pkg-config` and fontconfig. Both tests check the archived PCK before startup.
 
 ```sh
-# Linux x86-64 or arm64
-cpu=$(uname -m)
-bazel test --extra_toolchains=//toolchains:incremental --subcommands --test_output=errors \
-  --keep_going "//examples/engine/product:linux_probe_${cpu}_test" \
-  "//examples/engine/product:linux_import_${cpu}_test"
+# Linux x86-64
+bazel test --extra_toolchains=//toolchains:incremental --subcommands --test_output=errors --keep_going \
+  //examples/engine/product:linux_probe_x86_64_test \
+  //examples/engine/product:linux_import_x86_64_test
+
+# Linux arm64
+bazel test --extra_toolchains=//toolchains:incremental --subcommands --test_output=errors --keep_going \
+  //examples/engine/product:linux_probe_aarch64_test \
+  //examples/engine/product:linux_import_aarch64_test
 
 # macOS arm64
 bazel test --extra_toolchains=//toolchains:incremental --macos_cpus=arm64 --subcommands \

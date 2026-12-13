@@ -14,14 +14,19 @@ bazel build //examples/engine:probe_template --output_groups=+engine_version
 
 On Linux x86-64 or arm64, install a C++ compiler, `pkg-config` and the
 fontconfig runtime (`libfontconfig1` on Ubuntu). The headless editor needs
-fontconfig for import. Run both products with the
+fontconfig for import. Run the command for your host to test both products with the
 [incremental toolchain](../../README.md#incremental-engine-builds).
 
 ```sh
-cpu=$(uname -m)
+# Linux x86-64
 bazel test --extra_toolchains=//toolchains:incremental --test_output=errors \
-  "//examples/engine/product:linux_probe_${cpu}_test" \
-  "//examples/engine/product:linux_import_${cpu}_test"
+  //examples/engine/product:linux_probe_x86_64_test \
+  //examples/engine/product:linux_import_x86_64_test
+
+# Linux arm64
+bazel test --extra_toolchains=//toolchains:incremental --test_output=errors \
+  //examples/engine/product:linux_probe_aarch64_test \
+  //examples/engine/product:linux_import_aarch64_test
 ```
 
 Each test verifies the PCK in its distribution archive and starts the game
