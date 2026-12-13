@@ -85,7 +85,7 @@ def _object(executor, target, root):
     obj = _relative(target, root)
     output = Path(target.get_abspath())
     output.parent.mkdir(parents=True, exist_ok=True)
-    record = Path(os.environ["RULES_GODOT_RECORDS"]) / (obj + ".json")
+    record = root / "records" / (obj + ".json")
     record.parent.mkdir(parents=True, exist_ok=True)
     source = Path(str(executor.get_all_sources()[0]))
     arguments = _command(executor, root, _compiler(executor, source))
@@ -137,16 +137,15 @@ def _product(executor, root, kind):
         "output": str(target),
         "sources": [str(item) for item in sources],
     }
-    directory = Path(os.environ["RULES_GODOT_RECORDS"]).parent
     if kind == "archive":
         record["commands"] = _archive_commands(executor, root)
-        dest = directory / "archives" / (_relative(target, root) + ".json")
+        dest = root / "archives" / (_relative(target, root) + ".json")
     else:
         record["arguments"] = _command(executor, root, "$LINKCOM")
         capture = getattr(target.attributes, "rules_godot_closure", None)
         if capture:
-            record["closure"] = capture([target], sources, env)
-        dest = directory / "program.json"
+            record["closure"] = capture(sources, env)
+        dest = root / "program.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("x") as stream:
         json.dump(record, stream)

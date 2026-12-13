@@ -1,9 +1,13 @@
 """Expand configured native compile and archive commands into Bazel actions."""
 
 load("@apple_support//lib:apple_support.bzl", "apple_support")
-load(":content.bzl", "DRIVER", "driver_command")
+load(":content.bzl", "DRIVER", "driver_arguments", "driver_command")
 
 _NATIVE = ["c", "cc", "cpp", "cxx", "m", "mm", "h", "hh", "hpp", "hxx"]
+
+def _scannable(file, destination):
+    # Vendored preprocessor code and shader headers can feed generators.
+    return file.extension in _NATIVE and not destination.startswith("thirdparty/") and "/shaders/" not in destination
 
 def _split_inputs(ctx, action):
     # A loose source can be supplied directly to exactly its consuming compiles.
@@ -17,11 +21,7 @@ def _split_inputs(ctx, action):
     for root, bundle in bundles:
         for item in bundle.files:
             file = files[item.source]
-
-            # Vendored preprocessor code and shader headers can feed generators.
-            if item.destination.startswith("thirdparty/") or "/shaders/" in item.destination:
-                continue
-            if file.extension in _NATIVE:
+            if _scannable(file, item.destination):
                 sources[root + "/" + item.destination] = file
     return sources
 
@@ -64,31 +64,29 @@ def _read_plan(entries, original):
             fail("Unknown engine plan entry: " + entry.path)
     return files, commands, dependencies
 
-def _expand(template_ctx, kwargs, archive):
+def _plan_inputs(trees, files):
+    if "objects" in trees:
+        files = {entry.tree_relative_path: entry for entry in trees["objects"].children}
+        return files, "engine-archive", "Archiving Godot "
+    return files, "engine-compile", "Compiling Godot "
+
+def _expand(template_ctx, **kwargs):
     trees = kwargs["input_directories"]
     extra = kwargs["additional_inputs"]
     files, commands, dependencies = _read_plan(trees["plan"].children, extra)
-    if archive:
-        files = {entry.tree_relative_path: entry for entry in trees["objects"].children}
+    files, operation, progress = _plan_inputs(trees, files)
     ordered = [files[path] for path in sorted(files)]
     for name, (command, kind) in commands.items():
         inputs = [ordered[int(index)] for index in sorted(dependencies[name])]
         directory = kwargs["output_directories"][kind]
         output = template_ctx.declare_file(name, directory = directory)
-        operation = "engine-archive" if archive else "engine-compile"
         template_ctx.run(
             executable = kwargs["tools"]["driver"],
             inputs = depset([command] + inputs, transitive = [extra["cc"]]),
             outputs = [output],
-            arguments = [operation, "--request", command.path],
-            progress_message = ("Archiving Godot " if archive else "Compiling Godot ") + name,
+            arguments = driver_arguments(operation, command),
+            progress_message = progress + name,
         )
-
-def _compile(template_ctx, **kwargs):
-    _expand(template_ctx, kwargs, False)
-
-def _archive(template_ctx, **kwargs):
-    _expand(template_ctx, kwargs, True)
 
 def _apple_env(ctx, requirements):
     config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
@@ -150,7 +148,7 @@ def incremental_engine(ctx, build, outputs, action):
         output_directories = {"commands": trees["objects"], "direct": trees["direct"]},
         additional_inputs = cc | sources,
         tools = {"driver": driver.tool},
-        implementation = _compile,
+        implementation = _expand,
         mnemonic = "GodotEngineCompile",
         resource_set = {"cpu": 1},
         **common
@@ -160,7 +158,7 @@ def incremental_engine(ctx, build, outputs, action):
         output_directories = {"commands": trees["libraries"]},
         additional_inputs = cc,
         tools = {"driver": driver.tool},
-        implementation = _archive,
+        implementation = _expand,
         mnemonic = "GodotEngineArchive",
         resource_set = {"cpu": 1},
         **common

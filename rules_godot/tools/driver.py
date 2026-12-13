@@ -6,8 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from pack import pack, sandbox_roots_for_request
-
 _CAPABILITIES = [
     "content-validation",
     "export-prepared-imports",
@@ -34,19 +32,22 @@ def dispatch(operation, request_file):
     if operation == "capabilities":
         print(json.dumps({"schema": 1, "capabilities": _CAPABILITIES}))
     elif operation == "pack":
+        from pack import pack, sandbox_roots_for_request
+
         pack(request, sandbox_roots=sandbox_roots_for_request(request_file))
     elif operation in ("engine-build", "engine-prepare"):
         from engine import build
 
         build(request, operation)
-    elif operation in ("engine-scan", "engine-compile", "engine-archive", "engine-link"):
-        import engine_incremental
+    elif operation == "engine-scan":
+        from engine_scan import scan
+
+        scan(request)
+    elif operation in ("engine-compile", "engine-archive", "engine-link"):
         import engine_products
-        import engine_scan
 
         operations = {
-            "engine-scan": engine_scan.scan,
-            "engine-compile": engine_incremental.compile_object,
+            "engine-compile": engine_products.compile_object,
             "engine-archive": engine_products.archive,
             "engine-link": engine_products.link,
         }
@@ -58,6 +59,7 @@ def dispatch(operation, request_file):
     elif operation in ("import", "export-pack"):
         from editor_export import export_pack
         from editor_import import import_project
+        from pack_inputs import sandbox_roots_for_request
 
         run = import_project if operation == "import" else export_pack
         run(request, sandbox_roots=sandbox_roots_for_request(request_file))

@@ -46,7 +46,7 @@ class RequestValidationTest(unittest.TestCase):
             with self.subTest(phase=phase), patch(module + "." + phase) as run:
                 self.run_driver("engine-" + phase, request)
                 run.assert_called_once_with(request)
-        with patch("engine_incremental.compile_object") as compile_object:
+        with patch("engine_products.compile_object") as compile_object:
             self.run_driver("engine-compile", request)
             compile_object.assert_called_once_with(request)
         with self.assertRaisesRegex(SystemExit, "unsupported driver operation"):

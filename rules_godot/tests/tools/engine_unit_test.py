@@ -2,6 +2,7 @@
 
 import base64
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -137,7 +138,7 @@ class IncrementalEngineTest(unittest.TestCase):
             (root / "archives").mkdir()
             for name in ("main.o", "a.o", "b.o"):
                 (root / "records" / (name + ".json")).write_text(
-                    json.dumps({"output": name})
+                    json.dumps({"output": name, "inputs": []})
                 )
             for name in ("a", "b"):
                 archive = {"output": name + ".a", "sources": [name + ".o"]}
@@ -146,6 +147,7 @@ class IncrementalEngineTest(unittest.TestCase):
             plan = root / "plan"
             link = root / "link.json"
             request = {
+                "plan": str(root / "compiles"),
                 "archive_plan": str(plan),
                 "link_request": str(link),
                 "objects": "objects",
@@ -155,7 +157,8 @@ class IncrementalEngineTest(unittest.TestCase):
                 "artifacts": {"executable": "editor"},
                 "version_file": "version",
             }
-            engine_products.write_products(request, root, root, "4.7.2")
+            engine_incremental.write_plan(request, root, root, "4.7.2")
+            self.assertTrue((root / "compiles/direct/main.o.json").is_file())
             self.assertEqual(
                 set(json.loads(link.read_bytes())["inputs"]), {"main.o", "a.a", "b.a"}
             )
@@ -177,7 +180,7 @@ class IncrementalEngineTest(unittest.TestCase):
             alias.symlink_to(source)
             plan = root / "plan"
             records = {"object": {"inputs": ["source.cc", "alias.cc"]}}
-            engine_incremental._stage_files(records, staging, plan)
+            engine_incremental._stage_files(records, staging, plan, {})
             files = plan / "files"
             self.assertTrue((files / "source.cc").samefile(source))
             self.assertFalse((files / "alias.cc").is_symlink())
@@ -210,7 +213,7 @@ class IncrementalEngineTest(unittest.TestCase):
                 (records / (name + ".o.json")).write_text(json.dumps(record))
             plan = root / "plan"
             request = {"jobs": 9, "options": {}, "plan": str(plan), "objects": "objects"}
-            engine_incremental.write_plan(request, root, source)
+            engine_incremental._write_objects(request, root, "source", set())
             files = sorted((plan / "files/source").iterdir())
             for name, expected in [
                 ("main", {"main.cc"}),
@@ -236,19 +239,17 @@ class IncrementalEngineTest(unittest.TestCase):
             "inputs": {"source/a.cpp": "input.cpp"},
             "object": "objects/a.o",
             "output": "a.o",
-            "linux_toolchain": {"tools": {}},
+            "linux_toolchain": {
+                "tools": {"CXX": {"path": sys.executable, "flags": [], "env": {}}},
+                "sysroot": "",
+            },
             "use_llvm": False,
         }
-        with (
-            patch(
-                "engine_linux.compilers", return_value={"CXX": Path("/tools/compile_cxx")}
-            ),
-            patch("subprocess.run") as run,
-        ):
-            engine_incremental.compile_object(request)
-            args = run.call_args.args[0]
-            self.assertEqual(args[0], "/tools/compile_cxx")
-            self.assertEqual(args[-1], str(Path("objects/a.o").absolute()))
+        with patch("subprocess.run") as run:
+            engine_products.compile_object(request)
+        args = run.call_args.args[0]
+        self.assertEqual(Path(args[0]).name, "compile_cxx")
+        self.assertEqual(args[-1], str(Path("objects/a.o").absolute()))
 
 
 class EngineBuildTest(unittest.TestCase):

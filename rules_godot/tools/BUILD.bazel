@@ -100,6 +100,7 @@ py_library(
         ":bindings",
         ":godot_version",
         ":pack_format",
+        "//engine_support:macos_link",
     ],
 )
 

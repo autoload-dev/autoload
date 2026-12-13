@@ -28,7 +28,6 @@ def scan(request):
 
 def configure(request, staging, environment):
     environment["RULES_GODOT_STAGING"] = str(staging)
-    environment["RULES_GODOT_RECORDS"] = str(staging / "records")
     projections = {}
     for scan_file in request["scans"]:
         projections.update(json.loads(Path(scan_file).read_bytes()))
