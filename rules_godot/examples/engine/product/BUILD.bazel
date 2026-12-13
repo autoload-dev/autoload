@@ -1,5 +1,5 @@
 load("@autoload_rules_godot//apple:defs.bzl", "godot_apple_link")
-load("@autoload_rules_godot//godot:defs.bzl", "godot_pack_test")
+load("@autoload_rules_godot//godot:defs.bzl", "godot_linux_distribution", "godot_pack_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("//examples/stock/upstream:macos_product.bzl", "MACOS", "macos_pack_file")
 
@@ -9,51 +9,54 @@ godot_apple_link(
     template = "//examples/engine:probe_template",
 )
 
-_APPS = [
-    ("probe_app", "//examples/engine:probe_pack", []),
+_PRODUCTS = [
+    # Name, pack, expectation, macOS app tags, macOS test tags.
     (
-        "import_app",
+        "probe",
+        "//examples/engine:probe_pack",
+        "expected.json",
+        [],
+        ["godot_process"],
+    ),
+    (
+        "import",
         "//examples/engine:import_pack",
+        "import.expected.json",
+        ["manual"],
         ["manual"],
     ),
 ]
 
 [macos_pack_file(
-    name = name,
+    name = name + "_app",
     pack = pack,
-) for name, pack, _tags in _APPS]
+) for name, pack, _, _, _ in _PRODUCTS]
 
 [
     macos_application(
-        name = name,
-        bundle_id = "org.example.rulesgodot.engine." + name.replace("_", "-"),
+        name = name + "_app",
+        bundle_id = "org.example.rulesgodot.engine." + name + "-app",
         executable_name = "game",
         minimum_os_version = "13.0",
-        resources = [":" + name + "_pack_resource"],
+        resources = [":" + name + "_app_pack_resource"],
         tags = tags,
         target_compatible_with = MACOS,
         deps = [":engine_link"],
     )
-    for name, _pack, tags in _APPS
+    for name, _, _, tags, _ in _PRODUCTS
 ]
 
-godot_pack_test(
-    name = "probe_test",
-    app = ":probe_app",
-    expect = "expected.json",
-    pack = "//examples/engine:probe_pack",
-    tags = ["godot_process"],
-    target_compatible_with = MACOS,
-)
-
-godot_pack_test(
-    name = "import_test",
-    app = ":import_app",
-    expect = "import.expected.json",
-    pack = "//examples/engine:import_pack",
-    tags = ["manual"],
-    target_compatible_with = MACOS,
-)
+[
+    godot_pack_test(
+        name = name + "_test",
+        app = ":" + name + "_app",
+        expect = expect,
+        pack = pack,
+        tags = tags,
+        target_compatible_with = MACOS,
+    )
+    for name, pack, expect, _, tags in _PRODUCTS
+]
 
 godot_pack_test(
     name = "swapped_pack_test",
@@ -63,3 +66,35 @@ godot_pack_test(
     tags = ["manual"],
     target_compatible_with = MACOS,
 )
+
+_LINUX = ["@platforms//os:linux"]
+
+[
+    godot_linux_distribution(
+        name = "linux_" + name,
+        pack = pack,
+        tags = ["manual"],
+        target_compatible_with = _LINUX,
+        template = "//examples/engine:probe_template",
+    )
+    for name, pack, _, _, _ in _PRODUCTS
+]
+
+[
+    godot_pack_test(
+        name = "linux_" + name + "_" + cpu + "_test",
+        app = ":linux_" + name,
+        exec_compatible_with = _LINUX + ["@platforms//cpu:" + cpu],
+        expect = expect,
+        tags = [
+            "godot_process",
+            "manual",
+        ],
+        target_compatible_with = _LINUX + ["@platforms//cpu:" + cpu],
+    )
+    for name, _, expect, _, _ in _PRODUCTS
+    for cpu in [
+        "aarch64",
+        "x86_64",
+    ]
+]

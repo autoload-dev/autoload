@@ -12,6 +12,16 @@ filegroup(
     srcs = glob(["custom_modules/build_probe/**"]),
 )
 
+_PROBE_PLATFORMS = select({
+    "@platforms//os:linux": [],
+    "@platforms//os:osx": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+}) + select({
+    "@platforms//cpu:aarch64": [],
+    "@platforms//cpu:x86_64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
 _PROBE_OPTIONS = {
     "debug_symbols": "no",
     "disable_3d": "yes",
@@ -41,10 +51,7 @@ godot_engine(
     modules = [":probe_module"],
     source = "@godot_src//:sources",
     tags = ["manual"],
-    target_compatible_with = [
-        "@platforms//os:osx",
-        "@platforms//cpu:aarch64",
-    ],
+    target_compatible_with = _PROBE_PLATFORMS,
     variant = "editor",
 )
 
@@ -54,10 +61,8 @@ godot_engine(
     capabilities = ["class:RulesGodotBuildProbe"],
     modules = [":probe_module"],
     source = "@godot_src//:sources",
-    target_compatible_with = [
-        "@platforms//os:osx",
-        "@platforms//cpu:aarch64",
-    ],
+    tags = ["manual"],
+    target_compatible_with = _PROBE_PLATFORMS,
     variant = "template_release",
 )
 
@@ -75,6 +80,7 @@ godot_pack(
     name = "probe_pack",
     editor = ":probe_editor",
     project = ":probe_project",
+    tags = ["manual"],
 )
 
 godot_content(
@@ -100,10 +106,7 @@ godot_import(
     plugins = [":revision_plugin"],
     requires_capabilities = ["class:RulesGodotBuildProbe"],
     tags = ["manual"],
-    target_compatible_with = [
-        "@platforms//os:osx",
-        "@platforms//cpu:aarch64",
-    ],
+    target_compatible_with = _PROBE_PLATFORMS,
 )
 
 godot_project(

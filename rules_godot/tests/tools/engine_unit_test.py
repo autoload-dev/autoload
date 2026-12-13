@@ -2,6 +2,8 @@
 
 import base64
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -143,10 +145,13 @@ class IncrementalEngineTest(unittest.TestCase):
             for name in ("a", "b"):
                 archive = {"output": name + ".a", "sources": [name + ".o"]}
                 (root / "archives" / (name + ".json")).write_text(json.dumps(archive))
-            (root / "program.json").write_text(json.dumps({"sources": ["main.o"]}))
+            (root / "program.json").write_text(
+                json.dumps({"sources": ["main.o"], "arguments": ["c++", "main.o"]})
+            )
             plan = root / "plan"
             link = root / "link.json"
             request = {
+                "platform": "macos",
                 "plan": str(root / "compiles"),
                 "archive_plan": str(plan),
                 "link_request": str(link),
@@ -168,6 +173,28 @@ class IncrementalEngineTest(unittest.TestCase):
                 )
                 self.assertEqual(list(archive["inputs"]), [name + ".o"])
                 self.assertTrue((plan / "inputs" / (name + ".a") / str(index)).is_file())
+
+    def test_only_default_macos_clang_link_requests_reproducible_output(self):
+        clang = ["clang++", "main.o", "-o", "editor"]
+        self.assertEqual(
+            engine_incremental._link_arguments("macos", clang),
+            [*clang, "-Wl,-reproducible"],
+        )
+        self.assertEqual(engine_incremental._link_arguments("linux", clang), clang)
+        for options in (
+            ["-fuse-ld=lld"],
+            ["-Wl,-reproducible"],
+            ["-Wl,-random_uuid"],
+            ["-Xlinker", "-random_uuid"],
+            ["-Wl,-dead_strip,-random_uuid"],
+            ["-Xlinker", "-reproducible"],
+            ["-Wl,-dead_strip,-ld_classic"],
+        ):
+            with self.subTest(options=options):
+                command = [*clang, *options]
+                self.assertEqual(
+                    engine_incremental._link_arguments("macos", command), command
+                )
 
     def test_plan_reuses_private_files_and_materializes_symlinks(self):
         with tempfile.TemporaryDirectory() as work:
@@ -232,9 +259,52 @@ class IncrementalEngineTest(unittest.TestCase):
                 self.assertEqual(command["object"], "objects/" + name + ".o")
                 self.assertNotIn("jobs", command)
 
-    def test_linux_compile_uses_declared_tool(self):
+    def test_prepare_keeps_documentation_hash_stable_across_processes(self):
+        def generate(seed):
+            request = {"scans": [], "source": {"files": []}, "modules": []}
+            env = dict(os.environ, PYTHONHASHSEED=seed)
+            engine_scan.configure(request, Path.cwd(), env)
+            # Godot's make_doc_header embeds hash(compressed_bytes) in C++.
+            return subprocess.check_output(
+                [sys.executable, "-c", "print(hash(b'documentation'))"], env=env
+            )
+
+        self.assertEqual(generate("1"), generate("2"))
+
+    def test_module_source_name_is_independent_of_compile_sandbox(self):
+        # Like __FILE__, record the source name as seen by the compiler.
+        compiler = """\
+import sys
+from pathlib import Path
+
+source = Path(sys.argv[1])
+Path(sys.argv[3]).write_text(f"{source.as_posix()}:{source.read_text()}")
+"""
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "main.cpp"
+            source.write_text("body")
+            output = Path(work) / "main.o"
+            request = {
+                "arguments": [
+                    sys.executable,
+                    "-c",
+                    compiler,
+                    "@STAGING@/modules/probe/main.cpp",
+                    "-o",
+                    "main.o",
+                ],
+                "directory": "source",
+                "inputs": {"modules/probe/main.cpp": str(source)},
+                "object": str(output),
+                "output": "main.o",
+                "linux_toolchain": None,
+            }
+            engine_products.compile_object(request)
+            self.assertEqual(output.read_text(), "../modules/probe/main.cpp:body")
+
+    def _linux_compile(self, *flags):
         request = {
-            "arguments": ["@STAGING@/compile_cxx", "-c", "a.cpp", "-o", "a.o"],
+            "arguments": ["@STAGING@/compile_cxx", *flags, "-c", "a.cpp", "-o", "a.o"],
             "directory": "source",
             "inputs": {"source/a.cpp": "input.cpp"},
             "object": "objects/a.o",
@@ -247,9 +317,21 @@ class IncrementalEngineTest(unittest.TestCase):
         }
         with patch("subprocess.run") as run:
             engine_products.compile_object(request)
-        args = run.call_args.args[0]
+        return run.call_args.args[0], run.call_args.kwargs["cwd"]
+
+    def test_linux_compile_uses_declared_tool(self):
+        args, _ = self._linux_compile()
         self.assertEqual(Path(args[0]).name, "compile_cxx")
         self.assertEqual(args[-1], str(Path("objects/a.o").absolute()))
+
+    def test_linux_debug_symbols_map_the_compile_directory(self):
+        args, cwd = self._linux_compile("-gdwarf-4", "-g2")
+        self.assertIn(f"-fdebug-prefix-map={cwd}=.", args)
+
+    def test_replay_preserves_the_recorded_debug_path_mapping(self):
+        args, cwd = self._linux_compile("-g2", "-ffile-prefix-map=@STAGING@/source=.")
+        self.assertIn(f"-ffile-prefix-map={cwd}=.", args)
+        self.assertEqual(sum("prefix-map=" in arg for arg in args), 1)
 
 
 class EngineBuildTest(unittest.TestCase):
