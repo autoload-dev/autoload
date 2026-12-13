@@ -13,7 +13,12 @@ from tools.conventions.naming import LOWER_SNAKE_CASE
 # Computed macro roots a maintainer reviewed, by BUILD file. Each entry lists the
 # authored roots of one computed call, such as a comprehension. The roots are the
 # emitted names without a dotted role, so a changed root set needs a new review.
-REVIEWED: Mapping[str, tuple[tuple[str, ...], ...]] = {}
+REVIEWED: Mapping[str, tuple[tuple[str, ...], ...]] = {
+    "rules_godot/examples/engine/product/BUILD.bazel": (
+        ("import_app_pack_resource", "probe_app_pack_resource"),
+        ("import_app", "probe_app"),
+    ),
+}
 
 
 def computed_roots(declaration: Declaration) -> tuple[str, ...]:

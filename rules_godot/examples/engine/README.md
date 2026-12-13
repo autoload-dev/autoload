@@ -1,15 +1,37 @@
 # Custom engine and native bindings
 
 `//examples/engine:probe_template` compiles the pinned Godot 4.7.2 sources with
-a small C++ module. `//examples/engine/product:probe_test` starts the packaged
-game and checks the value returned by the module through ClassDB. The game
-script and its base PCK use a capability requirement and have no build edge to
-the module implementation.
+a small C++ module on macOS or Linux for arm64 or x86-64. The product tests start
+the packaged game and check the value returned by the module through ClassDB.
+The project declares the required class as a capability. The editor and
+template both compile the module that provides it.
 
 ```sh
 bazel build //examples/engine:probe_template --output_groups=+engine_version
-bazel test //examples/engine/product:probe_test
 ```
+
+## Linux distribution
+
+On Linux x86-64 or arm64, install a C++ compiler, `pkg-config` and the
+fontconfig runtime (`libfontconfig1` on Ubuntu). The headless editor needs
+fontconfig for import. Run the command for your host to test both products with the
+[incremental toolchain](../../README.md#incremental-engine-builds).
+
+```sh
+# Linux x86-64
+bazel test --extra_toolchains=//toolchains:incremental --test_output=errors \
+  //examples/engine/product:linux_probe_x86_64_test \
+  //examples/engine/product:linux_import_x86_64_test
+
+# Linux arm64
+bazel test --extra_toolchains=//toolchains:incremental --test_output=errors \
+  //examples/engine/product:linux_probe_aarch64_test \
+  //examples/engine/product:linux_import_aarch64_test
+```
+
+Each test verifies the PCK in its distribution archive and starts the game
+headless. The first expects `revision` 1 from the runtime. The second expects
+`editor_revision` 1 from the [imported resource](#use-a-source-editor-for-import).
 
 ## Native macOS application
 

@@ -167,7 +167,9 @@ and keeps the full file for ambiguous multiline directive comments.
 Vendored files under `thirdparty/`, shader headers under `/shaders/` and
 opaque bundles remain full preparation inputs. The pinned SCons executor
 runs generators, expands commands and resolves transitive includes, using
-compiler dependency output for computed includes.
+compiler dependency output for computed includes. The bundled driver fixes
+the Python hash seed for this SCons invocation because Godot embeds a hash
+of the compressed editor documentation in a generated header.
 
 Use this mode when SCons configuration and generators depend only on the
 names and directives of the scanned files. If a custom generator reads
@@ -178,7 +180,13 @@ additional post-link steps require the default toolchain.
 
 **Compile.** The rule expands `plan` with `actions.map_directory`. A driver
 defines the payload of each schema 1 command. The directory layout specifies
-which files the rule supplies.
+which files the rule supplies. The bundled driver resolves staged compile
+paths relative to the compile working directory so `__FILE__` in custom
+modules does not embed the temporary sandbox path. File and debug prefix
+maps still use absolute paths to match the compiler's working directory.
+For recorded Linux compiles with `-g` flags, the driver maps this directory
+to `.` in DWARF unless the command already maps it, as Godot does with
+`debug_paths_relative=yes`.
 
 - `files/<path>` holds a staged input. For a scanned file this represents
   the original loose file, which Bazel supplies to the compile instead.
@@ -199,6 +207,12 @@ receives only `link_request`, `direct`, `libraries`, the toolchain and driver.
 It must preserve the configured link order, version and native macOS link
 closure. Keep all commands independent of sandbox paths and planning job
 counts. Include the SDK identity when supplied.
+
+For a macOS executable linked by `clang` or `clang++`, the bundled driver
+requests `-Wl,-reproducible` to stabilize Xcode's link layout. It leaves
+explicit linker selections such as `-fuse-ld=lld` and requests for a random
+UUID alone. This flag applies only to the engine executable. The native
+link closure still carries the flags captured from SCons.
 
 ### Content payloads and inventories
 

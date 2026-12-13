@@ -27,6 +27,8 @@ def scan(request):
 
 
 def configure(request, staging, environment):
+    # Godot embeds Python's hash of the compressed editor docs in generated C++.
+    environment["PYTHONHASHSEED"] = "0"
     environment["RULES_GODOT_STAGING"] = str(staging)
     projections = {}
     for scan_file in request["scans"]:

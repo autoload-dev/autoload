@@ -139,6 +139,28 @@ def _link_inputs(request, archives, directory, direct):
     return inputs
 
 
+def _clang_link_options(arguments):
+    args = iter(arguments)
+    for arg in args:
+        if arg == "-Xlinker":
+            yield next(args, "")
+        elif arg.startswith("-Wl,"):
+            yield from arg[4:].split(",")
+        else:
+            yield arg
+
+
+def _link_arguments(platform, arguments):
+    # Xcode's linker can vary the layout even for identical object files.
+    # Leave explicit linker and UUID choices to the SCons configuration.
+    if platform != "macos" or arguments[0] not in ("clang", "clang++"):
+        return arguments
+    overrides = ("-fuse-ld=", "--ld-path=", "-ld_", "-random_uuid", "-reproducible")
+    if any(arg.startswith(overrides) for arg in _clang_link_options(arguments)):
+        return arguments
+    return [*arguments, "-Wl,-reproducible"]
+
+
 def write_plan(request, staging, source, version):
     program = staging / "program.json"
     if not program.is_file():
@@ -154,6 +176,7 @@ def write_plan(request, staging, source, version):
     for item in archives:
         _write_archive(request, item, directory, indices)
     link.update(
+        arguments=_link_arguments(request["platform"], link["arguments"]),
         inputs=_link_inputs(request, archives, directory, direct),
         version=version,
         artifacts=request["artifacts"],

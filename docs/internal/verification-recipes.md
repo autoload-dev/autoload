@@ -372,32 +372,217 @@ a [generated directory](../../rules_godot/tests/engine/tree/defs.bzl).
 Keep its native SConstruct and change only the source bundle. Repeat the
 comment and body edits and run the executable after each build.
 
-On macOS arm64, build the product and check its runtime marker with the
-incremental toolchain. On Linux x86-64, use the second block to check both
-declared compilers and LLVM detection. These are separate host checks.
+#### Linux compilers and linker
+
+On Linux x86-64, start with the [compiler probes](../../rules_godot/tests/engine/README.md#linux-toolchain-and-remote-cache).
+Their C and C++ drivers require the declared sysroot. The second probe also
+runs Godot's LLVM detection with the wrappers. Both use GCC underneath.
+Check that each executable exits successfully and defines the linker symbol
+after the driver has checked the object order.
 
 ```sh
-bazel test --extra_toolchains=//toolchains:incremental --macos_cpus=arm64 \
-  --test_output=errors //examples/engine/product:probe_test
+(
+  set -e
+  bazel build --extra_toolchains=//toolchains:incremental,//tests/engine/linux:toolchain \
+    --platforms=//tests/engine/linux:linux --subcommands \
+    //tests/engine/linux:engine //tests/engine/linux:llvm_detector
+  for name in engine llvm_detector; do
+    binary="bazel-bin/tests/engine/linux/$name"
+    nm "$binary" | grep ' A ordered_link_probe$'
+    "$binary"
+  done
+)
 ```
 
+To test Clang separately, use a disposable checkout. In
+`tests/engine/linux/first_driver` replace both occurrences of `/usr/bin/gcc`
+with `/usr/bin/clang`. In `second_driver` replace `/usr/bin/g++` with
+`/usr/bin/clang++`. Repeat both probes and confirm the compiler in each ELF
+with `readelf -p .comment "$binary"`. Restore both wrappers.
+
+For a clean Clang comparison, add `CCFLAGS=["-gdwarf-4", "-g2"]` to the
+`Environment` call in `tests/engine/incremental/src/SConstruct`. Run the
+following in a disposable Linux x86-64 checkout with no remote cache.
+Both executables should print 42 and all three comparisons should pass.
+
 ```sh
-bazel build --extra_toolchains=//toolchains:incremental,//tests/engine/linux:toolchain \
-  --platforms=//tests/engine/linux:linux --subcommands \
-  //tests/engine/linux:engine //tests/engine/linux:llvm_detector
-bazel-bin/tests/engine/linux/engine
-bazel-bin/tests/engine/linux/llvm_detector
+(
+  set -e
+  out=$(mktemp -d)
+  for n in 1 2; do
+    bazel --batch --output_base="$out/base$n" build --symlink_prefix="$out/$n-" \
+      --extra_toolchains=//toolchains:incremental --remote_executor= --remote_cache= \
+      --repo_env=CC=/usr/bin/clang --repo_env=CXX=/usr/bin/clang++ \
+      --subcommands //tests/engine/incremental:editor
+    "$out/$n-bin/tests/engine/incremental/editor"
+  done
+  for file in editor__tool editor__tool.direct/source/main.o editor__tool.objects/source/value.o; do
+    cmp "$out/1-bin/tests/engine/incremental/$file" "$out/2-bin/tests/engine/incremental/$file"
+  done
+)
 ```
 
-For the [patched products](#source-built-engine-applications), run from
-the repository root on Apple silicon. Confirm that the actions for the
-editor and templates use the selected toolchain.
+#### Packaged games and incremental edits
+
+For the real editor and release template, use the host C++ toolchain.
+Select the command for your host in a disposable `rules_godot/` checkout.
+The [Linux distribution](../../rules_godot/examples/engine/README.md#linux-distribution)
+needs `pkg-config` and fontconfig. Both tests check the archived PCK before startup.
 
 ```sh
-bazel test --config=source-engine --subcommands \
+# Linux x86-64
+bazel test --extra_toolchains=//toolchains:incremental --subcommands --test_output=errors --keep_going \
+  //examples/engine/product:linux_probe_x86_64_test \
+  //examples/engine/product:linux_import_x86_64_test
+
+# Linux arm64
+bazel test --extra_toolchains=//toolchains:incremental --subcommands --test_output=errors --keep_going \
+  //examples/engine/product:linux_probe_aarch64_test \
+  //examples/engine/product:linux_import_aarch64_test
+
+# macOS arm64
+bazel test --extra_toolchains=//toolchains:incremental --macos_cpus=arm64 --subcommands \
+  --test_output=errors --keep_going //examples/engine/product:probe_test //examples/engine/product:import_test
+```
+
+Change only the return value of `revision()` in
+`examples/engine/custom_modules/build_probe/register_types.cpp` from 1 to 2.
+Repeat the command. Both tests should now report 2 against the old expectation
+of 1. Check for one compile of `register_types.cpp` per variant, the corresponding
+archives and links, and a fresh import. Neither Prepare nor `GodotEngineBuild`
+should run. Set `revision` in `examples/engine/product/expected.json` and
+`editor_revision` in `examples/engine/product/import.expected.json` to 2.
+Both tests should pass without further engine actions. Restore all three files
+and check that the original expectations pass again.
+
+For a variant switch on macOS arm64, add `"debug": OS.is_debug_build()` to
+the marker in `examples/engine/probe/main.gd` and `"debug": true` to `equals`
+in `examples/engine/product/expected.json`. Run the same `probe_test`.
+The release template should report false. Change only `probe_template`'s
+`variant` in `examples/engine/BUILD.bazel` to `template_debug` and repeat.
+Expect a new template plan, a cached editor and a true marker. Switch back
+to `template_release` with a false expectation, verify it and restore the files.
+
+#### macOS cross-builds and reproducibility
+
+For a macOS x86-64 cross-build on Apple silicon, check the two Mach-O
+architectures. Running the binaries requires an x86-64 execution environment.
+
+```sh
+bazel build --extra_toolchains=//toolchains:incremental --subcommands \
+  --platforms=@apple_support//platforms:macos_x86_64 --macos_cpus=x86_64 \
+  //examples/engine:probe_template //examples/engine:probe_editor
+file bazel-bin/examples/engine/probe_template bazel-bin/examples/engine/probe_editor__tool
+```
+
+For independent macOS arm64 builds of the reduced editor and template,
+start with two fresh output bases. Disable remote execution and caching.
+Check that both runs compile the objects, link both binaries and produce
+the same files. Inspect `*.link.json` for `-Wl,-reproducible` if identical
+objects and libraries still produce different executable bytes.
+
+```sh
+(
+  set -e
+  out=$(mktemp -d)
+  for n in 1 2; do
+    bazel --batch --output_base="$out/base$n" build --symlink_prefix="$out/$n-" \
+      --extra_toolchains=//toolchains:incremental --macos_cpus=arm64 \
+      --remote_executor= --remote_cache= --subcommands \
+      //examples/engine:probe_template //examples/engine:probe_editor
+  done
+  for name in probe_template probe_editor__tool; do
+    first="$out/1-bin/examples/engine/$name"
+    second="$out/2-bin/examples/engine/$name"
+    for tree in direct objects libraries; do
+      diff -qr "$first.$tree" "$second.$tree"
+    done
+    cmp "$first" "$second"
+  done
+  diff -qr "$out/1-bin/examples/engine/probe_template.link" "$out/2-bin/examples/engine/probe_template.link"
+)
+```
+
+#### Source engine workflow products
+
+From the repository root, use `aspect exec` to supply the Android environment.
+The root's `source-engine` config registers the NDK toolchain even for desktop
+tests. Select the incremental driver explicitly for these local checks.
+
+```sh
+# macOS arm64 and Linux x86-64
+aspect exec -- bazel test --config=source-engine --subcommands --test_output=errors \
+  --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
+  //examples/petri/tests:all //examples/lichtpost/tests:slim_app_build_test
+
+# macOS arm64 only
+aspect exec -- bazel test --config=source-engine --subcommands --test_output=errors \
   --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
   //e2e/rules_godot/patched_engine/tests:all
 ```
+
+On a cold build, check for Scan, Prepare, Compile, Archive and Link for
+each source-built engine, including the editors in both the target and
+execution configurations. A `GodotEngineBuild` subcommand for any of these
+engines means the single-action path ran.
+
+On Linux x86-64, also request [Lichtpost's separate symbols](../../rules_godot/examples/linux/README.md#separate-debug-symbols).
+The build test requests the release. Fetch the companion archive explicitly
+with the same toolchains.
+
+```sh
+aspect exec -- bazel build --extra_toolchains=@androidndk//:all \
+  --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
+  --output_groups=distribution,debug_symbols //examples/lichtpost:slim_linux_app
+```
+
+Extract the two archives separately. In the release directory run
+`./game --headless -- --replay="$root/examples/lichtpost/tests/delivery.json"`
+with `root` set to the absolute repository root. Compare the JSON after
+`LICHTPOST_RESULT` to `expected` in the fixture. Repeat for `pipe.json` and
+`fall.json`. Expect exit 2 for `invalid.json`. Petri's extracted `game` takes
+`--headless --quit-after 3` for a startup check.
+
+Match the shipped Lichtpost `game` SHA-256 against
+`manifest.json`. Check that `.debug_info` is in `files/.debug/game.debug`
+and that the stripped binary's `.gnu_debuglink` names that file and matches
+its CRC. Use `addr2line` on the debug file to resolve `main`. Check
+`DW_AT_comp_dir` with `readelf --debug-dump=info` on a `slim_runtime` object.
+Expect `.` in place of the temporary compile sandbox.
+
+After the tests on macOS arm64, compare both configurations of each editor.
+The commands assume the default compilation mode and Bazel convenience
+symlinks. Check the object trees before comparing the linked executables.
+
+```sh
+(
+  set -e
+  for package in examples/engines/simulation e2e/rules_godot/patched_engine/engines; do
+    editor="bin/$package/editor__tool"
+    target="bazel-out/darwin_arm64-fastbuild/$editor"
+    exec_editor="bazel-out/darwin_arm64-opt-exec/$editor"
+    diff -qr "$target.objects" "$exec_editor.objects"
+    diff -qr "$target.direct" "$exec_editor.direct"
+    cmp "$target" "$exec_editor"
+  done
+)
+```
+
+If `editor_help` differs, compare `files/source/editor/doc/doc_data_compressed.gen.h`
+in both `.plan` trees. If `gray_scott_field` differs, check the source path
+in each object with `strings`. A successful comparison covers these two
+configurations on this host. It cannot establish remote cache reuse.
+
+For the [patched products](#source-built-engine-applications), change
+`disabled_classes` to `[]` in `e2e/rules_godot/patched_engine/classes.gdbuild`
+and repeat the patched engine tests. Only `runtime_without_tree` should need new
+engine actions. Expect `without_tree_test` to observe `tree=true` against its
+old false expectation. Compare with `stable_runtime_test` by copying the
+fixture's `tests/stable.json` over `tests/without_tree.json`. All five tests
+should pass. Restore both files and verify that `Tree` disappears again
+while `CodeEdit` stays available.
+
+#### Execution and cache checks
 
 Check local-only routing with the default local Xcode in `rules_godot/`.
 
@@ -410,7 +595,11 @@ Look for `no-remote` on Scan, Prepare and Link. Compile and Archive expand
 during execution. Add `--execution_log_json_file="$OUT.json"` to a fresh
 build of the small fixture and inspect `runner`, `remotable` and
 `remoteCacheable` for all five mnemonics. Set `OUT` to a fresh absolute
-path before running the build.
+path before running the build. Repeat on Linux x86-64 with the host C++
+toolchain and no `RULES_GODOT_SDK_ID`. Expect local execution with
+`remotable=false` and `remoteCacheable=false`. Adding
+`--action_env=RULES_GODOT_SDK_ID=mutable-latest` to the compiler probe
+build must fail analysis before any engine action runs.
 
 For remote execution, start with the worker setup in the
 [macOS example](../../rules_godot/examples/engine/README.md#reproduce-incremental-rbe)
@@ -465,13 +654,14 @@ From the repository root, run
 From the repository root on macOS arm64 with Xcode selected:
 
 ```sh
-bazel test --config=source-engine //e2e/rules_godot/patched_engine/tests:all
+aspect exec -- bazel test --config=source-engine //e2e/rules_godot/patched_engine/tests:all
 bazel aquery 'mnemonic("GodotEngineBuild|GodotPack", deps(//e2e/rules_godot/patched_engine/tests:all))'
 ```
 
-The stable and beta products use separate source archives with the same patch and
-`BazelProbe` module. The startup tests verify the module's answer, the patched engine name
-and Godot's minor version. The stable profile variants check that disabling a class in a
+The [source pins](../../engines.MODULE.bazel) select a 4.7 maintenance snapshot
+for `stable_runtime` and a 4.8 beta archive for `beta_runtime`. Both use the same
+patch and `BazelProbe` module. The startup tests verify the module's answer, the patched engine name
+and Godot's minor version. The snapshot profile variants check that disabling a class in a
 `.gdbuild` leaves `CodeEdit` available, while disabling advanced GUI removes both
 `Tree` and `CodeEdit`. A separate source editor runs the same project headless.
 

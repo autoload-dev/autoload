@@ -34,6 +34,23 @@ def _output(cwd, name):
     return path
 
 
+def _compile_paths(args, root, cwd, linux):
+    # Source names feed __FILE__. Prefix maps instead match the compiler's
+    # absolute working directory, including Godot's debug_paths_relative map.
+    prefix = os.path.relpath(root, cwd)
+    maps = ("-ffile-prefix-map=", "-fdebug-prefix-map=")
+    args = [
+        arg.replace("@STAGING@", str(root) if arg.startswith(maps) else prefix)
+        for arg in args
+    ]
+    if linux and any(arg.startswith("-g") for arg in args):
+        # Keep the private compile sandbox out of DW_AT_comp_dir.
+        mapped = tuple(f"{flag}{cwd}=" for flag in maps)
+        if not any(arg.startswith(mapped) for arg in args):
+            args.insert(1, f"-fdebug-prefix-map={cwd}=.")
+    return args
+
+
 def compile_object(request):
     """Run one recorded compile with the action's own execroot and toolchain."""
     output = Path(request["object"]).absolute()
@@ -46,9 +63,12 @@ def compile_object(request):
         if request["linux_toolchain"]:
             args[0] = engine_linux.replay_compiler(request, Path(temp))
         root = Path(temp) / "tree"
+        # A self-contained module can have no inputs under the working directory.
+        cwd = _tree_path(root, request["directory"], "working directory")
+        cwd.mkdir(parents=True)
         _mount(root, request["inputs"])
-        args = [arg.replace("@STAGING@", str(root)) for arg in args]
-        subprocess.run(args, cwd=root / request["directory"], check=True)
+        args = _compile_paths(args, root, cwd, request["linux_toolchain"])
+        subprocess.run(args, cwd=cwd, check=True)
 
 
 def archive(request):
