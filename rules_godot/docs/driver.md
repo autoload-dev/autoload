@@ -1,6 +1,6 @@
 # Build driver protocol v1
 
-The public `godot_tools_toolchain` constructor selects the executable for six
+The public `godot_tools_toolchain` constructor selects the executable for the
 build actions. A project can register its implementation in `MODULE.bazel`
 with `register_toolchains("//path/to/driver:godot_driver")`, using the package
 containing the declarations below. Exec platform constraints belong on the
@@ -66,6 +66,7 @@ Requests that need none of the capabilities below skip the query.
 | `content-validation` | A content request carries a `validation` object, such as a `pack` with GDScript or dependency checks enabled. |
 | `export-prepared-imports` | `export-pack` receives prepared runtime imports in `imported_manifests`. |
 | `import-sidecar-replacement` | An input entry names the `.import` sidecar of a requested root, or an input manifest entry names that sidecar or carries a `replaces` record. |
+| `incremental-engine` | The toolchain selects incremental engine builds. The guard checks this capability and the applicable engine capabilities before preparation. |
 | `linux-toolchain-actions` | `engine-build` supplies explicit C, C++ and link actions in `linux_toolchain`. |
 | `linux-toolchain-link-arguments` | The explicit Linux `LINK` action supplies an `argument_index`. |
 | `macos-link-closure` | `engine-build` requests the macOS link response file alongside the archive and executable. |
@@ -75,6 +76,11 @@ Requests that need none of the capabilities below skip the query.
 | Name | Request members in addition to `schema` | Declared outputs |
 | --- | --- | --- |
 | `engine-build` | `platform`, `abi`, `simulator`, `variant`, `source`, `modules`, `profile`, `options`, `compiler`, `scons`, `jobs`, `artifacts`, `version_file` | Each path in `artifacts` and `version_file` |
+| `engine-scan` | `files`, `output` | A summary of the files' preprocessor directives at `output` |
+| `engine-prepare` | The `engine-build` request plus `scans`, `plan`, `objects`, `direct`, `archive_plan`, `libraries` and `link_request` | The `plan` and `archive_plan` trees and the `link_request` file |
+| `engine-compile` | One compile request from `plan` | One object under `objects` or `direct` |
+| `engine-archive` | One archive request from `archive_plan` | One static archive under `libraries` |
+| `engine-link` | The request from `link_request` | Each path in `artifacts` and `version_file` |
 | `inspect` | `binary`, `version`, `version_file`, `capabilities`, `output` | Editor identity JSON at `output` |
 | `import` | `editor`, `version`, `version_file`, `api`, `config`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `roots`, `owner`, `tree`, `manifest` | Runtime tree at `tree` and a tree manifest at `manifest` |
 | `export-pack` | `editor`, `version`, `version_file`, `api`, `entries`, `manifests`, `requires`, `profile`, `plugins`, `bindings`, `presets`, `preset`, `extra_inputs`, `owner`, `pck`, `inventory` | Godot-exported standalone PCK and its inventory |
@@ -100,9 +106,9 @@ Preserve each destination path inside its bundle. The engine bundle has
 this operation. `options` maps SCons option names to string values. Set
 `precision`, `threads` and Web `dlink_enabled` in `options` so Bazel can
 derive capabilities and outputs. The profile cannot override these three options.
-`jobs` is the maximum worker count reserved for the action by Bazel's local
-scheduler. Use that budget for SCons and the Android Gradle packaging phase.
-The default budget is eight workers when the request omits `jobs`.
+The rule reports eight CPUs to the local scheduler for each SCons action.
+Use the requested job count for SCons and the Android Gradle packaging phase.
+It defaults to eight. Each incremental compile requests one CPU.
 `scons` is a runnable tool path. With `linux-toolchain-actions`, the
 `linux_toolchain` member carries a
 nullable `sysroot` path and a `tools` map for `CC`, `CXX` and `LINK`.
@@ -140,6 +146,59 @@ reserialized as ASCII-escaped JSON with recursively sorted keys and compact
 separators. The optional `precision` field comes from the actual editor API's
 header. The editor launcher queries the editor separately when the result
 omits this field.
+
+### Incremental engine builds
+
+`godot_tools_toolchain(incremental_engine = True)` selects five operations
+on Linux and macOS. To inspect the two plans and the final link request
+without compiling, run this from the ruleset checkout on Apple silicon.
+
+```sh
+bazel build --extra_toolchains=//toolchains:incremental \
+  --output_groups=engine_plan //examples/engine:probe_template
+```
+
+**Scan and prepare.** Each `engine-scan` reads a batch of loose native
+sources and headers. Its private output format must let `engine-prepare`
+recreate the information needed for include discovery at each original
+bundle path. The rule passes the summaries in `scans` in place of the scanned
+files. The bundled driver retains preprocessor directives with continuations
+and keeps the full file for ambiguous multiline directive comments.
+Vendored files under `thirdparty/`, shader headers under `/shaders/` and
+opaque bundles remain full preparation inputs. The pinned SCons executor
+runs generators, expands commands and resolves transitive includes, using
+compiler dependency output for computed includes.
+
+Use this mode when SCons configuration and generators depend only on the
+names and directives of the scanned files. If a custom generator reads
+native implementation bodies, use the default toolchain. The incremental
+driver supports one native executable, single-source POSIX compiles with
+one `.o` output and `-o`, and static archives of objects. Builders with
+additional post-link steps require the default toolchain.
+
+**Compile.** The rule expands `plan` with `actions.map_directory`. A driver
+defines the payload of each schema 1 command. The directory layout specifies
+which files the rule supplies.
+
+- `files/<path>` holds a staged input. For a scanned file this represents
+  the original loose file, which Bazel supplies to the compile instead.
+  Paths start with `source/` or `modules/<name>/` for loose bundles.
+- `commands/<object>.json` produces `objects/<object>` for archive members.
+  `direct/<object>.json` produces `direct/<object>` for direct link inputs.
+- `inputs/<object>/<indices>` is an empty marker. Sort the paths under
+  `files/` lexicographically and number them from zero. Each marker name is
+  a comma-separated list of decimal indices into that list. Split long lists
+  across markers. Include every source and header the compile reads.
+
+**Archive and link.** The second expansion reads `archive_plan`. Its
+`commands/<archive>.json` produces `libraries/<archive>`. Its markers use
+the same format, indexing the sorted relative paths under `objects/`.
+The command preserves the member order chosen by SCons. An object can
+belong to several archives or be a direct link input. The final action
+receives only `link_request`, `direct`, `libraries`, the toolchain and driver.
+It must preserve the configured link order, version and native macOS link
+closure. Keep all commands independent of sandbox paths and planning job
+counts. Include the SDK identity when supplied.
 
 ### Content payloads and inventories
 

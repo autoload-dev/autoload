@@ -8,7 +8,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import engine_incremental
 import engine_linux
+import engine_scan
 import engine_source
 from engine_artifacts import install as _artifacts
 from godot_version import version_matches
@@ -51,6 +53,7 @@ def _build_env(staging):
         "JAVA_RUNFILES",
         "PYTHON_RUNFILES",
         "SCONSFLAGS",
+        "RULES_GODOT_STAGING",
     ):
         environment.pop(name, None)
     if not environment.get("PATH"):
@@ -73,56 +76,10 @@ def _build_env(staging):
     return environment
 
 
-# Run after SCons's normal executable link, while its compile objects and library
-# nodes are still available. The archive preserves precisely that executable's
-# sources, including the platform main.
-_MACOS_LINK_CAPTURE = r"""
-import re
-import subprocess
-from pathlib import Path
-
-def rules_godot_link_inputs(target, source, env):
-    native = [str(item.get_abspath()) for item in source]
-    system = []
-    for library in env.Flatten(env.get("LIBS", [])):
-        if hasattr(library, "get_abspath"):
-            native.append(str(library.get_abspath()))
-        elif re.fullmatch(r"[a-zA-Z0-9._+-]+", str(library)):
-            system.append("-l" + str(library))
-        else:
-            raise ValueError(f"undeclared Godot link library: {library}")
-    flags = iter(map(str, env.subst_list("$LINKFLAGS")[0]))
-    for flag in flags:
-        if flag in ("-arch", "-isysroot", "-target"):
-            next(flags)
-        elif flag.startswith("-mmacosx-version-min="):
-            continue
-        elif flag == "-L" or flag.startswith("-L"):
-            raise ValueError(f"external SDK libraries must come from the native Apple link inputs: {flag}")
-        else:
-            system.append(flag)
-    bin_dir = Path(target[0].get_abspath()).parent
-    response = bin_dir / "rules-godot-link.rsp"
-    # apple_support's wrapped_clang expands one argument per response-file line.
-    response.write_text("\n".join(system) + "\n")
-    archive = bin_dir / "rules-godot.a"
-    subprocess.run(
-        ["xcrun", "libtool", "-static", "-o", archive, *native],
-        check=True,
-        env=env["ENV"],
-    )
-    exports = subprocess.check_output(["xcrun", "nm", "-gU", archive], text=True, env=env["ENV"])
-    if sum(line.endswith(" T _main") for line in exports.splitlines()) != 1:
-        raise ValueError("the macOS closure must contain exactly one native main")
-
-env.AddPostAction(prog, env.Run(rules_godot_link_inputs))
-"""
-
-
 def _capture_macos_link_inputs(source):
     build = source / "platform" / "macos" / "SCsub"
     with build.open("a", encoding="utf-8") as script:
-        script.write("\n" + _MACOS_LINK_CAPTURE)
+        script.write("\nimport macos_link\nmacos_link.register(prog, env)\n")
 
 
 def _apple_sdk_options(platform, options, environment):
@@ -194,8 +151,8 @@ def _verify_linux_link(request, staging):
         )
 
 
-def _assemble_aar(source, request, launcher, environment):
-    jobs = request.get("jobs", 8)
+def _assemble_aar(source, request, environment, jobs):
+    launcher = Path(request["scons"]).absolute()
     java = source / "platform/android/java"
     gradle = [java / "gradlew.bat"] if os.name == "nt" else [java / "gradlew"]
     build_type = request["variant"].removeprefix("template_").capitalize()
@@ -220,40 +177,57 @@ def _assemble_aar(source, request, launcher, environment):
     )
 
 
-def build(request):
-    """Build one Godot variant with declared source, module and tool inputs."""
-    launcher = Path(request["scons"]).absolute()
-    version_file = Path(request["version_file"]).absolute()
-    outputs = {key: Path(value).absolute() for key, value in request["artifacts"].items()}
+def _stage_engine(request, staging, environment):
     options = _build_options(request)
+    if request["platform"] == "ios":
+        options["simulator"] = "yes" if request["simulator"] else "no"
+    _apple_sdk_options(request["platform"], options, environment)
+    source = engine_source.bundle(request["source"], staging / "source", "SConstruct")
+    if request["platform"] == "macos" and "engine_archive" in request["artifacts"]:
+        options["library_type"] = "executable"
+        _capture_macos_link_inputs(source)
+    modules = engine_source.modules(request["modules"], staging)
+    if modules:
+        options["custom_modules"] = modules
+    if request["platform"] == "linux":
+        _configure_linux(request, staging, source, options)
+    return source, [f"{key}={value}" for key, value in sorted(options.items())]
+
+
+def _job_count(request):
     jobs = request.get("jobs", 8)
     if type(jobs) is not int or jobs < 1:
         raise ValueError("engine-build jobs must be a positive integer")
-    if request["platform"] == "ios":
-        options["simulator"] = "yes" if request["simulator"] else "no"
+    return jobs
+
+
+def build(request, phase="engine-build"):
+    """Build one Godot variant with declared source, module and tool inputs."""
+    launcher = Path(request["scons"]).absolute()
+    jobs = _job_count(request)
     with tempfile.TemporaryDirectory(prefix="godot-engine-", dir=Path.cwd()) as directory:
         staging = Path(directory).absolute()
         environment = _build_env(staging)
-        _apple_sdk_options(request["platform"], options, environment)
-        source = engine_source.bundle(request["source"], staging / "source", "SConstruct")
-        if request["platform"] == "macos" and "engine_archive" in outputs:
-            options["library_type"] = "executable"
-            _capture_macos_link_inputs(source)
-        modules = engine_source.modules(request["modules"], staging)
-        if modules:
-            options["custom_modules"] = modules
-        if request["platform"] == "linux":
-            _configure_linux(request, staging, source, options)
-        arguments = [f"{key}={value}" for key, value in sorted(options.items())]
+        if phase == "engine-prepare":
+            engine_scan.configure(request, staging, environment)
+        source, arguments = _stage_engine(request, staging, environment)
         subprocess.run(
             [launcher, f"-j{jobs}", *arguments], cwd=source, env=environment, check=True
         )
+        if phase == "engine-prepare":
+            engine_incremental.write_plan(
+                request, staging, source, _version(source, environment)
+            )
+            return
         if request["platform"] == "linux":
             _verify_linux_link(request, staging)
         if request["platform"] == "android":
-            _assemble_aar(source, request, launcher, environment)
+            _assemble_aar(source, request, environment, jobs)
+        outputs = {
+            key: Path(value).absolute() for key, value in request["artifacts"].items()
+        }
         _artifacts(source, request, outputs)
-        version_file.write_text(
+        Path(request["version_file"]).write_text(
             json.dumps({"schema": 1, "version": _version(source, environment)}) + "\n",
             encoding="utf-8",
         )

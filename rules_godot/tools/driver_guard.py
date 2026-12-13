@@ -46,6 +46,8 @@ def _content_capabilities(request):
 
 
 def required_capabilities(operation, request):
+    if operation == "engine-prepare":
+        return _engine_capabilities(request) | {"incremental-engine"}
     if operation == "engine-build":
         return _engine_capabilities(request)
     if operation in ("import", "export-pack", "pack"):

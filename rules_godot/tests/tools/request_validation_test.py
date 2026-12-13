@@ -31,7 +31,26 @@ class RequestValidationTest(unittest.TestCase):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             self.run_driver("capabilities", {"schema": 1, "extra": []})
-        self.assertEqual(json.loads(stdout.getvalue())["schema"], 1)
+        response = json.loads(stdout.getvalue())
+        self.assertEqual(response["schema"], 1)
+        self.assertIn("incremental-engine", response["capabilities"])
+
+    def test_driver_dispatches_engine_phases(self):
+        request = {"schema": 1}
+        for phase in ("engine-build", "engine-prepare"):
+            with self.subTest(phase=phase), patch("engine.build") as build:
+                self.run_driver(phase, request)
+                build.assert_called_once_with(request, phase)
+        for phase in ("scan", "archive", "link"):
+            module = "engine_scan" if phase == "scan" else "engine_products"
+            with self.subTest(phase=phase), patch(module + "." + phase) as run:
+                self.run_driver("engine-" + phase, request)
+                run.assert_called_once_with(request)
+        with patch("engine_products.compile_object") as compile_object:
+            self.run_driver("engine-compile", request)
+            compile_object.assert_called_once_with(request)
+        with self.assertRaisesRegex(SystemExit, "unsupported driver operation"):
+            self.run_driver("engine-unknown", request)
 
     def test_driver_operation_errors(self):
         with self.assertRaisesRegex(

@@ -67,6 +67,9 @@ def _copy_declared_files(files, directory):
     for item in files:
         destination = directory / item["destination"]
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if "projection" in item:
+            destination.write_bytes(item["projection"])
+            continue
         shutil.copyfile(item["source"], destination)
         executable = Path(item["source"]).stat().st_mode & 0o111
         destination.chmod(0o644 | executable)

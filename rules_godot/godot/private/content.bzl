@@ -359,8 +359,11 @@ def validation_spec(ctx, c):
     graph = [] if modes["indirect_deps"] == "off" and modes["unused_deps"] == "off" else c.dependency_nodes.to_list()
     return dict(modes = modes, graph = graph, owner = str(ctx.label))
 
+def driver_arguments(op, request_file):
+    return [op, "--request", request_file.path]
+
 def driver_command(driver, op, request_file, guard = False):
-    arguments = [op, "--request", request_file.path]
+    arguments = driver_arguments(op, request_file)
     if guard:
         return struct(executable = driver.guard, arguments = [driver.tool.executable.path] + arguments, tools = [driver.tool])
     return struct(executable = driver.tool, arguments = arguments, tools = [])

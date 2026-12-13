@@ -1,0 +1,22 @@
+import os
+from pathlib import Path
+from SCons.Script import ARGUMENTS, Environment
+
+env = Environment(ENV=os.environ)
+for tool in ("CC", "CXX", "LINK"):
+    if tool in ARGUMENTS:
+        env[tool] = ARGUMENTS[tool]
+
+
+def generate(target, source, env):
+    value = Path(str(source[0])).read_text().strip()
+    header = Path("factor.h").absolute()
+    Path(str(target[0])).write_text(f'#include "{header}"\n#define VALUE {value}\n')
+
+
+env.Command("shader.gen.h", "shader.txt", generate)
+library = env.StaticLibrary("probe", ["value.cpp"])
+program = env.Program(
+    "bin/godot.{platform}.{target}.{arch}".format(**ARGUMENTS), ["main.cpp", library]
+)
+env.Default(program)

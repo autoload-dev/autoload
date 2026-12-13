@@ -87,7 +87,10 @@ py_library(
         "editor_view.py",
         "engine.py",
         "engine_artifacts.py",
+        "engine_incremental.py",
         "engine_linux.py",
+        "engine_products.py",
+        "engine_scan.py",
         "engine_source.py",
         "gdscript_validation.py",
     ],
@@ -97,6 +100,7 @@ py_library(
         ":bindings",
         ":godot_version",
         ":pack_format",
+        "//engine_support:macos_link",
     ],
 )
 

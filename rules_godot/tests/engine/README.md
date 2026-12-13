@@ -23,6 +23,29 @@ AArch64 ELF in both builds, and each version output reported Godot 4.7.2.
 The invalid archive failed before SCons with `invalid source ZIP path:
 '../escaped'`.
 
+## Incremental object reuse
+
+In a disposable ruleset checkout on macOS, run
+
+```sh
+bazel build --extra_toolchains=//toolchains:incremental --subcommands //tests/engine/incremental:editor
+bazel-bin/tests/engine/incremental/editor
+```
+
+The fixture links two objects through a static library and prints `42`.
+Change `tests/engine/incremental/src/shader.txt` to `43`, then repeat both
+commands. The executable should print `43`. Only `value.o` should have a
+`GodotEngineCompile` subcommand. It reads a generated header, an absolute
+include relocated from the generator's sandbox and a macro include.
+The `main.o` action stays cached. Restore `shader.txt` afterwards.
+
+Next change only the return expression in `src/value.cpp` under that fixture.
+The scan should run and reuse the SCons plan. Expect a single compile, the
+`libprobe.a` archive and the link. Add a comment to `src/offset.h` instead
+and check that the compile runs while an identical object keeps both
+archive and link cached. Changing the include itself should rerun
+`GodotEnginePrepare`. Restore the fixture after each check.
+
 ## Linux toolchain and remote cache
 
 `//tests/engine/linux:toolchain` declares two unrelated tool names, target

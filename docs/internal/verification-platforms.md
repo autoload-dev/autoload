@@ -122,6 +122,10 @@ simulation editor and runtime, and Lichtpost's slim runtime. Bazel builds both e
 in the target and execution configurations. These engines target macOS arm64. Linux
 covers the examples' Linux source-engine paths.
 
+The [incremental engine build matrix](incremental-engine.md) tracks which
+of these cases have also run with the incremental toolchain, including
+remote execution and cache reuse.
+
 The macOS job uses Fabric's advertised Xcodes to select the Xcode build and SDK for
 each engine action. It requires remote execution for `GodotEngineBuild` on cache
 misses. Each engine action occupies one Fabric slot and SCons can schedule up to

@@ -135,6 +135,35 @@ Native application rules own SDK dependencies, manifests, signing and final
 packaging. Platform inputs can be prepared independently. For Android,
 `--config=android` selects the local SDK/NDK toolchains for those builds.
 
+## Incremental engine builds
+
+To cache native objects independently for Linux or macOS, select the
+incremental driver for a build of your existing `godot_engine` targets.
+For example, from the ruleset checkout on Apple silicon run
+
+```sh
+bazel build --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
+  --subcommands //examples/engine:probe_template
+```
+
+Change the return value in `examples/engine/custom_modules/build_probe/register_types.cpp`
+and repeat. Expect one `GodotEngineScan`, one `GodotEngineCompile` for the
+changed file, one `GodotEngineArchive` for its module and `GodotEngineLink`.
+Restore the change afterwards. Use the same flag with your application
+target in a consumer workspace.
+
+SCons configures the engine and runs its generators during `GodotEnginePrepare`.
+Bazel schedules independent compiles and static archives, then links the
+archives and direct objects. A function body edit in a loose source file can
+reuse the preparation step. Changing an include, build option or generator
+input can rerun it. Archive and directory source bundles keep their original
+invalidation boundary for preparation.
+
+Use the default toolchain for custom builders or generators that read native
+source bodies during configuration. It runs one `GodotEngineBuild` action,
+as do other target operating systems. See the [driver protocol](docs/driver.md#incremental-engine-builds)
+for the supported inputs and the plan format.
+
 ## Inspect configured boundaries
 
 ```sh
