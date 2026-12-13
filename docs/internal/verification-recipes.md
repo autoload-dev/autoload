@@ -355,6 +355,89 @@ bazel-bin/tests/engine/linux/engine
 The first build fails the capability check. The second builds and runs the
 engine fixture using the declared tools and sysroot.
 
+### Incremental engine builds
+
+Use the [support matrix](incremental-engine.md) to choose a case. In the
+standalone `rules_godot/` workspace, the [small native fixture](../../rules_godot/tests/engine/README.md#incremental-object-reuse)
+checks object reuse. The [module edit](../../rules_godot/README.md#incremental-engine-builds)
+exercises a real release template. Use a disposable checkout for edits.
+
+For the header comparison on `probe_template`, define a numeric macro in
+`examples/engine/custom_modules/build_probe/register_types.h` and return it
+from `revision()`. Warm the target, then change only the macro value. Check
+the subcommands for Prepare, compiles of `register_types.cpp` and
+`register_module_types.gen.cpp`, one archive and the link. To compare bundle
+formats, package the small fixture's `src/` under one root as ZIP, TAR or
+a [generated directory](../../rules_godot/tests/engine/tree/defs.bzl).
+Keep its native SConstruct and change only the source bundle. Repeat the
+comment and body edits and run the executable after each build.
+
+On macOS arm64, build the product and check its runtime marker with the
+incremental toolchain. On Linux x86-64, use the second block to check both
+declared compilers and LLVM detection. These are separate host checks.
+
+```sh
+bazel test --extra_toolchains=//toolchains:incremental --macos_cpus=arm64 \
+  --test_output=errors //examples/engine/product:probe_test
+```
+
+```sh
+bazel build --extra_toolchains=//toolchains:incremental,//tests/engine/linux:toolchain \
+  --platforms=//tests/engine/linux:linux --subcommands \
+  //tests/engine/linux:engine //tests/engine/linux:llvm_detector
+bazel-bin/tests/engine/linux/engine
+bazel-bin/tests/engine/linux/llvm_detector
+```
+
+For the [patched products](#source-built-engine-applications), run from
+the repository root on Apple silicon. Confirm that the actions for the
+editor and templates use the selected toolchain.
+
+```sh
+bazel test --config=source-engine --subcommands \
+  --extra_toolchains=@autoload_rules_godot//toolchains:incremental \
+  //e2e/rules_godot/patched_engine/tests:all
+```
+
+Check local-only routing with the default local Xcode in `rules_godot/`.
+
+```sh
+bazel aquery --extra_toolchains=//toolchains:incremental --include_artifacts=false \
+  'mnemonic("GodotEngine.*", //examples/engine:probe_template)'
+```
+
+Look for `no-remote` on Scan, Prepare and Link. Compile and Archive expand
+during execution. Add `--execution_log_json_file="$OUT.json"` to a fresh
+build of the small fixture and inspect `runner`, `remotable` and
+`remoteCacheable` for all five mnemonics. Set `OUT` to a fresh absolute
+path before running the build.
+
+For remote execution, start with the worker setup in the
+[macOS example](../../rules_godot/examples/engine/README.md#reproduce-incremental-rbe)
+or [Linux fixture](../../rules_godot/tests/engine/README.md#linux-toolchain-and-remote-cache).
+Keep the platform, SDK and C++ toolchain flags. Add the incremental toolchain
+and force all five strategies on a worker that supports them. For example,
+on a configured macOS client with a matching advertised Xcode, set `RBE` to
+the service endpoint and `OUT` to a new absolute output base. Run from
+`rules_godot/`.
+
+```sh
+bazel --output_base="$OUT" build //examples/engine:probe_template \
+  --extra_toolchains=//toolchains:incremental \
+  --extra_execution_platforms=//examples/engine:mac_rbe \
+  --remote_executor="$RBE" --remote_cache="$RBE" --noremote_local_fallback \
+  --strategy=GodotEngineScan=remote --strategy=GodotEnginePrepare=remote \
+  --strategy=GodotEngineCompile=remote --strategy=GodotEngineArchive=remote \
+  --strategy=GodotEngineLink=remote --execution_log_json_file="$OUT.json"
+```
+
+Start with a cold remote cache namespace. Inspect the execution log for
+each mnemonic, runner and cache result. Repeat with the same cache and a
+fresh `OUT` for each of an unchanged build, a module body edit and an
+include change. Compare command inputs and the program's result. A fixture
+without archives cannot prove remote archive execution. A successful build
+that only reads cache entries leaves worker execution unverified.
+
 ### A project's own add-on
 
 The Linux smoke scenario keeps an add-on of its own beside its content, as a consumer
@@ -395,11 +478,13 @@ and Godot's minor version. The stable profile variants check that disabling a cl
 `aspect work source-engine:full` runs the root's compatible tagged tests.
 `aspect work source-engine` excludes the beta and profile variants.
 
-A configured `godot_engine` target owns one SCons build action. Consumers with the same
-engine target and configuration share that action. A C++ module edit or a profile change
-reruns SCons for the affected variant. Content and packaging have their own actions. A
-consumer that builds an engine with a separate native compile graph can give its artifact
-to `godot_prebuilt_engine`. A macOS native archive supplies its link inputs through `CcInfo`.
+With the default toolchain, a configured `godot_engine` target owns one SCons build action.
+Consumers with the same engine target and configuration share that action.
+A C++ module edit or a profile change reruns SCons for the affected variant.
+For per-object reuse, see the [incremental checks](#incremental-engine-builds).
+Content and packaging have their own actions. A consumer that builds an engine
+with a separate native compile graph can give its artifact to `godot_prebuilt_engine`.
+A macOS native archive supplies its link inputs through `CcInfo`.
 
 The replacement ruleset's source ports cover the Android arm64 AAR and the arm64 iOS
 Simulator archive. The mobile products in this root select their own native runtime and
