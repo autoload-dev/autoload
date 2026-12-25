@@ -1,6 +1,6 @@
 """
 The Git hooks' tasks, which `aspect bootstrap` installs: `aspect pre-commit` keeps a commit
-formatted, its lock files current, its files linted and its Code Health from declining;
+formatted, its lock files current and its files linted.
 `aspect pre-push` checks the pushed checkout as CI's Linux job would, without its whole-tree
 formatter and its slower tests.
 """
@@ -49,12 +49,11 @@ def _pre_commit_impl(ctx: TaskContext):
         ("format", lambda: _format_staged(ctx, aspect, staged)),
         ("generate", lambda: _generate_staged(ctx, staged)),
         ("lint", lambda: file_lint(ctx, ["--scope=staged"])),
-        ("code-health", lambda: run(ctx, aspect, ["code-health", "--staged", "--if-available"])),
     ])
 
 pre_commit = task(
     implementation = _pre_commit_impl,
-    summary = "Before a commit: format and stage the staged files, regenerate what they shape, lint them, review their Code Health.",
+    summary = "Before a commit: format and stage the staged files, regenerate what they shape and lint them.",
     args = {
         "keep_going": KEEP_GOING,
     },
@@ -67,7 +66,7 @@ def _pre_push_impl(ctx: TaskContext):
 
 pre_push = task(
     implementation = _pre_push_impl,
-    summary = "Before a push: check the checkout's formatting, lint, conventions, tests and Code Health.",
+    summary = "Before a push: check the checkout's formatting, lint, conventions and tests.",
     args = {
         "keep_going": KEEP_GOING,
         # The hook's remote name and URL, which Git appends; the checks read the checkout.

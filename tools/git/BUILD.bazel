@@ -1,13 +1,10 @@
 load("@rules_python//python:defs.bzl", "py_library", "py_test")
 
-# The files a change touches (changes.py), for the file lint and Code Health.
+# The files a change touches (changes.py), for the file lint.
 py_library(
     name = "changes",
     srcs = ["changes.py"],
-    visibility = [
-        "//tools/code_health:__pkg__",
-        "//tools/lint:__pkg__",
-    ],
+    visibility = ["//tools/lint:__pkg__"],
 )
 
 py_test(

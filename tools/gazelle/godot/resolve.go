@@ -254,7 +254,6 @@ type resolver struct {
 // Resolve sets deps from static references and literal FileAccess paths.
 //
 // Gazelle's resolve.Resolver interface defines the parameters.
-// @codescene(disable:"Excess Number of Function Arguments")
 func (l *godotLang) Resolve(c *config.Config, ix *resolve.RuleIndex, _ *repo.RemoteCache, r *rule.Rule, imports interface{}, from label.Label) {
 	ui, ok := imports.(unitImports)
 	if !ok || ui.keptDeps {

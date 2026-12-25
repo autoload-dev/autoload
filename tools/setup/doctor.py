@@ -2,7 +2,7 @@
 Check a checkout's setup and say what is missing (`aspect doctor`).
 
 `aspect bootstrap` runs it last. A missing Git hook, which every change needs, is an
-error; what only some work needs, such as the Android SDK, Code Health's sign-in or Entire's
+error; what only some work needs, such as the Android SDK or Entire's
 session capture, is a warning. It reads only the environment, Git's configuration and the
 files the tools leave; it prints no secret.
 """
@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tools.android.sdk import NDK_VERSION, missing_packages
-from tools.code_health.scan import Unavailable, cli_environment, find_cli
 
 ROOT = Path(__file__).absolute().parents[2]
 # The Git hooks `aspect bootstrap` configures, by event.
@@ -86,20 +85,6 @@ def android_findings(env: Mapping[str, str]) -> list[Finding]:
             f"The Android SDK at {sdk} lacks {', '.join(missing)}: run aspect bootstrap"
         )
     ]
-
-
-def code_health_findings(
-    env: Mapping[str, str],
-    sign_in: Callable[[], object] = lambda: cli_environment(find_cli()),
-) -> list[Finding]:
-    """CodeScene's sign-in, without which the hooks skip the Code Health review."""
-    if env.get("CS_ACCESS_TOKEN"):
-        return []
-    try:
-        sign_in()
-    except Unavailable as unavailable:
-        return [warning(f"{unavailable} (docs/internal/code-health.md#setup)")]
-    return []
 
 
 def entire_settings(root: Path) -> dict:
@@ -169,7 +154,6 @@ def main() -> int:
     findings = [
         *hook_findings(optional=args.hooks_optional),
         *android_findings(os.environ),
-        *code_health_findings(os.environ),
         *entire_findings(ROOT, hooks_directory),
     ]
     for finding in findings:

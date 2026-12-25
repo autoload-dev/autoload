@@ -28,34 +28,6 @@
       }
     ]
   },
-  "cs": {
-    "binaries": [
-      {
-        "kind": "archive",
-        "url": "https://downloads.codescene.io/enterprise/cli/cs-linux-aarch64-b2580d71be8fbfd6a496d7a007062c0c81cd2b60.zip",
-        "sha256": "675d3c7a9d97529c8b28c32e039f9e27a228f7f9e6495ce1afbc69765031d5a4",
-        "os": "linux",
-        "cpu": "arm64",
-        "file": "cs"
-      },
-      {
-        "kind": "archive",
-        "url": "https://downloads.codescene.io/enterprise/cli/cs-linux-amd64-b2580d71be8fbfd6a496d7a007062c0c81cd2b60.zip",
-        "sha256": "e358b332230f06ac81f9ca119c787860e25d86176d344fc06be1dffe2affb352",
-        "os": "linux",
-        "cpu": "x86_64",
-        "file": "cs"
-      },
-      {
-        "kind": "archive",
-        "url": "https://downloads.codescene.io/enterprise/cli/cs-macos-aarch64-b2580d71be8fbfd6a496d7a007062c0c81cd2b60.zip",
-        "sha256": "fb8129f971c32628177d7857af1d3096bd467ff8345a8e5ccae5d0bfc6891466",
-        "os": "macos",
-        "cpu": "arm64",
-        "file": "cs"
-      }
-    ]
-  },
   "node": {
     "binaries": [
       {

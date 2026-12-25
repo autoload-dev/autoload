@@ -53,8 +53,6 @@ bazel run //tools/lint:files              # lint the changed files without targe
 aspect lint --fix                         # apply Ruff's fixes in the current module, an add-on module's in its directory
 aspect generate                           # regenerate MODULE.bazel.lock, the add-on declarations and shared module files
 bazel run //tools/gazelle:root             # regenerate the root module's Godot declarations
-aspect code-health                        # Code Health of the change since origin/main
-aspect code-health --survey               # Code Health of the whole checkout, to find refactoring targets
 AUTOLOAD_BAZEL_FLAGS=--config=buildbuddy aspect work <name>  # offload a large task to BuildBuddy
 ```
 
@@ -122,7 +120,7 @@ For public Bazel API changes, use the
 - Validate and debug CI changes in a temporary job that runs only what the change needs, and
   remove it afterwards; do not run the whole CI for every attempt.
 - Claude Code only: before every pull request, follow-ups included, run `/simplify` and apply
-  its cleanups, then `/code-health` and apply what it selects, then `/code-review` and fix its
+  its cleanups, then `/code-review` and fix its
   findings, running the relevant tests after each.
 
 # Source and generation conventions
@@ -139,10 +137,3 @@ or replace the same `{NAME}` placeholders in a build-time tool. Short optional/r
 may be produced in code; a placeholder alone on its line stands for such a block.
 
 Use the [build driver protocol](rules_godot/docs/driver.md) when changing how actions invoke Godot.
-
-# Code Health (CodeScene)
-
-Aim for Code Health 10.0. When a hook fails on a declining file, refactor it rather than
-accept the finding. Measure only with `aspect code-health`, not the CodeHealth MCP tools or
-CodeScene plugin skills. The hooks' thresholds, the directive that accepts a finding, the
-survey for refactoring targets and setup are in [Code Health](docs/internal/code-health.md).

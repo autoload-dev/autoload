@@ -1,21 +1,11 @@
 """
 The repository's tasks that run its Python tools: the named work (tools/ci/work.py), the
-generated files, Code Health, the bootstrap and the setup check. They run with Bazel's Python
+generated files, the bootstrap and the setup check. They run with Bazel's Python
 and the tools Bazel pins, so a checkout needs only Bazelisk and the Aspect CLI.
 """
 
 # rules_python's interpreter launcher, which runs the registered Python toolchain.
 _PYTHON = "@rules_python//python/bin:python"
-
-# The pinned CodeScene CLI, made executable (tools/code_health/BUILD.bazel).
-_CODESCENE = "//tools/code_health:codescene_cli"
-
-# Where a task's process tree keeps the built tools' paths, so a task and the tasks it starts
-# build and query each tool once.
-_BUILT = {
-    _PYTHON: "AUTOLOAD_PYTHON",
-    _CODESCENE: "CODESCENE_CLI",
-}
 
 def spawn(ctx: TaskContext, program: str, arguments, env = {}, directory = "."):
     """Start a program in a directory of the repository, without waiting for it.
@@ -74,14 +64,14 @@ def output(ctx: TaskContext, program: str, arguments) -> str:
         fail("{} {} failed:\n{}".format(program, " ".join(arguments), result.stderr))
     return result.stdout.strip()
 
-def _built(ctx: TaskContext, target: str) -> str:
-    """The absolute path of a tool's executable in the root module, built once per task run."""
-    variable = _BUILT[target]
+def _python_path(ctx: TaskContext) -> str:
+    """Build Bazel's Python once per task run and return its absolute path."""
+    variable = "AUTOLOAD_PYTHON"
     path = ctx.std.env.var(variable)
     if path and ctx.std.fs.exists(path):
         return path
-    output(ctx, "bazel", ["build", target])
-    path = ctx.std.env.aspect_root_dir() + "/" + output(ctx, "bazel", ["cquery", "--output=files", target])
+    output(ctx, "bazel", ["build", _PYTHON])
+    path = ctx.std.env.aspect_root_dir() + "/" + output(ctx, "bazel", ["cquery", "--output=files", _PYTHON])
     ctx.std.env.set_var(variable, path)
     return path
 
@@ -95,7 +85,7 @@ def python(ctx: TaskContext, arguments) -> int:
     Returns:
         Its exit code.
     """
-    return run(ctx, _built(ctx, _PYTHON), arguments)
+    return run(ctx, _python_path(ctx), arguments)
 
 def run_work(ctx: TaskContext, *names) -> int:
     """Run pieces of the named work by name.
@@ -128,37 +118,6 @@ generate = task(
     summary = "Regenerate the add-on modules' declarations and shared files and MODULE.bazel.lock; with files, the MODULE.bazel.lock files that depend on them.",
     args = {
         "files": args.positional(minimum = 0, maximum = 512, default = []),
-    },
-)
-
-def _code_health_impl(ctx: TaskContext) -> int:
-    # The change history needs Git alone, not the CodeScene CLI.
-    if ctx.args.history:
-        if ctx.args.survey or ctx.args.staged:
-            print("--history reports the history alone; leave out --survey and --staged.")
-            return 2
-        return python(ctx, ["-m", "tools.code_health.history"] + ctx.args.options)
-    flags = []
-    if ctx.args.survey:
-        flags.append("--survey")
-    if ctx.args.staged:
-        flags.append("--staged")
-    if ctx.args.if_available:
-        flags.append("--if-available")
-
-    # tools/code_health finds the CLI through CODESCENE_CLI, which _built sets.
-    _built(ctx, _CODESCENE)
-    return python(ctx, ["-m", "tools.code_health.codescene"] + flags + ctx.args.options)
-
-code_health = task(
-    implementation = _code_health_impl,
-    summary = "Review the Code Health of the change since origin/main; fails when a file declines.",
-    args = {
-        "survey": args.boolean(default = False, description = "Report the whole checkout: hotspots and the lowest scores"),
-        "history": args.boolean(default = False, description = "Report how often the changed files changed, and with what"),
-        "staged": args.boolean(default = False, description = "Review the staged changes only"),
-        "if_available": args.boolean(default = False, description = "Pass with a note without a CodeScene sign-in"),
-        "options": args.trailing_var_args(),
     },
 )
 
@@ -205,11 +164,6 @@ bootstrap = task(
 
 def _doctor(ctx: TaskContext, hooks: bool) -> int:
     """Run the setup check; without `hooks`, missing Git hooks are only a warning."""
-
-    # The pinned CodeScene CLI, whose sign-in the check asks for as the Git hooks do. When it
-    # cannot be built, the check reports CodeScene as unavailable instead of failing.
-    if run(ctx, "bazel", ["build", _CODESCENE]) == 0:
-        _built(ctx, _CODESCENE)
     return python(ctx, ["-m", "tools.setup.doctor"] + ([] if hooks else ["--hooks-optional"]))
 
 def _doctor_impl(ctx: TaskContext) -> int:
@@ -217,7 +171,7 @@ def _doctor_impl(ctx: TaskContext) -> int:
 
 doctor = task(
     implementation = _doctor_impl,
-    summary = "Check the checkout's setup: Git hooks, Android SDK, Code Health and Entire.",
+    summary = "Check the checkout's setup: Git hooks, Android SDK and Entire.",
 )
 
 def _exec_impl(ctx: TaskContext):
@@ -227,7 +181,7 @@ def _exec_impl(ctx: TaskContext):
 
     # The environment's `python3` is Bazel's, as for the named work. The command runs in the
     # current directory.
-    python_bin = _built(ctx, _PYTHON).rpartition("/")[0]
+    python_bin = _python_path(ctx).rpartition("/")[0]
     path = python_bin + ":" + (ctx.std.env.var("PATH") or "")
 
     # Through a shell, which names a missing command instead of failing the task.

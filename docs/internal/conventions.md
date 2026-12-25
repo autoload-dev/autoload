@@ -654,7 +654,7 @@ changed files in `aspect check` and the pre-commit hook, every file Git lists in
 [files.py](../../tools/conventions/files.py) takes the files by their paths in the repository;
 each rule picks its own among them.
 `bazel run //tools/conventions -- --rule region-headers-named-in-head` still runs one of them
-over the whole checkout, as `/code-health` does.
+over the whole checkout.
 
 The Bazel tool caches each loading query's output in `~/.cache/autoload/conventions` (or below
 `XDG_CACHE_HOME`), under a key of the query and of everything Bazel's loading can read: the

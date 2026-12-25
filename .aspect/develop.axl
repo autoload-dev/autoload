@@ -105,7 +105,6 @@ def run_checks(ctx: TaskContext, every: bool):
         ("bazel", lambda: bazel(ctx, "test", ["--config=check", "--config=fast"])),
         ("ruleset", lambda: run_work(ctx, "ruleset:fast")),
         ("tools", lambda: tool_checks(ctx)),
-        ("code-health", lambda: run(ctx, aspect, ["code-health", "--if-available"])),
     ])
 
 def _check_impl(ctx: TaskContext):
@@ -113,7 +112,7 @@ def _check_impl(ctx: TaskContext):
 
 check = task(
     implementation = _check_impl,
-    summary = "Run every check and the fast tests: formatting, lint, generated files, conventions, Code Health.",
+    summary = "Run every check and the fast tests: formatting, lint, generated files and conventions.",
     args = {
         "all": args.boolean(default = False, description = "Format the whole tree, as CI does, not only what changed since origin/main"),
         "keep_going": KEEP_GOING,

@@ -5,10 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.code_health.scan import Unavailable
 from tools.setup.doctor import (
     android_findings,
-    code_health_findings,
     entire_findings,
     hook_findings,
 )
@@ -65,18 +63,6 @@ class DoctorTest(unittest.TestCase):
         findings = android_findings({"ANDROID_HOME": str(self.root)})
         self.assertFalse(findings[0].error)
         self.assertIn("ndk;", findings[0].message)
-
-    def test_code_health_needs_no_warning_with_a_token_or_a_session(self) -> None:
-        def unavailable() -> None:
-            raise Unavailable("CodeScene is not signed in")
-
-        self.assertEqual(
-            code_health_findings({"CS_ACCESS_TOKEN": "secret"}, sign_in=unavailable), []
-        )
-        self.assertEqual(code_health_findings({}, sign_in=lambda: None), [])
-        findings = code_health_findings({}, sign_in=unavailable)
-        self.assertFalse(findings[0].error)
-        self.assertIn("not signed in", findings[0].message)
 
     def test_entire_is_not_checked_when_the_repository_disables_it(self) -> None:
         self.enable_entire(enabled=False)
